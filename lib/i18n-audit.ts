@@ -1,0 +1,45 @@
+// lib/i18n-audit.ts — strings added in the launch-readiness pass (coming-soon
+// states, guest prompts, locals, night split…), one line per key:
+// [English, Spanish, German, French]. Merged into lib/i18n.ts.
+
+export const AUDIT_STRINGS = {
+  'm.soon': ['Coming soon', 'Próximamente', 'Demnächst', 'Bientôt disponible'],
+  'm.soon.payments': ['Payments coming soon', 'Pagos próximamente', 'Zahlungen demnächst', 'Paiements bientôt disponibles'],
+  'm.soon.email': ['Coming soon — needs email, which is on the way', 'Próximamente: necesita el correo, que ya viene', 'Demnächst – dafür braucht es E-Mail, die bald kommt', 'Bientôt disponible : il faut l’e-mail, qui arrive bientôt'],
+  'm.soon.forgot': ['Password reset by email is coming soon.', 'El restablecimiento de contraseña por correo llegará pronto.', 'Passwort-Zurücksetzen per E-Mail kommt demnächst.', 'La réinitialisation par e-mail arrive bientôt.'],
+  'm.continue': ['Continue', 'Continuar', 'Weiter', 'Continuer'],
+  'm.skip': ['Skip', 'Omitir', 'Überspringen', 'Passer'],
+  'm.signUp': ['Sign Up', 'Registrarse', 'Registrieren', 'S’inscrire'],
+  'm.logIn': ['Log In', 'Iniciar sesión', 'Anmelden', 'Se connecter'],
+  'm.guest.settings': ['Settings', 'Ajustes', 'Einstellungen', 'Réglages'],
+  'm.guest.language': ['Language', 'Idioma', 'Sprache', 'Langue'],
+  'm.guest.currency': ['Currency', 'Moneda', 'Währung', 'Devise'],
+  'm.rw.guestEarn': ['Sign up to start earning', 'Regístrate para empezar a ganar', 'Registriere dich und sammle los', 'Inscrivez-vous pour commencer à gagner'],
+  'm.pay.otherMethods': ['Other ways to pay', 'Otras formas de pago', 'Weitere Zahlungsarten', 'Autres moyens de paiement'],
+  'm.vendor.pay': ['Pay', 'Pagar', 'Bezahlen', 'Payer'],
+  'm.ex.tonight': ['Tonight', 'Esta noche', 'Heute Abend', 'Ce soir'],
+  'm.ex.tomorrowMorning': ['Tomorrow Morning', 'Mañana por la mañana', 'Morgen früh', 'Demain matin'],
+  'm.near.central': ['Central {town}', 'Centro de {town}', '{town} Zentrum', 'Centre de {town}'],
+  'm.theme.system': ['Follow my phone', 'Como mi teléfono', 'Wie mein Handy', 'Comme mon téléphone'],
+  'm.days.one': ['{n} day', '{n} día', '{n} Tag', '{n} jour'],
+  'm.days.other': ['{n} days', '{n} días', '{n} Tage', '{n} jours'],
+  'm.arrive.later': ['You arrived {days} later', 'Llegaste {days} después', 'Du bist {days} später angekommen', 'Vous êtes arrivé {days} plus tard'],
+  // Locals
+  'm.local.title': ['For locals', 'Para locales', 'Für Einheimische', 'Pour les locaux'],
+  'm.local.eyebrow': ['Yaad people', 'Gente de aquí', 'Leute von hier', 'Les gens d’ici'],
+  'm.local.perks': ['Local perks', 'Ventajas locales', 'Vorteile für Einheimische', 'Avantages locaux'],
+  'm.local.perksSub': ['Rewards you can use right here', 'Premios que puedes usar aquí mismo', 'Prämien, die du hier einlösen kannst', 'Des récompenses à utiliser ici même'],
+  'm.local.bring': ['Earn by bringing tourists', 'Gana trayendo turistas', 'Verdiene, indem du Gäste mitbringst', 'Gagnez en amenant des visiteurs'],
+  'm.local.bringSub': ['Share your code — you both earn points when they join', 'Comparte tu código: ambos ganan puntos cuando se unan', 'Teile deinen Code – ihr bekommt beide Punkte, wenn sie beitreten', 'Partagez votre code : vous gagnez tous les deux des points'],
+  'm.local.weekend': ['What’s on this weekend', 'Qué hay este fin de semana', 'Was am Wochenende los ist', 'Au programme ce week-end'],
+  'm.local.weekendEmpty': ['Nothing listed for this weekend yet.', 'Aún no hay nada este fin de semana.', 'Für dieses Wochenende ist noch nichts eingetragen.', 'Rien de prévu ce week-end pour l’instant.'],
+  'm.local.perksEmpty': ['No local perks yet — check back soon.', 'Aún no hay ventajas locales. Vuelve pronto.', 'Noch keine Vorteile – schau bald wieder vorbei.', 'Pas encore d’avantages locaux. Revenez bientôt.'],
+  // Empty states
+  'm.empty.generic': ['Nothing here yet', 'Aún no hay nada', 'Hier ist noch nichts', 'Rien ici pour l’instant'],
+  'm.empty.checkBack': ['Check back soon — new spots are joining.', 'Vuelve pronto: se están sumando lugares nuevos.', 'Schau bald wieder vorbei – neue Orte kommen dazu.', 'Revenez bientôt : de nouveaux lieux arrivent.'],
+  'm.rw.noRewards': ['No rewards yet — check back soon.', 'Aún no hay premios. Vuelve pronto.', 'Noch keine Prämien – schau bald wieder vorbei.', 'Pas encore de récompenses. Revenez bientôt.'],
+  'm.rw.limitDay': ['Once per day', 'Una vez al día', 'Einmal pro Tag', 'Une fois par jour'],
+  'm.rw.limitTrip': ['Once per trip', 'Una vez por viaje', 'Einmal pro Reise', 'Une fois par séjour'],
+  'm.photo.addShot': ['Add Your Shot', 'Añade tu foto', 'Dein Foto hinzufügen', 'Ajoutez votre photo'],
+  'm.web.free': ['Free', 'Gratis', 'Kostenlos', 'Gratuit'],
+} as const satisfies Record<string, readonly [string, string, string, string]>

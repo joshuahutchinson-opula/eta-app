@@ -14,6 +14,8 @@ import TripPlanner from '@/components/TripPlanner'
 import CrewChat from '@/components/CrewChat'
 import ShareLocationToggle from '@/components/ShareLocationToggle'
 import Price from '@/components/Price'
+import ComingSoon from '@/components/ComingSoon'
+import { useFlags } from '@/lib/flags-client'
 import { Filled } from '@/components/LinkedText'
 import Icon from '@/lib/icons'
 import { useErrorText, useLang, usePatois } from '@/lib/i18n-client'
@@ -29,6 +31,7 @@ const TripMap = dynamic(() => import('@/components/TripMap'), { ssr: false })
 export default function SharedTripPage() {
   const patois = usePatois()
   const { t } = useLang()
+  const flags = useFlags()
   const errorText = useErrorText()
   const router = useRouter()
   const { slug } = useParams() as { slug: string }
@@ -186,9 +189,10 @@ export default function SharedTripPage() {
             <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 12 }}>
               <Filled text={t('m.crew.payShareBody')} values={{ amount: <Price usd={myMember!.share} compact /> }} />
             </p>
-            <button className="btn btn-primary" onClick={payShare} disabled={busy === 'pay'} style={{ width: '100%' }}>
+            <button className="btn btn-primary" onClick={payShare} disabled={busy === 'pay' || !flags.paymentsLive} style={{ width: '100%' }}>
               {busy === 'pay' ? patois.loadingPayment : <>{t('m.book.pay')} <Price usd={myMember!.share} compact /></>}
             </button>
+            {!flags.paymentsLive && <ComingSoon />}
           </div>
         ) : live && trip.splitPayment && myMember?.paid ? (
           <p role="status" style={{ fontSize: 14, fontWeight: 600, color: 'var(--success)', marginBottom: 16 }}><Icon name="check" size={14} /> {t('m.crew.sharePaid')}</p>

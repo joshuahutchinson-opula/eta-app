@@ -4,11 +4,17 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Icon from '@/lib/icons'
-import { useLang, usePatois } from '@/lib/i18n-client'
+import { useErrorText, useLang, usePatois } from '@/lib/i18n-client'
+import { useFlags } from '@/lib/flags-client'
+import ComingSoon from '@/components/ComingSoon'
+import { responseError } from '@/lib/errors'
 
 export default function ForgotPasswordPage() {
   const { t } = useLang()
   const patois = usePatois()
+  const errorText = useErrorText()
+  // Resetting by email waits until email is set up (lib/flags.ts).
+  const flags = useFlags()
   const [email, setEmail] = useState('')
   const [state, setState] = useState<'idle' | 'busy' | 'sent' | 'error'>('idle')
   const [error, setError] = useState<string | null>(null)
@@ -16,16 +22,17 @@ export default function ForgotPasswordPage() {
   const [devLink, setDevLink] = useState<string | null>(null)
 
   const submit = async () => {
+    if (!flags.emailLive) return
     setState('busy')
     setError(null)
     try {
       const res = await fetch('/api/auth/forgot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })
+      if (!res.ok) throw await responseError(res)
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || patois.errorGeneric)
       setDevLink(data.resetUrl ?? null)
       setState('sent')
     } catch (e) {
-      setError(e instanceof Error ? e.message : patois.errorNetwork)
+      setError(errorText(e))
       setState('error')
     }
   }
@@ -49,7 +56,8 @@ export default function ForgotPasswordPage() {
               <Icon name="user" size={18} />
               <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={t('m.login.email')} aria-label={t('m.login.email')} style={{ flex: 1, background: 'none', border: 'none', color: 'var(--label-primary)', fontSize: '16px', outline: 'none', fontFamily: 'inherit' }} />
             </label>
-            <button className="btn btn-primary" onClick={submit} disabled={state === 'busy' || !email.trim()}>{state === 'busy' ? patois.loadingHome : t('m.forgot.send')}</button>
+            <button className="btn btn-primary" onClick={submit} disabled={state === 'busy' || !email.trim() || !flags.emailLive}>{state === 'busy' ? patois.loadingHome : t('m.forgot.send')}</button>
+            {!flags.emailLive && <ComingSoon k="m.soon.forgot" />}
           </>
         )}
         <Link href="/login" style={{ textAlign: 'center', marginTop: '20px', fontSize: '14px', fontWeight: 600, color: 'var(--rum-text)', textDecoration: 'none' }}>{t('m.forgot.back')}</Link>

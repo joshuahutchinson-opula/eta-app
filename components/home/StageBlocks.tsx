@@ -34,6 +34,8 @@ import { DateRangeField } from '@/components/RangeCalendar'
 import { AIRPORTS, cruisePortFor, nearestAirport } from '@/lib/places-geo'
 import { jamaicaDayKey } from '@/lib/trip-dates'
 import { townFor, type CityCode } from '@/lib/regions'
+import { useFlags } from '@/lib/flags-client'
+import ComingSoon from '@/components/ComingSoon'
 
 const DAY = 86400000
 const TZ = 'America/Jamaica'
@@ -367,6 +369,7 @@ interface RideOption { id: string; vendor: { id: string; name: string; image: st
 
 function RideSheet({ trip, onClose }: { trip: TripView; onClose: () => void }) {
   const { t } = useLang()
+  const flags = useFlags()
   const router = useRouter()
   const errorText = useErrorText()
   const town = townFor(trip.stayCity ?? trip.city)
@@ -450,7 +453,8 @@ function RideSheet({ trip, onClose }: { trip: TripView; onClose: () => void }) {
                   ))}
               </div>
               {msg && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginTop: '8px' }}>{msg}</p>}
-              <button className="btn btn-primary press" onClick={book} disabled={busy || !pick} style={{ width: '100%', marginTop: '14px' }}>{busy ? '…' : t('m.stage.bookRideCta')}</button>
+              <button className="btn btn-primary press" onClick={book} disabled={busy || !pick || !flags.paymentsLive} style={{ width: '100%', marginTop: '14px' }}>{busy ? '…' : t('m.stage.bookRideCta')}</button>
+              {!flags.paymentsLive && <ComingSoon />}
             </>
           )}
         </div>

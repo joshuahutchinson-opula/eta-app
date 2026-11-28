@@ -17,6 +17,8 @@ import ReportButton from '@/components/ReportButton'
 import { useLang } from '@/lib/i18n-client'
 import { useLabels } from '@/lib/labels'
 import { triggerHaptic } from '@/lib/haptics'
+import { useFlags } from '@/lib/flags-client'
+import ComingSoon from '@/components/ComingSoon'
 import { directionsUrl } from '@/lib/calendar'
 import { parseTier, TIER_SUMMARY_KEY } from '@/lib/cancellation'
 import { shortDuration } from '@/lib/plan'
@@ -86,6 +88,8 @@ export default function ExperienceDetailView({ data, fallbackCenter, onBack, bac
   const heroRef = useRef<HTMLDivElement>(null)
   useMorphIn(heroRef, true)
   const { t } = useLang()
+  const flags = useFlags()
+  const bookSoon = data.price > 0 && !flags.paymentsLive
   const labels = useLabels()
   const [sheet, setSheet] = useState<SheetKey>(null)
   const [hostVideo, setHostVideo] = useState(false)
@@ -223,8 +227,9 @@ export default function ExperienceDetailView({ data, fallbackCenter, onBack, bac
             <Price usd={data.price} style={{ fontSize: '20px', fontWeight: 700, color: 'var(--label-primary)' }} />
             <p style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>{data.estimate ? t('m.xd.estPerPerson') : t('exp.perPerson')}</p>
           </div>
-          <button className="btn btn-primary" onClick={() => { triggerHaptic('light'); onBook() }} style={{ minWidth: '140px' }}>{t('m.detail.book')}</button>
+          <button className="btn btn-primary" disabled={bookSoon} onClick={() => { triggerHaptic('light'); onBook() }} style={{ minWidth: '140px' }}>{t('m.detail.book')}</button>
         </div>
+        {bookSoon && <ComingSoon style={{ justifyContent: 'flex-end' }} />}
       </div>
 
       {/* Sheets */}

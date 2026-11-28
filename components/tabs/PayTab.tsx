@@ -4,7 +4,9 @@
 // a vendor's ETA QR card logs the visit (points, first-visit bonus, that
 // vendor's rewards unlocked; lib/visit-client.ts) and goes straight on to
 // paying that vendor — amount, tip, how to pay — ending on the receipt.
-// Below the scanner: the wallet balance, payment history and saved cards.
+// Below the scanner: the wallet balance and payment history. Payments
+// aren't live yet: only the ETA Wallet can pay (when it covers the bill);
+// the other methods show greyed out as "Coming soon" (lib/flags.ts).
 // /v/<token> (the phone camera) and ?code= land here mid-flow; ?via=explore
 // (from Explore mode) lets the scan reach quest checkpoints' explorer perks.
 'use client'
@@ -19,7 +21,6 @@ import Price from '@/components/Price'
 import QrScanner from '@/components/QrScanner'
 import { useTabActive } from '@/components/TabKeeper'
 import ErrorState from '@/components/ErrorState'
-import SuccessAnimation from '@/components/SuccessAnimation'
 import Dock from '@/components/Dock'
 import { getCurrentUser, setCurrentUser, type CurrentUser } from '@/lib/auth-client'
 import { apiJson } from '@/lib/api-client'
@@ -27,10 +28,10 @@ import { useErrorText, useLang, usePatois } from '@/lib/i18n-client'
 import { ApiError } from '@/lib/errors'
 import { currentRate, useCurrency } from '@/lib/currency'
 import { LocationError, submitVisit, type VisitResult } from '@/lib/visit-client'
-import { hapticBookingConfirmed, hapticSaved, triggerHaptic } from '@/lib/haptics'
+import { hapticBookingConfirmed, triggerHaptic } from '@/lib/haptics'
+import ComingSoon from '@/components/ComingSoon'
 
 type Stage = 'scan' | 'checking' | 'pay'
-type Rail = 'ETA Wallet' | 'Auto' | 'JAM-DEX' | 'Lynk' | 'Stripe'
 
 interface PayVendor { id: string; name: string; image: string | null; neighborhood?: string }
 interface Transaction {
@@ -42,18 +43,12 @@ interface Transaction {
   vendor?: { name: string } | null
   description?: string | null
 }
-interface PaymentCard { id: string; brand: string; last4: string; label: string }
 
 const TIP_PRESETS = [10, 15, 20]
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫']
-const AUTO_RAIL = 'Auto (JAM-DEX → Lynk → Stripe)'
-const CARDS_STORAGE_KEY = 'etaWalletCards'
-const DEFAULT_CARDS: PaymentCard[] = [
-  { id: 'card-1', brand: 'Visa', last4: '4242', label: 'Default' },
-  { id: 'card-2', brand: 'Mastercard', last4: '8888', label: 'Backup' }
-]
+/** Shown greyed out until real payments exist. */
+const SOON_RAILS = ['Lynk', 'Stripe', 'JAM-DEX'] as const
 const isCredit = (type: Transaction['type']) => type === 'REWARD' || type === 'TOPUP' || type === 'REFUND'
-const inputStyle: React.CSSProperties = { width: '100%', padding: '12px 14px', marginBottom: '16px', fontSize: '17px', color: 'var(--label-primary)', background: 'var(--system-bg-secondary)', border: 'none', borderRadius: 'var(--radius-md)', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }
 
 export default function ScanAndPayPage() {
   const tabActive = useTabActive('/pay')
@@ -74,15 +69,10 @@ export default function ScanAndPayPage() {
   const [amount, setAmount] = useState('')
   const [tipChoice, setTipChoice] = useState<number | 'custom' | null>(null)
   const [customTip, setCustomTip] = useState('')
-  const [rail, setRail] = useState<Rail>('Auto')
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState<string | null>(null)
   const [transactions, setTransactions] = useState<Transaction[] | null>(null)
   const [txFailed, setTxFailed] = useState(false)
-  const [cards, setCards] = useState<PaymentCard[]>([])
-  const [cardSheet, setCardSheet] = useState(false)
-  const [newCard, setNewCard] = useState({ brand: '', last4: '', label: '' })
-  const [showSuccess, setShowSuccess] = useState(false)
   const viaRef = useRef<'explore' | undefined>(undefined)
 
   const loadTransactions = useCallback(async () => {
@@ -128,11 +118,8 @@ export default function ScanAndPayPage() {
       const code = params.get('code')
       if (code) { window.history.replaceState(null, '', viaRef.current ? '/pay?via=explore' : '/pay'); handleCode(code) }
     }
-    try {
-      const raw = localStorage.getItem(CARDS_STORAGE_KEY)
-      if (raw) setCards(JSON.parse(raw))
-      else { setCards(DEFAULT_CARDS); localStorage.setItem(CARDS_STORAGE_KEY, JSON.stringify(DEFAULT_CARDS)) }
-    } catch { setCards(DEFAULT_CARDS) }
+    // Old builds kept made-up demo cards here.
+    try { localStorage.removeItem('etaWalletCards') } catch {}
     setMounted(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -147,9 +134,6 @@ export default function ScanAndPayPage() {
   const balance = user?.walletBalance ?? 0
   const walletOk = balance >= total && total > 0
 
-  // The wallet leads when it covers the bill.
-  useEffect(() => { if (stage === 'pay') setRail(r => (r === 'ETA Wallet' && !walletOk ? 'Auto' : r)) }, [walletOk, stage])
-
   const keypad = (key: string) => {
     if (key === '⌫') setAmount(a => a.slice(0, -1))
     else if (key === '.' && amount.includes('.')) return
@@ -159,13 +143,13 @@ export default function ScanAndPayPage() {
   }
 
   const pay = async () => {
-    if (!user || !vendor || !base || paying) return
+    if (!user || !vendor || !base || paying || !walletOk) return
     setPaying(true)
     setPayError(null)
     try {
       const data = await apiJson<{ transactionId: string; points: number | null; walletBalance: number | null }>('/api/pay', {
         method: 'POST',
-        body: { vendorId: vendor.id, amount: base, tip, rail: rail === 'Auto' ? AUTO_RAIL : rail }
+        body: { vendorId: vendor.id, amount: base, tip, rail: 'ETA Wallet' }
       })
       const updated = { ...user, ...(typeof data.points === 'number' ? { points: data.points } : {}), ...(typeof data.walletBalance === 'number' ? { walletBalance: data.walletBalance } : {}) }
       setCurrentUser(updated)
@@ -194,20 +178,6 @@ export default function ScanAndPayPage() {
     setScanKey(k => k + 1)
   }
 
-  const saveCards = (updated: PaymentCard[]) => {
-    setCards(updated)
-    try { localStorage.setItem(CARDS_STORAGE_KEY, JSON.stringify(updated)) } catch {}
-  }
-  const addCard = () => {
-    const brand = newCard.brand.trim()
-    if (!brand || !/^\d{4}$/.test(newCard.last4)) return
-    saveCards([...cards, { id: `card-${Date.now()}`, brand, last4: newCard.last4, label: newCard.label.trim() || t('m.hub.card') }])
-    hapticSaved()
-    setCardSheet(false)
-    setShowSuccess(true)
-    setNewCard({ brand: '', last4: '', label: '' })
-  }
-
   const heading = (eyebrow: string, title: string) => (
     <div className="section-header"><div className="section-heading"><span className="section-eyebrow">{eyebrow}</span><span className="section-title">{title}</span></div></div>
   )
@@ -230,7 +200,6 @@ export default function ScanAndPayPage() {
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: '96px' }}>
-      <SuccessAnimation show={showSuccess} onComplete={() => setShowSuccess(false)} />
       <div className="content-fade-in" style={{ padding: '16px' }}>
         <span className="section-eyebrow">{t('m.sp.eyebrow')}</span>
         <h1 style={{ fontSize: '28px', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--label-primary)', marginBottom: '4px' }}>{t('m.sp.title')}</h1>
@@ -322,24 +291,27 @@ export default function ScanAndPayPage() {
             {/* How to pay */}
             <p style={{ fontSize: '13px', fontWeight: 700, color: 'var(--label-secondary)', margin: '12px 0 8px' }}>{t('m.sp.payWith')}</p>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }} role="radiogroup" aria-label={t('m.sp.payWith')}>
-              <button role="radio" aria-checked={rail === 'ETA Wallet'} disabled={!walletOk} className={`chip ${rail === 'ETA Wallet' ? 'active' : ''}`} onClick={() => setRail('ETA Wallet')}>
+              <button role="radio" aria-checked={walletOk} disabled={!walletOk} className={`chip ${walletOk ? 'active' : ''}`}>
                 <Icon name="wallet" size={14} /> {t('m.sp.wallet')} · <Price usd={balance} />
               </button>
-              <button role="radio" aria-checked={rail === 'Auto'} className={`chip ${rail === 'Auto' ? 'active' : ''}`} onClick={() => setRail('Auto')}><Icon name="sparkle" size={14} /> {t('m.sp.auto')}</button>
-              {(['JAM-DEX', 'Lynk', 'Stripe'] as const).map(r => (
-                <button key={r} role="radio" aria-checked={rail === r} className={`chip ${rail === r ? 'active' : ''}`} onClick={() => setRail(r)}>{r}</button>
+              {SOON_RAILS.map(r => (
+                <button key={r} role="radio" aria-checked={false} disabled className="chip" style={{ opacity: 0.45, flexDirection: 'column', alignItems: 'flex-start', gap: 0 }}>
+                  <span>{r}</span>
+                  <span style={{ fontSize: '11px', fontWeight: 600 }}>{t('m.soon')}</span>
+                </button>
               ))}
             </div>
 
             <div className="card" style={{ padding: '12px 14px', marginBottom: '14px', cursor: 'default', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '15px', color: 'var(--label-secondary)' }}>
               {tip > 0 && <span style={{ display: 'flex', justifyContent: 'space-between' }}>{t('m.pay.tip')} <Price usd={tip} style={{ fontWeight: 700, color: 'var(--label-primary)' }} /></span>}
               <span style={{ display: 'flex', justifyContent: 'space-between' }}>{t('m.book.total')} <Price usd={total} style={{ fontWeight: 700, color: 'var(--label-primary)' }} /></span>
-              <span style={{ display: 'flex', justifyContent: 'space-between' }}>{t('m.sp.pointsEarned')} <span className="num-font" style={{ color: 'var(--rum-text)', fontWeight: 700 }}>+{Math.floor(base)}</span></span>
+              {walletOk && <span style={{ display: 'flex', justifyContent: 'space-between' }}>{t('m.sp.pointsEarned')} <span className="num-font" style={{ color: 'var(--rum-text)', fontWeight: 700 }}>+{Math.floor(base)}</span></span>}
             </div>
             {payError && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginBottom: '8px' }}>{payError}</p>}
-            <button className="btn btn-primary" style={{ width: '100%', minHeight: '52px', marginBottom: '8px' }} onClick={pay} disabled={paying || !base}>
+            <button className="btn btn-primary" style={{ width: '100%', minHeight: '52px', marginBottom: '8px' }} onClick={pay} disabled={paying || !base || !walletOk}>
               {paying ? patois.loadingPayment : base ? <>{t('m.sp.payNow', { name: vendor.name })} · <Price usd={total} style={{ color: 'white' }} /></> : t('m.sp.enterAmount')}
             </button>
+            {base > 0 && !walletOk && <ComingSoon k="m.soon.payments" style={{ marginBottom: '10px' }} />}
             <button className="btn btn-tertiary" style={{ width: '100%' }} onClick={reset}>{visit ? t('m.sp.done') : t('m.scan.again')}</button>
           </section>
         )}
@@ -380,37 +352,8 @@ export default function ScanAndPayPage() {
               </div>
             )}
 
-            {heading(t('m.hub.payWith'), t('m.hub.cards'))}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '8px' }}>
-              {cards.map(card => (
-                <div key={card.id} className="card" style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'default' }}>
-                  <span style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'var(--rum-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="card" size={18} style={{ color: 'var(--rum-text)' }} /></span>
-                  <span style={{ flex: 1 }}>
-                    <span style={{ display: 'block', fontSize: '16px', fontWeight: 600, color: 'var(--label-primary)' }}>{card.brand} <span className="num-font">•••• {card.last4}</span></span>
-                    <span style={{ display: 'block', fontSize: '13px', color: 'var(--label-secondary)' }}>{card.label}</span>
-                  </span>
-                </div>
-              ))}
-            </div>
-            <button className="btn btn-secondary" style={{ width: '100%' }} onClick={() => setCardSheet(true)}><Icon name="plus" size={16} /> {t('m.hub.addCard')}</button>
           </div>
         )}
-      </div>
-
-      {/* Add card */}
-      <div className={`bottom-sheet-overlay ${cardSheet ? 'open' : ''}`} onClick={() => setCardSheet(false)} />
-      <div className={`bottom-sheet ${cardSheet ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label={t('m.hub.addCard')}>
-        <div className="sheet-grabber" />
-        <div style={{ padding: '0 20px 20px' }}>
-          <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--label-primary)', marginBottom: '16px' }}>{t('m.hub.addCard')}</h3>
-          <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--label-secondary)', marginBottom: '6px' }}>{t('m.hub.cardBrand')}</p>
-          <input type="text" placeholder="Visa" value={newCard.brand} onChange={e => setNewCard({ ...newCard, brand: e.target.value })} style={inputStyle} />
-          <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--label-secondary)', marginBottom: '6px' }}>{t('m.hub.cardLast4')}</p>
-          <input type="text" inputMode="numeric" maxLength={4} placeholder="4242" value={newCard.last4} onChange={e => setNewCard({ ...newCard, last4: e.target.value.replace(/\D/g, '').slice(0, 4) })} style={inputStyle} />
-          <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--label-secondary)', marginBottom: '6px' }}>{t('m.hub.cardLabel')}</p>
-          <input type="text" value={newCard.label} onChange={e => setNewCard({ ...newCard, label: e.target.value })} style={{ ...inputStyle, marginBottom: '20px' }} />
-          <button className="btn btn-primary" style={{ width: '100%' }} disabled={!newCard.brand.trim() || newCard.last4.length !== 4} onClick={addCard}>{t('m.hub.addCard')}</button>
-        </div>
       </div>
 
       <Dock />

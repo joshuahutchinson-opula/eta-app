@@ -33,7 +33,8 @@ const BY_CODE: Record<string, DictKey> = {
   USE_QR: 'm.scan.useQr',
   VISIT_REQUIRED: 'm.rewards.visitRequired',
   PARTNER_NOT_FOUND: 'm.partner.notFound',
-  NO_TRIP: 'm.recap.noTrip'
+  NO_TRIP: 'm.recap.noTrip',
+  COMING_SOON: 'm.soon'
 }
 
 const BY_STATUS: Record<number, DictKey> = {

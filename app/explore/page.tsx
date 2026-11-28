@@ -6,6 +6,8 @@
 // badges and explorer-only perks live here too. × goes back to Discover.
 'use client'
 
+import ComingSoon from '@/components/ComingSoon'
+import { useFlags } from '@/lib/flags-client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -51,6 +53,7 @@ const BADGE_ICON: Record<string, string> = { beachHopper: 'wave', jerkHunter: 'f
 export default function ExploreModePage() {
   const router = useRouter()
   const { t } = useLang()
+  const flags = useFlags()
   const errorText = useErrorText()
   const { city, ready } = useRegion()
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
@@ -266,7 +269,10 @@ export default function ExploreModePage() {
                 <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.75)', margin: '4px 0 12px' }}>{state.quests.some(q => !q.completed) ? t('m.ex.noQuestBody') : t('m.ex.noQuests')}</p>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   {state.quests.some(q => !q.completed) && <button className="btn btn-primary" onClick={() => setQuestsOpen(true)} style={{ flex: 1, minHeight: '40px' }}>{t('m.ex.pickQuest')}</button>}
-                  <button className="btn btn-secondary" onClick={() => setAdding(true)} style={{ flex: 1, minHeight: '40px' }}><Icon name="plus" size={14} /> {t('m.ex.addSpot')}</button>
+                  <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                    <button className="btn btn-secondary" disabled={!flags.emailLive} onClick={() => setAdding(true)} style={{ width: '100%', minHeight: '40px' }}><Icon name="plus" size={14} /> {t('m.ex.addSpot')}</button>
+                    {!flags.emailLive && <ComingSoon style={{ color: 'inherit' }} />}
+                  </span>
                 </div>
               </>
             ))}

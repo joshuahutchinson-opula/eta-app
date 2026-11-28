@@ -44,6 +44,8 @@ import ExperienceDetailView, { type DetailData } from '@/components/experiences/
 import DiscoverView from '@/components/experiences/DiscoverView'
 import type { TabMode } from '@/components/experiences/PlanDiscoverSwitch'
 import { useTabShow } from '@/components/TabKeeper'
+import { useFlags } from '@/lib/flags-client'
+import ComingSoon from '@/components/ComingSoon'
 
 interface BundleStop {
   type: 'activity' | 'food' | 'transport'
@@ -214,6 +216,7 @@ export default function ExperiencesPage() {
   const [shareCopied, setShareCopied] = useState(false)
   const online = useOnline()
   const { t, lang } = useLang()
+  const flags = useFlags()
   const patois = usePatois()
   const errorText = useErrorText()
   const labels = useLabels()
@@ -992,9 +995,12 @@ export default function ExperiencesPage() {
                     </div>
                   ))}
                   {me && !me.paid && me.share > 0 && (
-                    <button className="btn btn-primary" onClick={payMyShare} disabled={payingShare || !online} style={{ width: '100%', marginTop: '8px' }}>
-                      {payingShare ? patois.loadingPayment : <>{t('m.exp.payMine')} · <Price usd={me.share} compact /></>}
-                    </button>
+                    <>
+                      <button className="btn btn-primary" onClick={payMyShare} disabled={payingShare || !online || !flags.paymentsLive} style={{ width: '100%', marginTop: '8px' }}>
+                        {payingShare ? patois.loadingPayment : <>{t('m.exp.payMine')} · <Price usd={me.share} compact /></>}
+                      </button>
+                      {!flags.paymentsLive && <ComingSoon />}
+                    </>
                   )}
                 </div>
               </>

@@ -9,6 +9,7 @@ import { atLeast } from '@/lib/rewardTiers'
 import { requireUser } from '@/lib/auth-server'
 import { priceBreakdown } from '@/lib/pricing'
 import { payFromWallet, WalletError } from '@/lib/wallet-pay'
+import { comingSoon, paymentsLive } from '@/lib/flags'
 import { MAX_TICKETS_PER_ORDER, ticketCode, ticketsLeft } from '@/lib/tickets'
 import { notifyUser } from '@/lib/notify'
 import { sendReceipt } from '@/lib/booking-notify'
@@ -39,6 +40,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
     const unit = event.isFree ? 0 : event.price
     if (unit === null) return NextResponse.json({ error: 'The ticket price isn’t listed yet' }, { status: 409 })
     const price = priceBreakdown(unit, quantity)
+    // Paid tickets wait for real payments (lib/flags.ts); free RSVPs still work.
+    if (price.total > 0 && !paymentsLive()) return comingSoon()
 
     const ticket = await prisma.$transaction(async tx => {
       const left = await ticketsLeft(event.id, event.ticketCapacity, tx)

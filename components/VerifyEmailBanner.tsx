@@ -7,10 +7,12 @@ import Icon from '@/lib/icons'
 import { AUTH_EVENT, getCurrentUser, isVerified, type CurrentUser } from '@/lib/auth-client'
 import { apiJson } from '@/lib/api-client'
 import { useErrorText, useLang } from '@/lib/i18n-client'
+import { useFlags } from '@/lib/flags-client'
 
 export default function VerifyEmailBanner({ padded = true }: { padded?: boolean }) {
   const { t } = useLang()
   const errorText = useErrorText()
+  const flags = useFlags()
   const [user, setUser] = useState<CurrentUser | null>(null)
   const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle')
   const [error, setError] = useState<string | null>(null)
@@ -24,7 +26,8 @@ export default function VerifyEmailBanner({ padded = true }: { padded?: boolean 
     return () => { clearTimeout(timer); window.removeEventListener(AUTH_EVENT, read) }
   }, [])
 
-  if (!user || isVerified(user)) return null
+  // Nothing to verify with until email is set up.
+  if (!user || isVerified(user) || !flags.emailLive) return null
 
   const resend = async () => {
     setState('busy')

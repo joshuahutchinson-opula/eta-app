@@ -71,9 +71,13 @@ function passedToday(date: string, time: string): boolean {
   return Boolean(start && start.getTime() <= Date.now())
 }
 
+import { useFlags } from '@/lib/flags-client'
+import ComingSoon from '@/components/ComingSoon'
+
 export default function BookingSheet({ open, onClose, title, unitPrice, priceIsEstimate, startTimes = [], maxPartySize, defaultPartySize = 1, experienceId, cancellationTier, cancellationNote, fixedWhen, chargeNow, split, onConfirm, onDone }: Props) {
   const { t } = useLang()
   const errorText = useErrorText()
+  const flags = useFlags()
   const tickets = Boolean(fixedWhen)
   const [step, setStep] = useState<'details' | 'pay' | 'done'>('details')
   const [date, setDate] = useState(jamaicaToday())
@@ -139,6 +143,8 @@ export default function BookingSheet({ open, onClose, title, unitPrice, priceIsE
   const due = splitOn ? priceBreakdown(unitPrice, 1).total : chargeNow ?? price.total
   const short = wallet !== null && wallet < due
   const tier = parseTier(cancellationTier)
+  // Paid bookings wait for real payments; anything that needs a verified email waits for email.
+  const soon = (due > 0 && !flags.paymentsLive) ? 'm.soon.payments' as const : !flags.emailLive ? 'm.soon' as const : null
 
   const toPay = () => {
     if (!tickets) {
@@ -312,20 +318,19 @@ export default function BookingSheet({ open, onClose, title, unitPrice, priceIsE
                 </div>
 
                 {!signedIn && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginBottom: '8px' }}>{t('m.book.loginFirst')}</p>}
-                {signedIn && !verified && <div style={{ marginBottom: '8px' }}><p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginBottom: '6px' }}>{t('m.book.verifyFirst')}</p><VerifyEmailBanner padded={false} /></div>}
+                {signedIn && !verified && !soon && <div style={{ marginBottom: '8px' }}><p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginBottom: '6px' }}>{t('m.book.verifyFirst')}</p><VerifyEmailBanner padded={false} /></div>}
                 {error && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginBottom: '8px' }}>{error}</p>}
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button className="btn btn-tertiary" onClick={() => setStep('details')} style={{ flex: 1 }}>{t('m.book.back')}</button>
                   {!signedIn ? (
                     <Link href={`/login?next=${encodeURIComponent(typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/')}`} className="btn btn-primary" style={{ flex: 2, textDecoration: 'none' }}>{t('m.profile.login')}</Link>
-                  ) : short ? (
-                    <Link href="/pay" className="btn btn-primary" style={{ flex: 2, textDecoration: 'none' }}>{t('m.book.topUp')}</Link>
                   ) : (
-                    <button className="btn btn-primary" onClick={pay} disabled={paying || !verified} style={{ flex: 2 }}>
+                    <button className="btn btn-primary" onClick={pay} disabled={paying || !verified || short || Boolean(soon)} style={{ flex: 2 }}>
                       {paying ? '…' : <>{t('m.book.pay')} <Price usd={due} compact /></>}
                     </button>
                   )}
                 </div>
+                {signedIn && (soon || short) && <ComingSoon k={soon ?? 'm.soon.payments'} />}
               </>
             )}
 

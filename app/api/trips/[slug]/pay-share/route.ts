@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
 import { loadTrip, toTripDTO, tripAccess } from '@/lib/trips'
 import { payFromWallet, WalletError } from '@/lib/wallet-pay'
+import { comingSoon, paymentsLive } from '@/lib/flags'
 import { sendReceipt } from '@/lib/booking-notify'
 import { notifyUser } from '@/lib/notify'
 
@@ -14,6 +15,7 @@ export const dynamic = 'force-dynamic'
 class ShareError extends Error {}
 
 export async function POST(request: Request, { params }: { params: { slug: string } }) {
+  if (!paymentsLive()) return comingSoon()
   const auth = await requireUser(request, { verified: true, message: 'Log in to pay your share' })
   if (!auth.ok) return auth.response
   try {

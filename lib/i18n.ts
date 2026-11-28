@@ -12,6 +12,7 @@
 
 import { REWARDS_STRINGS } from '@/lib/i18n-rewards'
 import { MOMENTS_STRINGS } from '@/lib/i18n-moments'
+import { AUDIT_STRINGS } from '@/lib/i18n-audit'
 
 export type Lang = 'en' | 'es' | 'de' | 'fr'
 export const LANGS: Lang[] = ['en', 'es', 'de', 'fr']
@@ -2868,9 +2869,9 @@ const more = {
   'm.sv.sent': ['Sent', 'Enviado', 'Gesendet', 'Envoyé'],
 } as const satisfies Record<string, readonly [string, string, string, string]>
 
-export type DictKey = BaseKey | keyof typeof more | keyof typeof REWARDS_STRINGS | keyof typeof MOMENTS_STRINGS
+export type DictKey = BaseKey | keyof typeof more | keyof typeof REWARDS_STRINGS | keyof typeof MOMENTS_STRINGS | keyof typeof AUDIT_STRINGS
 
-const column = (i: 0 | 1 | 2 | 3) => Object.fromEntries([...Object.entries(more), ...Object.entries(REWARDS_STRINGS), ...Object.entries(MOMENTS_STRINGS)].map(([k, v]) => [k, v[i]])) as Record<keyof typeof more | keyof typeof REWARDS_STRINGS | keyof typeof MOMENTS_STRINGS, string>
+const column = (i: 0 | 1 | 2 | 3) => Object.fromEntries([...Object.entries(more), ...Object.entries(REWARDS_STRINGS), ...Object.entries(MOMENTS_STRINGS), ...Object.entries(AUDIT_STRINGS)].map(([k, v]) => [k, v[i]])) as Record<keyof typeof more | keyof typeof REWARDS_STRINGS | keyof typeof MOMENTS_STRINGS | keyof typeof AUDIT_STRINGS, string>
 
 const DICTS: Record<Lang, Record<DictKey, string>> = {
   en: { ...en, ...column(0) },
