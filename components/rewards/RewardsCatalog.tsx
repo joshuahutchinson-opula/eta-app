@@ -3,10 +3,12 @@
 // as rows (docs/mockups/RewardsHub.dc.html): a coloured thumbnail, the name,
 // where it's honoured, what's left today or the tier it needs, and the
 // points cost as the button. Redeeming spends points (after a confirm) and
-// opens the single-use voucher straight away.
+// opens the single-use voucher straight away. "All" shows the first five
+// with See All; signed out, a cost button goes to Sign Up.
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Icon from '@/lib/icons'
 import { apiJson } from '@/lib/api-client'
 import { useErrorText, useLang, usePatois } from '@/lib/i18n-client'
@@ -35,13 +37,17 @@ export default function RewardsCatalog({ rewards, points, lifetimePoints, signed
   const errorText = useErrorText()
   const labels = useLabels()
   const locale = lang === 'en' ? 'en-US' : lang
+  const router = useRouter()
   const [filter, setFilter] = useState<Filter>('all')
+  const [showAll, setShowAll] = useState(false)
   const [selected, setSelected] = useState<RewardItem | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [voucher, setVoucher] = useState<Voucher | null>(null)
 
-  const shown = (rewards ?? []).filter(r => filter === 'all' || (r.category ?? 'eta') === filter)
+  const matching = (rewards ?? []).filter(r => filter === 'all' || (r.category ?? 'eta') === filter)
+  const ALL_PREVIEW = 5
+  const shown = filter === 'all' && !showAll ? matching.slice(0, ALL_PREVIEW) : matching
 
   const redeem = async () => {
     if (!selected) return
@@ -65,7 +71,7 @@ export default function RewardsCatalog({ rewards, points, lifetimePoints, signed
     <>
       <div className="rh-pills" role="tablist" aria-label={t('m.rw.rewards')}>
         {REWARD_FILTERS.map(f => (
-          <button key={f} role="tab" aria-selected={filter === f} onClick={() => { triggerHaptic('selection'); setFilter(f) }}>
+          <button key={f} role="tab" aria-selected={filter === f} onClick={() => { triggerHaptic('selection'); setFilter(f); setShowAll(false) }}>
             {t(`m.rw.filter.${f}` as DictKey)}
           </button>
         ))}
@@ -74,7 +80,10 @@ export default function RewardsCatalog({ rewards, points, lifetimePoints, signed
       {rewards === null ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '12px' }}>{[0, 1, 2].map(i => <div key={i} className="skeleton-card" style={{ height: '84px', borderRadius: '18px' }}><div className="skeleton-image" style={{ height: '100%' }} /></div>)}</div>
       ) : shown.length === 0 ? (
-        <p style={{ fontSize: '14px', color: 'var(--label-secondary)', marginTop: '12px' }}>{t('m.rw.empty')}</p>
+        <div className="empty-state" style={{ padding: '24px 0' }}>
+          <Icon name="gift" size={26} style={{ color: 'var(--label-tertiary)' }} />
+          <p style={{ fontSize: '14px', color: 'var(--label-secondary)' }}>{rewards.length === 0 ? t('m.rw.noRewards') : t('m.rw.empty')}</p>
+        </div>
       ) : (
         <div key={filter} className="list-in" style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '12px' }}>
           {shown.map(r => {
@@ -97,12 +106,17 @@ export default function RewardsCatalog({ rewards, points, lifetimePoints, signed
                   <p className="rh-sub" style={{ margin: '2px 0 0', fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{where}</p>
                   {note && <p className={gold ? 'rh-gold-note' : 'rh-sub'} style={{ margin: '5px 0 0', fontSize: '12px', fontWeight: 600 }}>{note}</p>}
                 </div>
-                <button className="rh-cost press" disabled={signedIn && !can} aria-label={t('m.rw.redeemFor', { n: r.cost.toLocaleString(locale) })} onClick={() => { triggerHaptic('light'); setError(null); setSelected(r) }}>
+                <button className="rh-cost press" disabled={signedIn && !can} aria-label={t('m.rw.redeemFor', { n: r.cost.toLocaleString(locale) })} onClick={() => { triggerHaptic('light'); if (!signedIn) { router.push('/register?next=/rewards'); return } setError(null); setSelected(r) }}>
                   <span className="num">{r.cost.toLocaleString(locale)}</span>
                 </button>
               </article>
             )
           })}
+          {filter === 'all' && !showAll && matching.length > ALL_PREVIEW && (
+            <button className="btn btn-secondary press" style={{ width: '100%' }} onClick={() => { triggerHaptic('light'); setShowAll(true) }}>
+              {t('m.common.seeAll')} ({matching.length})
+            </button>
+          )}
         </div>
       )}
 
