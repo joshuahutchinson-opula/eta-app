@@ -28,7 +28,6 @@ import { bookedTodayByExperience } from '@/lib/booking-counts'
 import { jamaicaDateTime } from '@/lib/pricing'
 import { jamaicaDayKey, addDays } from '@/lib/trip-dates'
 import { townFor, type CityCode } from '@/lib/regions'
-import { rollMockEvents } from '@/lib/mock-events-roll'
 
 export type MomentMode = Daypart | 'rain'
 export const MOMENT_MODES: MomentMode[] = ['morning', 'afternoon', 'golden', 'night', 'rain']
@@ -104,7 +103,6 @@ export async function momentsFor(city: CityCode, prefs: MomentPrefs = {}, now = 
   const today = jamaicaDayKey(now)
   const tomorrow = addDays(today, 1)
 
-  await rollMockEvents().catch(() => {})
   const [experiences, events, picks, bookedToday] = await Promise.all([
     prisma.experience.findMany({
       where: { city },
