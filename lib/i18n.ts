@@ -1641,7 +1641,7 @@ const more = {
   'm.err.tripForbidden': ['Ask the trip owner for an invite link', 'Pide al organizador un enlace de invitación.', 'Bitte den Organisator um einen Einladungslink.', 'Demandez un lien d’invitation à l’organisateur.'],
   'm.err.slot': ['That time isn’t available — pick another', 'Ese horario no está disponible. Elige otro.', 'Diese Uhrzeit ist nicht verfügbar. Wähle eine andere.', 'Ce créneau n’est pas disponible. Choisissez-en un autre.'],
   'm.err.linkExpired': ['That link has expired — get a new one', 'Ese enlace caducó. Pide uno nuevo.', 'Dieser Link ist abgelaufen. Fordere einen neuen an.', 'Ce lien a expiré. Demandez-en un nouveau.'],
-  'm.err.wallet': ['Not enough in your ETA Wallet — top up and try again', 'No hay saldo suficiente en tu ETA Wallet. Recarga e inténtalo de nuevo.', 'Nicht genug Guthaben in deiner ETA Wallet. Lade auf und versuche es erneut.', 'Solde ETA Wallet insuffisant. Rechargez et réessayez.'],
+  'm.err.wallet': ['Not enough in your ETA Wallet', 'No hay saldo suficiente en tu ETA Wallet. Recarga e inténtalo de nuevo.', 'Nicht genug Guthaben in deiner ETA Wallet. Lade auf und versuche es erneut.', 'Solde ETA Wallet insuffisant. Rechargez et réessayez.'],
   'm.err.notFound': ['Not found — it’s not here anymore', 'Ya no está disponible.', 'Nicht mehr verfügbar.', 'Ce n’est plus disponible.'],
   'm.err.conflict': ['That’s already been done', 'Eso ya está hecho.', 'Das wurde bereits erledigt.', 'C’est déjà fait.'],
   // Auth, sessions, verification

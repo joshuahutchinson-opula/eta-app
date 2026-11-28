@@ -17,7 +17,7 @@ export async function payFromWallet(
     where: { id: input.userId, walletBalance: { gte: input.amount } },
     data: { walletBalance: { decrement: input.amount } }
   })
-  if (debited.count === 0) throw new WalletError('Not enough in your ETA Wallet — top up and try again')
+  if (debited.count === 0) throw new WalletError('Not enough in your ETA Wallet')
   return tx.transaction.create({
     data: {
       userId: input.userId,

@@ -327,12 +327,12 @@ export default function ProfilePage() {
   // Language and currency: in Settings, and right on the guest Profile.
   const langCurrency = (
     <>
-          <div className="card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', cursor: 'default' }}>
+          <div className="card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px', cursor: 'default' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <Icon name="globe" size={20} style={{ color: 'var(--label-secondary)' }} />
               <span style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.profile.language')}</span>
             </div>
-            <div role="group" aria-label={t('m.profile.language')} style={{ display: 'flex', gap: '4px' }}>
+            <div role="group" aria-label={t('m.profile.language')} style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
               {LANGS.map(code => (
                 <button
                   key={code}

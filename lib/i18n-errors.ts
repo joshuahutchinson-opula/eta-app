@@ -83,7 +83,7 @@ export const API_ERRORS: Record<string, Tr> = {
   'Log in to upload': ['Inicia sesión para subir archivos', 'Melde dich an, um hochzuladen', 'Connectez-vous pour envoyer des fichiers'],
   'Log in to write a review': ['Inicia sesión para escribir una reseña', 'Melde dich an, um eine Bewertung zu schreiben', 'Connectez-vous pour écrire un avis'],
   'No welcome-back gift on right now': ['Ahora no hay regalo de bienvenida', 'Gerade gibt es kein Willkommen-zurück-Geschenk', 'Pas de cadeau de retour pour le moment'],
-  'Not enough in your ETA Wallet — top up and try again': ['No hay saldo suficiente en tu ETA Wallet', 'Nicht genug Guthaben in deinem ETA Wallet', 'Solde insuffisant dans votre ETA Wallet'],
+  'Not enough in your ETA Wallet': ['No hay saldo suficiente en tu ETA Wallet', 'Nicht genug Guthaben in deinem ETA Wallet', 'Solde insuffisant dans votre ETA Wallet'],
   'Not enough points': ['No tienes suficientes puntos', 'Nicht genug Punkte', 'Pas assez de points'],
   'You don’t have enough points for that yet': ['Aún no tienes suficientes puntos para eso', 'Dafür hast du noch nicht genug Punkte', 'Vous n’avez pas encore assez de points pour cela'],
   'Notifications are blocked — allow them in your browser settings.': ['Las notificaciones están bloqueadas: actívalas en los ajustes del navegador.', 'Benachrichtigungen sind blockiert – erlaube sie in den Browser-Einstellungen.', 'Les notifications sont bloquées : autorisez-les dans les réglages du navigateur.'],
