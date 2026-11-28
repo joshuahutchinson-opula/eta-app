@@ -36,6 +36,6 @@ export async function PATCH(request: Request) {
   const parsed = await parseBody(request, z.object({ id }))
   if (!parsed.ok) return parsed.response
   const done = await prisma.fraudAlert.updateMany({ where: { id: parsed.data.id, resolvedAt: null }, data: { resolvedAt: new Date() } })
-  if (!done.count) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!done.count) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json({ ok: true })
 }

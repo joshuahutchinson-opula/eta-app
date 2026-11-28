@@ -20,7 +20,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   if (!parsed.ok) return parsed.response
   try {
     const row = await prisma.reservationRequest.findUnique({ where: { id: params.id }, include: { vendor: { select: { id: true, name: true } } } })
-    if (!row) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (!(await canActForVendor(auth.user, row.vendorId))) return NextResponse.json({ error: 'Only the vendor or an ETA admin can do that' }, { status: 403 })
     const updated = await prisma.reservationRequest.update({
       where: { id: row.id },
@@ -35,7 +35,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     return NextResponse.json(updated)
   } catch (error) {
     console.error('Error updating reservation:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -44,10 +44,10 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   if (!auth.ok) return auth.response
   try {
     const deleted = await prisma.reservationRequest.deleteMany({ where: { id: params.id, userId: auth.user.id, status: 'REQUESTED' } })
-    if (deleted.count === 0) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (deleted.count === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json({ ok: true })
   } catch (error) {
     console.error('Error withdrawing reservation:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

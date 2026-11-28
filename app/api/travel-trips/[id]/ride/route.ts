@@ -31,6 +31,6 @@ export async function GET(request: Request, { params }: { params: { id: string }
   } catch (error) {
     if (error instanceof TripError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error('Trip ride failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

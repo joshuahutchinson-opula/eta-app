@@ -35,6 +35,7 @@ import PointsPill from '@/components/home/PointsPill'
 import YourDay from '@/components/home/YourDay'
 import FeaturedCarousel from '@/components/home/FeaturedCarousel'
 import HomeEvents from '@/components/home/HomeEvents'
+import LocalsSection from '@/components/home/LocalsSection'
 import QuickPreview, { type PreviewTarget } from '@/components/home/QuickPreview'
 import { BrowsingCard, CountdownBlock, CruiseBlock, GuestCard, LastTripCard, StagePrompts } from '@/components/home/StageBlocks'
 import { Reveal, SectionHead } from '@/components/home/bits'
@@ -279,6 +280,9 @@ export default function HomePage() {
           </>, 'day')}
 
 
+        {/* Local Home: perks for locals, earning by bringing tourists, this weekend */}
+        {result.stage === 'local' && stagger(<LocalsSection key={`locals-${refreshKey}`} />, 'locals')}
+
         {failed && <div className="home-section"><ErrorState onRetry={refresh} /></div>}
 
         {/* 4. Featured · Destinations */}
@@ -296,8 +300,8 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 5. Parties & Happenings · This Week */}
-        <div ref={eventsRef}>{stagger(<Reveal className="home-section"><HomeEvents key={`events-${refreshKey}`} onPreview={openEventPreview} /></Reveal>, 'events')}</div>
+        {/* 5. Parties & Happenings · This Week (Countdown: on the trip's dates, hidden when none) */}
+        <div ref={eventsRef}>{stagger(<Reveal className="home-section"><HomeEvents key={`events-${refreshKey}`} onPreview={openEventPreview} dates={yourDayPlace === 'countdown' && trip ? { start: trip.start, end: trip.end } : null} /></Reveal>, 'events')}</div>
 
         {/* 6. Moods · Choose The Vibe */}
         {(loading || moods.length > 0) && stagger(

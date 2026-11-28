@@ -12,6 +12,7 @@ export const rewardFields = {
   validDays: z.number().int().min(1).max(365).default(30),
   dailyCap: z.number().int().min(1).max(1000),
   monthlyBudget: z.number().int().min(1).max(10000),
+  perPersonLimit: z.enum(['day', 'trip']).default('day'),
   minTier: z.enum(['EXPLORER', 'INSIDER', 'YAADIE']).nullable().default(null),
   category: z.enum(['vendor', 'insider', 'events']).default('vendor'),
   audience: z.enum(['all', 'local']).default('all'),

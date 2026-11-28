@@ -43,7 +43,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
   try {
     const gem = await prisma.hiddenGem.findUnique({ where: { id: params.id } })
-    if (!gem || gem.status === 'REJECTED') return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!gem || gem.status === 'REJECTED') return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (gem.submittedByUserId === userId) return NextResponse.json({ error: 'You found this one first — others have to confirm it' }, { status: 403 })
 
     // Never say how far off the caller is: a distance from a few made-up
@@ -85,6 +85,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
       return NextResponse.json({ error: 'You’ve already confirmed this one' }, { status: 409 })
     }
     console.error('Error confirming gem:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

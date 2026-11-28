@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   if (!parsed.ok) return parsed.response
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request, parsed.data)
     if (!canCollaborate(trip, access) || trip.source !== 'app') return NextResponse.json({ error: 'Only the crew can invite people' }, { status: 403 })
     const invite = await prisma.tripInvite.create({ data: { tripId: trip.id, token: newToken(), name: parsed.data.name?.trim() || null } })
@@ -31,6 +31,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     return NextResponse.json({ token: invite.token, url, whatsappSent, whatsappShareUrl }, { status: 201 })
   } catch (error) {
     console.error('Error creating invite:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

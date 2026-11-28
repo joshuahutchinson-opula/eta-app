@@ -49,6 +49,6 @@ export async function POST(request: Request) {
   } catch (error) {
     if ((error as { code?: string }).code === 'P2002') return NextResponse.json({ error: 'That code is taken' }, { status: 409 })
     console.error('Error creating partner:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

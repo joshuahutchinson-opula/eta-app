@@ -40,7 +40,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
   const auth = await requireUser(request)
   if (!auth.ok) return auth.response
   const b = await load(params.id, auth.user.id)
-  if (!b) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!b) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const tier = parseTier(b.experience?.cancellationTier ?? b.accommodation?.cancellationTier)
   const paid = await paidFor(b.id, auth.user.id)
   return NextResponse.json({ tier, paid, share: refundShare(tier, b.date), refund: refundAmount(tier, paid, b.date), cancellable: b.status === 'CONFIRMED' || b.status === 'PENDING' })
@@ -51,7 +51,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!auth.ok) return auth.response
   try {
     const b = await load(params.id, auth.user.id)
-    if (!b) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!b) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (b.status !== 'CONFIRMED' && b.status !== 'PENDING') return NextResponse.json({ error: 'This booking can’t be cancelled' }, { status: 409 })
     const tier = parseTier(b.experience?.cancellationTier ?? b.accommodation?.cancellationTier)
     const paidMap = await paidByUser(b.id)
@@ -85,6 +85,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
   } catch (error) {
     if (error instanceof CancelError) return NextResponse.json({ error: error.message }, { status: 409 })
     console.error('Error cancelling booking:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

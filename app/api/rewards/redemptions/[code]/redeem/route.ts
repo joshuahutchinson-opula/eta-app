@@ -21,6 +21,6 @@ export async function POST(request: Request, { params }: { params: { code: strin
   } catch (error) {
     if (error instanceof VoucherError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status })
     console.error('Error redeeming voucher:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

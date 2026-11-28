@@ -24,7 +24,7 @@ export const TRIP_INCLUDE = {
   stops: {
     orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
     include: {
-      vendor: { select: { id: true, name: true, category: true, neighborhood: true, images: true, lat: true, lng: true, live: true, open: true, whoThere: true, priceRange: true } },
+      vendor: { select: { id: true, name: true, category: true, neighborhood: true, images: true, lat: true, lng: true, live: true, open: true, priceRange: true } },
       experience: { select: { id: true, name: true, tagline: true, imageUrl: true, price: true, startLocation: true } },
       photoSpot: { select: { id: true, name: true, bestTime: true, officialPhoto: true, lat: true, lng: true } },
       votes: { select: { memberId: true, value: true } }

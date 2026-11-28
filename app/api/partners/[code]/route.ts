@@ -19,7 +19,7 @@ export async function GET(request: Request, { params }: { params: { code: string
     return preview ? NextResponse.json(preview) : NextResponse.json(NOT_FOUND, { status: 404 })
   } catch (error) {
     console.error('Error loading partner:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -33,6 +33,6 @@ export async function POST(request: Request, { params }: { params: { code: strin
     return joined ? NextResponse.json(joined) : NextResponse.json(NOT_FOUND, { status: 404 })
   } catch (error) {
     console.error('Error joining partner:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

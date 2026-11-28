@@ -799,7 +799,13 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: fadeOut 0.5s ease-in-out 2s forwards;
+  /* Safety net: gone after ~1s even if the page never reports ready. */
+  animation: fadeOut 0.25s ease-in-out 1s forwards;
+}
+/* Not a cold start, or a deep link (event, vendor, QR, notification): no splash (set before first paint in app/layout.tsx). */
+.no-splash .launch-screen { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .launch-screen { animation-duration: 0s; }
 }
 
 @keyframes fadeOut {

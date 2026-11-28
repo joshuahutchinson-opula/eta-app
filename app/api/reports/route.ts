@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   if (!parsed.ok) return parsed.response
   const { targetType, targetId, reason, note } = parsed.data
   try {
-    if (!(await targetExists(targetType, targetId))) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!(await targetExists(targetType, targetId))) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     await prisma.report.create({ data: { targetType, targetId, reason, note: note || null, reporterId: auth.user.id } })
     const hidden = await hideIfReported(targetType, targetId)
     return NextResponse.json({ ok: true, hidden }, { status: 201 })
@@ -36,6 +36,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, alreadyReported: true })
     }
     console.error('Error filing report:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

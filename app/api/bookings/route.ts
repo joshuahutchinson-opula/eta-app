@@ -5,6 +5,7 @@ import { atLeast } from '@/lib/rewardTiers'
 import { requireUser } from '@/lib/auth-server'
 import { jamaicaDateTime, priceBreakdown } from '@/lib/pricing'
 import { dateOnly, hhmm, id, parseBody, z } from '@/lib/validate'
+import { notifyVendorOfBooking } from '@/lib/vendor-bookings'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
     return NextResponse.json(bookings)
   } catch (error) {
     console.error('Error fetching bookings:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -53,9 +54,9 @@ export async function POST(request: Request) {
   if (!date || date.getTime() < Date.now()) return NextResponse.json({ error: 'Pick a time that hasn’t passed' }, { status: 400 })
   try {
     const exp = b.experienceId ? await prisma.experience.findUnique({ where: { id: b.experienceId }, select: { price: true } }) : null
-    if (b.experienceId && !exp) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (b.experienceId && !exp) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (b.vendorId && !(await prisma.vendor.findUnique({ where: { id: b.vendorId }, select: { id: true } }))) {
-      return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
     const price = priceBreakdown(exp?.price ?? 0, b.partySize)
     const booking = await prisma.booking.create({
@@ -74,9 +75,10 @@ export async function POST(request: Request) {
         status: 'PENDING'
       }
     })
+    await notifyVendorOfBooking(booking.id)
     return NextResponse.json(booking, { status: 201 })
   } catch (error) {
     console.error('Error creating booking:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ items, unread })
   } catch (error) {
     console.error('Error fetching notifications:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -42,6 +42,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true })
   } catch (error) {
     console.error('Error marking notifications read:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

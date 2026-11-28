@@ -52,6 +52,6 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     return NextResponse.json({ services: await prisma.transferService.findMany({ where: { vendorId: access.vendor.id, sortOrder: { lt: 999 } }, orderBy: { sortOrder: 'asc' } }) })
   } catch (error) {
     console.error('Error saving transfers:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

@@ -16,6 +16,6 @@ export async function GET(request: Request) {
     return result ? NextResponse.json(result) : NextResponse.json({ error: 'Unknown airport' }, { status: 404 })
   } catch (error) {
     console.error('Transfer options failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

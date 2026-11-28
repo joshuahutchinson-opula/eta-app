@@ -22,7 +22,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   if (!parsed.ok) return parsed.response
   try {
     const list = await ownList(params.id, auth.user.id)
-    if (!list) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!list) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const { name, add, remove } = parsed.data
     if (add) {
       const kind = KIND_TO_DB[add.kind]
@@ -34,7 +34,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     return NextResponse.json({ id: updated.id, name: updated.name, items: updated.items.map(i => ({ kind: DB_TO_KIND[i.kind], refId: i.refId })) })
   } catch (error) {
     console.error('Error updating list:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -43,10 +43,10 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   if (!auth.ok) return auth.response
   try {
     const deleted = await prisma.savedList.deleteMany({ where: { id: params.id, userId: auth.user.id } })
-    if (!deleted.count) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!deleted.count) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json({ ok: true })
   } catch (error) {
     console.error('Error deleting list:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

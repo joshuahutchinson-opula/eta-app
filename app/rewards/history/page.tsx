@@ -7,6 +7,9 @@ import { useCallback, useEffect, useState } from 'react'
 import Dock from '@/components/Dock'
 import Icon from '@/lib/icons'
 import ErrorState from '@/components/ErrorState'
+import LoginPrompt from '@/components/LoginPrompt'
+import { getCurrentUser } from '@/lib/auth-client'
+import { ApiError } from '@/lib/errors'
 import RewardsTop from '@/components/rewards/RewardsTop'
 import { apiJson } from '@/lib/api-client'
 import { useLang } from '@/lib/i18n-client'
@@ -28,16 +31,20 @@ export default function PointsHistory() {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [more, setMore] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [signedOut, setSignedOut] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
 
   const load = useCallback(async (before?: string) => {
     setFailed(false)
+    // Signed out: the log-in prompt, not a connection error.
+    if (!getCurrentUser()) { setSignedOut(true); return }
     try {
       const d = await apiJson<{ rows: Row[]; more: boolean }>(`/api/rewards/history${before ? `?before=${encodeURIComponent(before)}` : ''}`)
       setRows(prev => before && prev ? [...prev, ...d.rows] : d.rows)
       setMore(d.more)
-    } catch {
-      setFailed(true)
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) setSignedOut(true)
+      else setFailed(true)
     }
   }, [])
   useEffect(() => { load() }, [load])
@@ -49,7 +56,7 @@ export default function PointsHistory() {
     <main className="rw">
       <RewardsTop title={t('m.rw.historyTitle')} />
       <div className="content-fade-in">
-        {failed && !rows ? <div className="rw-pad"><ErrorState onRetry={() => load()} /></div> : rows === null ? (
+        {signedOut ? <LoginPrompt next="/rewards/history" /> : failed && !rows ? <div className="rw-pad"><ErrorState onRetry={() => load()} /></div> : rows === null ? (
           <div className="rw-pad"><div className="skeleton-card" style={{ height: '320px' }}><div className="skeleton-image" style={{ height: '100%' }} /></div></div>
         ) : rows.length === 0 ? (
           <div className="empty-state" style={{ minHeight: '50vh' }}><Icon name="receipt" size={28} style={{ color: 'var(--label-tertiary)' }} /><p>{t('m.rw.historyEmpty')}</p></div>

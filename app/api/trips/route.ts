@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     }))
   } catch (error) {
     console.error('Error listing trips:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -115,6 +115,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ trip: toTripDTO(full, { role: 'owner', userId: ownerId, member, invite: null }), editKey })
   } catch (error) {
     console.error('Error creating trip:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

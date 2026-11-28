@@ -156,3 +156,36 @@ export function receiptEmail(to: string, r: { description: string; amount: strin
     })
   }
 }
+
+/** To a vendor's owner: a new booking or reservation request came in (lib/vendor-bookings.ts). */
+export function vendorNewBookingEmail(to: string, b: { vendorName: string; kind: 'booking' | 'reservation'; title: string; when: string; partySize: number; guest: string; total: string | null; note: string | null; priority: boolean }): EmailMessage {
+  const heading = b.kind === 'reservation' ? 'New reservation request' : 'New booking'
+  return {
+    to,
+    subject: `${heading} · ${b.vendorName}`,
+    ...layout({
+      heading,
+      lines: [
+        b.kind === 'reservation' ? `${b.guest} would like a table at ${b.vendorName}. Accept or decline it in the ETA vendor app.` : `${b.guest} booked ${b.title}. Confirm it in the ETA vendor app.`,
+        ...(b.priority ? ['Priority guest (Insider or higher).'] : [])
+      ],
+      rows: [['When', b.when], ['Party', String(b.partySize)], ['Guest', b.guest], ...(b.total ? [['Total', b.total] as [string, string]] : []), ...(b.note ? [['Note', b.note] as [string, string]] : [])],
+      footer: 'You’re getting this because you run this business on ETA.'
+    })
+  }
+}
+
+/** To a new vendor owner: set a password and sign in to run their business on ETA. */
+export function vendorInviteEmail(to: string, name: string, vendorName: string, token: string): EmailMessage {
+  const url = absoluteUrl(`/reset-password?token=${encodeURIComponent(token)}`)
+  return {
+    to,
+    subject: `You’re invited to run ${vendorName} on ETA`,
+    ...layout({
+      heading: `Wah Gwan, ${name.split(' ')[0]}!`,
+      lines: [`ETA has set up ${vendorName}. Choose a password to sign in to the ETA vendor app, where you’ll see bookings, reservations and your QR card.`, 'The link works for 7 days.'],
+      button: { label: 'Set my password', url },
+      footer: 'Not expecting this? You can ignore this email.'
+    })
+  }
+}

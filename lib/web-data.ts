@@ -3,6 +3,7 @@
 // (those go through lib/vendor-query.ts). Everything here is a direct query
 // against the same Prisma models the mobile API routes read.
 
+import { hereNowCounts, hereNowFor } from '@/lib/here-now'
 import { prisma } from '@/lib/prisma'
 import { EXPERIENCE_STOPS_INCLUDE, hostVendor, routeMinutes, routeRatings, stopViews } from '@/lib/experience-stops'
 import { areaForNeighborhood } from '@/lib/areas'
@@ -166,7 +167,9 @@ export async function getVendorDetail(id: string) {
     experiences: Array.from(new Map(experienceStops.map(s => [s.experience.id, s.experience])).values()),
     area: areaForNeighborhood(vendor.neighborhood, vendor.city),
     rating: avg(ratings),
-    reviewCount: ratings.length
+    reviewCount: ratings.length,
+    // Real QR check-ins in the last two hours, hidden under 3 (lib/here-now.ts).
+    whoThere: await hereNowFor(vendor.id)
   }
 }
 
@@ -181,8 +184,9 @@ export async function getFeaturedVendors() {
   const rows = await prisma.vendor.findMany({
     where: { visibleInMarketplace: true, isTransport: false, isPremium: true, videos: { isEmpty: false } },
     orderBy: [{ isPremium: 'desc' }, { createdAt: 'desc' }],
-    select: { id: true, name: true, category: true, neighborhood: true, city: true, videos: true, images: true, live: true, whoThere: true }
+    select: { id: true, name: true, category: true, neighborhood: true, city: true, videos: true, images: true, live: true }
   })
+  const here = await hereNowCounts(rows.map(r => r.id))
   return rows.map(v => ({
     id: v.id,
     name: v.name,
@@ -191,7 +195,7 @@ export async function getFeaturedVendors() {
     video: v.videos[0],
     image: v.images[0] ?? null,
     live: v.live,
-    whoThere: v.whoThere
+    whoThere: here.get(v.id) ?? 0
   }))
 }
 

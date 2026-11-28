@@ -14,6 +14,8 @@ import Icon from '@/lib/icons'
 import Price from '@/components/Price'
 import ErrorState from '@/components/ErrorState'
 import BackButton from '@/components/BackButton'
+import ComingSoon from '@/components/ComingSoon'
+import { useFlags } from '@/lib/flags-client'
 import BookingSheet, { type BookingDetails, type BookingResult } from '@/components/BookingSheet'
 import AddToCalendar from '@/components/AddToCalendar'
 import Img from '@/components/Img'
@@ -36,6 +38,7 @@ const EtaMap = dynamic(() => import('@/components/map/EtaMap'), { ssr: false })
 export default function EventDetailPage() {
   const { id } = useParams() as { id: string }
   const { t } = useLang()
+  const flags = useFlags()
   const errorText = useErrorText()
   const { range } = useEventFormat()
   const [event, setEvent] = useState<EventItem | null>(null)
@@ -104,8 +107,8 @@ export default function EventDetailPage() {
     if (new URLSearchParams(window.location.search).get('buy') !== '1') return
     buyParamDone.current = true
     window.history.replaceState(null, '', `/events/${id}`)
-    if (event.inAppTickets && !event.isFree) setTicketsOpen(true)
-  }, [state, event, id])
+    if (event.inAppTickets && !event.isFree && flags.paymentsLive) setTicketsOpen(true)
+  }, [state, event, id, flags.paymentsLive])
 
   const buyTickets = async (details: BookingDetails): Promise<BookingResult> => {
     const r = await apiJson<{ transactionId: string | null; walletBalance: number | null }>(`/api/events/${id}/tickets`, { method: 'POST', body: { quantity: details.partySize } })
@@ -141,6 +144,8 @@ export default function EventDetailPage() {
   const unit = event.isFree ? 0 : event.price
   const inApp = Boolean(event.inAppTickets) && unit !== null
   const soldOut = inApp && event.ticketsLeft === 0
+  // Paid tickets wait for real payments; a paid event with no tickets and no link shows the same.
+  const ticketsSoon = !event.isFree && ((inApp && Boolean(unit) && !flags.paymentsLive) || (!inApp && !event.ticketUrl))
   const calendarItem = { title: event.title, start: new Date(event.startAt), end: event.endAt ? new Date(event.endAt) : null, location: `${event.venueName}, ${formatCity(event.city)}`, description: event.description, url: absoluteUrl(`/events/${event.id}`) }
 
   return (
@@ -164,7 +169,14 @@ export default function EventDetailPage() {
           </div>
         )}
         {/* The main action: Buy Ticket, or Free Entry · RSVP for free events */}
-        {event.isFree ? (
+        {ticketsSoon ? (
+          <div style={{ marginBottom: '10px' }}>
+            <button className="btn btn-primary" style={{ width: '100%' }} disabled>
+              <Icon name="ticket" size={16} /> {t('m.ev.buyTicket')}
+            </button>
+            <ComingSoon />
+          </div>
+        ) : event.isFree ? (
           <button className={`btn ${event.interested ? 'btn-secondary' : 'btn-primary'}`} style={{ width: '100%', marginBottom: '10px' }} onClick={toggleInterest} disabled={interestBusy} aria-pressed={Boolean(event.interested)}>
             <Icon name={event.interested ? 'check' : 'ticket'} size={16} /> {event.interested ? t('m.ev.going') : t('m.ev.freeRsvp')}
           </button>
@@ -253,7 +265,11 @@ export default function EventDetailPage() {
             <Icon name="navigate" size={16} /> {t('m.events.directions')}
           </a>
         )}
-        {inApp ? (
+        {ticketsSoon ? (
+          <button className="btn btn-primary" disabled style={{ flex: 1 }}>
+            <Icon name="ticket" size={16} /> {t('m.soon')}
+          </button>
+        ) : inApp ? (
           <button className="btn btn-primary" onClick={() => setTicketsOpen(true)} disabled={soldOut} style={{ flex: 1 }}>
             <Icon name="ticket" size={16} /> {soldOut ? t('m.events.soldOut') : t('m.ev.buyTicket')}
           </button>

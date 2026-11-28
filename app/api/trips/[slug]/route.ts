@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 export async function GET(request: Request, { params }: { params: { slug: string } }) {
   try {
     const trip = await loadTrip(params.slug)
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request)
     if (!access.role) return NextResponse.json({ error: NO_ACCESS, code: 'TRIP_FORBIDDEN' }, { status: 403 })
     const dto = toTripDTO(trip, access)
@@ -20,7 +20,7 @@ export async function GET(request: Request, { params }: { params: { slug: string
     return NextResponse.json({ ...dto, canEdit: access.role === 'owner' })
   } catch (error) {
     console.error('Error fetching trip:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -47,7 +47,7 @@ export async function PATCH(request: Request, { params }: { params: { slug: stri
   const body = parsed.data
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request, body)
     if (access.role !== 'owner') return NextResponse.json({ error: 'Only the trip owner can do that' }, { status: 403 })
 
@@ -68,7 +68,7 @@ export async function PATCH(request: Request, { params }: { params: { slug: stri
     if (body.splitPayment !== undefined && trip.status === 'PLANNING') data.splitPayment = body.splitPayment
     if (body.experienceId && trip.status === 'PLANNING' && body.experienceId !== trip.experienceId) {
       const exp = await prisma.experience.findUnique({ where: { id: body.experienceId }, select: { id: true } })
-      if (!exp) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+      if (!exp) return NextResponse.json({ error: 'Not found' }, { status: 404 })
       data.experienceId = exp.id
       await prisma.tripStop.deleteMany({ where: { tripId: trip.id, experienceId: { not: null } } })
       await prisma.tripStop.updateMany({ where: { tripId: trip.id }, data: { order: { increment: 1 } } })
@@ -81,6 +81,6 @@ export async function PATCH(request: Request, { params }: { params: { slug: stri
     return NextResponse.json({ ...toTripDTO(full!, access), canEdit: true })
   } catch (error) {
     console.error('Error updating trip:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

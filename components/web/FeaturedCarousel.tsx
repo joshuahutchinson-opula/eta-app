@@ -136,7 +136,7 @@ export default function FeaturedCarousel({ vendors }: { vendors: FeaturedVendor[
               />
             </div>
             <div className="w-featured-body" data-parallax="-0.06" data-parallax-max="28">
-              {v.live ? (
+              {v.whoThere > 0 ? (
                 <span className="w-pill w-featured-live"><span className="w-dot w-dot-live" /> {v.whoThere} {t('common.hereNow')}</span>
               ) : null}
               <h2 className="w-featured-title">{v.name}</h2>

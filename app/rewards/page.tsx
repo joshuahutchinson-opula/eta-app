@@ -87,15 +87,41 @@ export default function RewardsHub() {
 
   if (!mounted) return <main className="rw"><Dock /></main>
 
+  // Guests see the hub too — tiers, rewards and Give Back — with "Sign up to start earning".
   if (!user) {
     return (
       <main className="rw">
         <RewardsTop title={t('m.rw.title')} fallback="/profile" />
-        <div className="empty-state" style={{ minHeight: '60vh' }}>
-          <Icon name="gift" size={32} style={{ color: 'var(--label-tertiary)' }} />
-          <p style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.rewards.loginTitle')}</p>
-          <p style={{ fontSize: '15px', color: 'var(--label-secondary)' }}>{t('m.rewards.loginBody')}</p>
-          <Link href="/login?next=/rewards" className="btn btn-primary" style={{ marginTop: '8px', textDecoration: 'none' }}>{t('m.profile.login')}</Link>
+        <div className="rh-pad content-fade-in">
+          <section className="rh-card" style={{ padding: '20px', textAlign: 'center' }} aria-label={t('m.rw.guestEarn')}>
+            <Icon name="gift" size={30} style={{ color: 'var(--rum-text)' }} />
+            <h2 style={{ fontSize: '20px', fontWeight: 800, margin: '8px 0 4px', color: 'var(--label-primary)' }}>{t('m.rw.guestEarn')}</h2>
+            <p className="rh-sub" style={{ fontSize: '14px', marginBottom: '14px' }}>{t('m.rewards.loginBody')}</p>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <Link href="/register?next=/rewards" className="btn btn-primary press" style={{ flex: 1, textDecoration: 'none' }} onClick={() => triggerHaptic('light')}>{t('m.signUp')}</Link>
+              <Link href="/login?next=/rewards" className="btn btn-secondary press" style={{ flex: 1, textDecoration: 'none' }}>{t('m.logIn')}</Link>
+            </div>
+          </section>
+
+          <Link href="/rewards/tiers" className="rh-card rh-link press" style={{ marginTop: '16px' }} onClick={() => triggerHaptic('light')}>
+            <span className="rh-ic" aria-hidden>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4V10H4zM10 20h4V4h-4zM16 20h4v-7h-4z" /></svg>
+            </span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: '15px', fontWeight: 700 }}>{t('m.rw.tiersLink')}</span>
+              <span className="rh-sub" style={{ display: 'block', fontSize: '13px' }}>{REWARD_TIERS.map(x => labels.tier(x.key)).join(' → ')}</span>
+            </span>
+            <Icon name="chevronRight" size={14} style={{ color: 'var(--rum-text)' }} />
+          </Link>
+
+          <section className="rh-sec" aria-label={t('m.rw.rewards')}>
+            <p className="rh-eb">{t('m.rw.spendEyebrow')}</p>
+            <h2 className="rh-st" style={{ marginBottom: '12px' }}>{t('m.rw.rewards')}</h2>
+            {failed && catalog === null ? <ErrorState compact onRetry={load} /> : <RewardsCatalog rewards={catalog} points={0} lifetimePoints={0} signedIn={false} onRedeemed={load} />}
+          </section>
+
+          {hub?.cause && <GiveBack cause={hub.cause} townName={town.name} points={0} signedIn={false} onDonated={() => load()} />}
+          <p className="rh-sub" style={{ margin: '20px 4px 0', fontSize: '12px', textAlign: 'center' }}>{t('m.rw.footer')}</p>
         </div>
         <Dock />
       </main>

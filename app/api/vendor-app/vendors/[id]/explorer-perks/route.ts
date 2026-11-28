@@ -56,6 +56,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return NextResponse.json(reward, { status: 201 })
   } catch (error) {
     console.error('Error creating explorer perk:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

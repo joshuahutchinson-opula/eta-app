@@ -10,10 +10,10 @@ export async function GET(_request: Request, { params }: { params: { token: stri
   try {
     const share = await prisma.tripRecap.findUnique({ where: { token: params.token } })
     const recap = share ? await buildRecap(share.userId, share.start, share.end) : null
-    if (!recap) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!recap) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json(recap)
   } catch (error) {
     console.error('Shared recap failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

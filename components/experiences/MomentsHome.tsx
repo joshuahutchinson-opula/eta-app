@@ -39,6 +39,8 @@ import { apiJson } from '@/lib/api-client'
 import { getCurrentUser } from '@/lib/auth-client'
 import { minutesTo, clockAt, MkIcon } from '@/components/market/bits'
 import type { DictKey } from '@/lib/i18n'
+import { useFlags } from '@/lib/flags-client'
+import ComingSoon from '@/components/ComingSoon'
 import type { Moment, MomentsData } from '@/lib/moments'
 
 export interface YourTripRow {
@@ -66,6 +68,9 @@ const FACE_TONES = ['#C4654F', '#2E7D8C', '#3B3F6B']
 export default function MomentsHome({ onPlan, onMap, yourTrip }: { onPlan: () => void; onMap: () => void; yourTrip: YourTripRow | null }) {
   const router = useRouter()
   const { t, lang } = useLang()
+  const flags = useFlags()
+  // Reserve needs a verified email; paid tickets need real payments (a promoter's link is fine).
+  const soonFor = (m: Moment): boolean => m.kind === 'experience' ? !flags.emailLive : !m.isFree && !(m.ticketUrl && !m.inAppTickets) && !flags.paymentsLive
   const locale = lang === 'en' ? 'en-US' : lang
   const { format } = useCurrency()
   const reduce = useReducedMotion()
@@ -204,6 +209,31 @@ export default function MomentsHome({ onPlan, onMap, yourTrip }: { onPlan: () =>
   const smallHours = data?.daypart === 'night' && new Date(Date.now() - 5 * 3600000).getUTCHours() < 5
   const nextKey: DictKey = data?.mode === 'rain' ? 'm.mo.next.rain' : smallHours ? 'm.mo.next.morning' : (`m.mo.next.${data?.daypart ?? 'afternoon'}` as DictKey)
   const upNext = data?.upNext ?? []
+  // Night: "Tonight" and "Tomorrow Morning" as their own rows (never "Still On Tonight" over tomorrow's things).
+  const night = data?.daypart === 'night' && data?.mode !== 'rain'
+  const nextGroups: Array<{ key: string; eyebrow: string; title: string; items: Moment[] }> = night
+    ? [
+        { key: 'tonight', eyebrow: t('m.mo.upNext'), title: smallHours ? t('m.mo.next.morning') : t('m.ex.tonight'), items: upNext.filter(m => !m.tomorrow) },
+        { key: 'tomorrow', eyebrow: t('m.mo.upNext'), title: t('m.ex.tomorrowMorning'), items: upNext.filter(m => m.tomorrow) }
+      ].filter(g => g.items.length > 0)
+    : upNext.length > 0 ? [{ key: 'next', eyebrow: t(nextKey), title: t('m.mo.upNext'), items: upNext }] : []
+  const nextTiles = (items: Moment[]) => (
+    items.map(m => (
+                <Link key={`${m.kind}-${m.id}`} href={href(m)} onClick={() => triggerHaptic('light')} className="mo-tile press">
+                  <span className="mo-media" data-morph>
+                    {m.video && !reduce ? <SmartVideo src={m.video} poster={m.image} active={visible} /> : m.image ? <Img src={m.image} alt="" width={300} height={500} sizes="150px" /> : null}
+                  </span>
+                  <span className="mo-tile-shade" />
+                  <span className="mo-time num">{m.live ? t('m.mo.liveNow') : time(m.startAt)}</span>
+                  <div className="mo-tile-text">
+                    <p style={{ fontSize: '15px', fontWeight: 700, lineHeight: 1.2 }}>{m.title}</p>
+                    <p style={{ marginTop: '4px', fontSize: '12px', color: 'rgba(255,255,255,0.85)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {[m.tomorrow ? t('m.mo.tomorrow') : m.place, price(m.price)].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                </Link>
+    ))
+  )
   const parties = data?.parties.items ?? []
   const faces = useMemo(() => FACE_TONES, [])
 
@@ -275,7 +305,7 @@ export default function MomentsHome({ onPlan, onMap, yourTrip }: { onPlan: () =>
                     </div>
                   )}
                   <div className="mo-actions">
-                    <button className="mo-cta press" onClick={() => act(current)} disabled={busy}>
+                    <button className="mo-cta press" onClick={() => act(current)} disabled={busy || soonFor(current)}>
                       {current.kind === 'event' && !current.isFree && <Icon name="ticket" size={17} />}
                       {cta(current).label}
                     </button>
@@ -283,7 +313,7 @@ export default function MomentsHome({ onPlan, onMap, yourTrip }: { onPlan: () =>
                       <svg width="20" height="20" viewBox="0 0 24 24" fill={isSaved(current) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 3h12v18l-6-4-6 4z" /></svg>
                     </button>
                   </div>
-                  {cta(current).line && <p className="mo-pay">{cta(current).line}</p>}
+                  {soonFor(current) ? <ComingSoon style={{ justifyContent: 'flex-start', color: 'inherit', opacity: 0.85 }} /> : cta(current).line && <p className="mo-pay">{cta(current).line}</p>}
                 </div>
                 {n > 1 && <span className="sr-only" aria-live="polite">{t('m.mo.momentN', { n: index + 1, total: n })}</span>}
               </section>
@@ -320,30 +350,16 @@ export default function MomentsHome({ onPlan, onMap, yourTrip }: { onPlan: () =>
           </button>
         )}
 
-        {/* UP NEXT */}
-        {upNext.length > 0 && (
-          <section style={{ marginTop: '32px' }} aria-label={t('m.mo.upNext')}>
-            <p className="mo-eb">{t(nextKey)}</p>
-            <h2 className="mo-st" style={{ marginBottom: '12px' }}>{t('m.mo.upNext')}</h2>
+        {/* UP NEXT — at night, split: what's still on tonight, then tomorrow morning */}
+        {nextGroups.map(g => (
+          <section key={g.key} style={{ marginTop: '32px' }} aria-label={g.title}>
+            <p className="mo-eb">{g.eyebrow}</p>
+            <h2 className="mo-st" style={{ marginBottom: '12px' }}>{g.title}</h2>
             <div className="mo-scroll list-in">
-              {upNext.map(m => (
-                <Link key={`${m.kind}-${m.id}`} href={href(m)} onClick={() => triggerHaptic('light')} className="mo-tile press">
-                  <span className="mo-media" data-morph>
-                    {m.video && !reduce ? <SmartVideo src={m.video} poster={m.image} active={visible} /> : m.image ? <Img src={m.image} alt="" width={300} height={500} sizes="150px" /> : null}
-                  </span>
-                  <span className="mo-tile-shade" />
-                  <span className="mo-time num">{m.live ? t('m.mo.liveNow') : time(m.startAt)}</span>
-                  <div className="mo-tile-text">
-                    <p style={{ fontSize: '15px', fontWeight: 700, lineHeight: 1.2 }}>{m.title}</p>
-                    <p style={{ marginTop: '4px', fontSize: '12px', color: 'rgba(255,255,255,0.85)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {[m.tomorrow ? t('m.mo.tomorrow') : m.place, price(m.price)].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                </Link>
-              ))}
+              {nextTiles(g.items)}
             </div>
           </section>
-        )}
+        ))}
 
         {/* PARTIES & HAPPENINGS */}
         {parties.length > 0 && data && (

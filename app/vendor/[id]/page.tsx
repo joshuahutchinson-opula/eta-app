@@ -30,6 +30,8 @@ import Price from '@/components/Price'
 import dynamic from 'next/dynamic'
 import FairPriceBadge from '@/components/FairPriceBadge'
 import ReviewSheet from '@/components/ReviewSheet'
+import ComingSoon from '@/components/ComingSoon'
+import { useFlags } from '@/lib/flags-client'
 import QRCode from '@/components/QRCode'
 import ErrorState from '@/components/ErrorState'
 import { DAYS, formatTime, openState, parseHours } from '@/lib/hours'
@@ -215,6 +217,7 @@ export default function VendorDetailPage() {
   const [related, setRelated] = useState<VendorCardVendor[]>([])
   const [loadFailed, setLoadFailed] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
+  const flags = useFlags()
   const [sheet, setSheet] = useState<SheetKey | null>(null)
   const [shareMsg, setShareMsg] = useState<string | null>(null)
   const [voucher, setVoucher] = useState<{ code: string; deal: string; expires: string } | null>(null)
@@ -393,7 +396,6 @@ export default function VendorDetailPage() {
       : t(hoursState.detail.dayOffset === 0 ? 'm.vendor.opensToday' : hoursState.detail.dayOffset === 1 ? 'm.vendor.opensTomorrow' : 'm.vendor.opensLater', { time: formatTime(hoursState.detail.time), day: t(`m.day.${DAYS[(todayIdx + hoursState.detail.dayOffset) % 7]}` as 'm.day.mon') })
     : null
   const waLink = vendor.whatsapp ? `https://wa.me/${vendor.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${vendor.name}, I found you on ETA.`)}` : null
-  const showPayButton = vendor.tipsJar || vendor.payItForward
   const cat = categoryStyle(vendor.category)
   const tier = priceTier(vendor.priceRange)
   const media = [
@@ -406,9 +408,11 @@ export default function VendorDetailPage() {
     vendor.tipsJar && { icon: 'gift', text: t('m.vendor.tipsJar') },
     vendor.payItForward && { icon: 'heart', text: t('m.vendor.payItForward') },
     vendor.isPremium && { icon: 'crown', text: t('m.bon.member') },
-    vendor.live && { icon: 'users', text: t('m.vendor.travelersHere', { n: vendor.whoThere }) }
+    vendor.whoThere > 0 && { icon: 'users', text: t('m.vendor.travelersHere', { n: vendor.whoThere }) }
   ].filter(Boolean) as Array<{ icon: string; text: string }>
   const hasInfo = goodToKnow.length > 0 || Boolean(vendor.accessibility?.length) || Boolean(vendor.instagram) || Boolean(vendor.website)
+  // A table request needs a verified email, which waits for email to be set up.
+  const reserveSoon = vendor.acceptsReservations && !flags.emailLive
   const hasMenu = Boolean(vendor.menuItems?.length) || hasLegacyMenu(vendor.menu)
 
   // Book: a table request if they take them, else their experience(s), else a message or call.
@@ -467,7 +471,7 @@ export default function VendorDetailPage() {
         {media.length > 1 && (
           <span style={{ position: 'absolute', bottom: '12px', right: '12px', padding: '4px 10px', borderRadius: '999px', background: 'rgba(0,0,0,0.55)', color: 'white', fontSize: '12px', fontWeight: 700, pointerEvents: 'none' }}>{slide + 1} / {media.length}</span>
         )}
-        {vendor.live && (
+        {vendor.whoThere > 0 && (
           <div style={{ position: 'absolute', bottom: '12px', left: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '999px', background: 'rgba(0,0,0,0.55)', color: 'white', fontSize: '12px', fontWeight: 700, pointerEvents: 'none' }}>
             <span className="live-dot" /><span className="num-font">{vendor.whoThere}</span> {t('m.home.hereNow')}
           </div>
@@ -507,16 +511,19 @@ export default function VendorDetailPage() {
             <p style={{ fontSize: '16px', fontWeight: 700, color: isOpen ? 'var(--success)' : 'var(--label-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', minHeight: '26px' }}>
               <span className={isOpen ? 'open-dot' : 'closed-dot'} /> {isOpen ? t('common.open') : t('common.closed')}
             </p>
-            <p style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '2px' }}>{hoursDetail ?? (vendor.live ? `${vendor.whoThere} ${t('m.home.hereNow')}` : t('m.vendor.rightNow'))}</p>
+            <p style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '2px' }}>{hoursDetail ?? (vendor.whoThere > 0 ? `${vendor.whoThere} ${t('m.home.hereNow')}` : t('m.vendor.rightNow'))}</p>
           </button>
         </div>
 
         {/* Book / Directions */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
           {book && (
-            <button className="btn btn-primary" onClick={() => { triggerHaptic('light'); book.run() }} style={{ flex: 1 }}>
-              <Icon name={book.label === 'm.vendor.book' ? 'calendar' : book.label === 'm.vendor.call' ? 'phone' : 'send'} size={16} /> {t(book.label)}
-            </button>
+            <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              <button className="btn btn-primary" disabled={reserveSoon} onClick={() => { triggerHaptic('light'); book.run() }} style={{ width: '100%' }}>
+                <Icon name={book.label === 'm.vendor.book' ? 'calendar' : book.label === 'm.vendor.call' ? 'phone' : 'send'} size={16} /> {t(book.label)}
+              </button>
+              {reserveSoon && <ComingSoon />}
+            </span>
           )}
           <button className={`btn ${book ? 'btn-secondary' : 'btn-primary'}`} onClick={handleDirections} style={{ flex: 1 }}>
             <Icon name="navigate" size={16} /> {t('m.nav.directions')}
@@ -530,7 +537,6 @@ export default function VendorDetailPage() {
           {fromExperiences && <button className="chip" onClick={() => setShowAddToTrip(true)} style={{ flexShrink: 0 }}><Icon name="plus" size={14} /> {t('m.addTrip.title')}</button>}
           {vendor.phone && book?.label !== 'm.vendor.call' && <a href={`tel:${vendor.phone.replace(/[^+\d]/g, '')}`} className="chip" style={{ flexShrink: 0, textDecoration: 'none' }}><Icon name="phone" size={14} /> {t('m.vendor.call')}</a>}
           {waLink && book?.label !== 'm.vendor.message' && <a href={waLink} target="_blank" rel="noopener noreferrer" className="chip" style={{ flexShrink: 0, textDecoration: 'none' }}><Icon name="send" size={14} /> WhatsApp</a>}
-          {showPayButton && <button className="chip" onClick={() => router.push('/pay')} style={{ flexShrink: 0 }}><Icon name="card" size={14} /> {t('m.vendor.payHere')}</button>}
           <button className="chip" onClick={share} style={{ flexShrink: 0 }}><Icon name="share" size={14} /> {shareMsg ?? t('m.events.share')}</button>
         </div>
 
@@ -556,7 +562,6 @@ export default function VendorDetailPage() {
                       {q.live && q.endsAt ? `${t('m.rw.liveNow')} · ${t('m.rw.endsIn', { time: minsLeft(q.endsAt) })}` : q.startMin !== null && q.endMin !== null ? t('m.rw.quietLine', { range: `${clockMin(q.startMin)}–${clockMin(q.endMin)}` }) : null}
                     </span>
                   </span>
-                  <Link href="/pay" className="btn btn-secondary" style={{ minHeight: '36px', padding: '0 14px', fontSize: '14px', textDecoration: 'none' }}>{t('m.scan.payButton')}</Link>
                 </div>
               ))}
               {(vendor.perks ?? []).map(p => (
@@ -622,8 +627,8 @@ export default function VendorDetailPage() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '14px' }}>
               <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--label-primary)' }}>{sheetTitle[sheet]}</h3>
               {sheet === 'reviews' && (
-                <button className="section-link" onClick={() => { setSheet(null); getCurrentUser() ? setReviewOpen(true) : router.push('/login') }} style={{ background: 'none', border: 'none', fontFamily: 'inherit', cursor: 'pointer' }}>
-                  <Icon name="star" size={14} /> {t('m.review.write')}
+                <button className="section-link" disabled={!flags.emailLive} onClick={() => { setSheet(null); getCurrentUser() ? setReviewOpen(true) : router.push('/login') }} style={{ background: 'none', border: 'none', fontFamily: 'inherit', cursor: flags.emailLive ? 'pointer' : 'default', opacity: flags.emailLive ? 1 : 0.5 }}>
+                  <Icon name="star" size={14} /> {flags.emailLive ? t('m.review.write') : `${t('m.review.write')} · ${t('m.soon')}`}
                 </button>
               )}
             </div>

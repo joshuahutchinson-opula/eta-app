@@ -12,6 +12,7 @@ import jwt from 'jsonwebtoken'
 import { NextResponse } from 'next/server'
 import type { Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { comingSoon, emailLive } from '@/lib/flags'
 
 export const SESSION_TTL = '7d'
 
@@ -102,6 +103,8 @@ export async function requireUser(
   if (opts.role === 'ADMIN' && user.role !== 'ADMIN') {
     return { ok: false, response: NextResponse.json({ error: 'Only ETA admins can do that', code: 'FORBIDDEN' }, { status: 403 }) }
   }
+  // Verified-email actions wait until email is set up (lib/flags.ts).
+  if (opts.verified && !emailLive()) return { ok: false, response: comingSoon() }
   if (opts.verified && !user.emailVerifiedAt) {
     return { ok: false, response: NextResponse.json({ error: 'Verify your email first — check your inbox for the link', code: 'EMAIL_UNVERIFIED' }, { status: 403 }) }
   }

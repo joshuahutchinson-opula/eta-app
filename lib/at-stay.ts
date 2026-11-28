@@ -2,6 +2,7 @@
 // guests (its linked vendors, their specials and deals, the property's
 // events, and Host's picks), plus what it covers, so recommendations can
 // lean toward what it doesn't (lib/host-lean.ts).
+import { withHereNow } from '@/lib/here-now'
 import { prisma } from '@/lib/prisma'
 import { findPartner } from '@/lib/partners'
 import { hostPicksFor, type HostPickView } from '@/lib/host-picks'
@@ -25,7 +26,7 @@ export async function atStay(code: string): Promise<AtStay | null> {
     p.accommodationId ? prisma.accommodation.findUnique({ where: { id: p.accommodationId }, select: { media: true } }) : null,
     prisma.vendor.findMany({
       where: { partnerPropertyId: p.id },
-      select: { id: true, name: true, category: true, neighborhood: true, priceRange: true, description: true, images: true, videos: true, open: true, live: true, isPremium: true, whoThere: true, fairPrice: true, dishOfDay: true, flashDeals: { where: { expires: { gt: now } }, select: { id: true, deal: true, expires: true } } },
+      select: { id: true, name: true, category: true, neighborhood: true, priceRange: true, description: true, images: true, videos: true, open: true, live: true, isPremium: true, fairPrice: true, dishOfDay: true, flashDeals: { where: { expires: { gt: now } }, select: { id: true, deal: true, expires: true } } },
       orderBy: { name: 'asc' }
     }),
     prisma.event.findMany({
@@ -46,7 +47,7 @@ export async function atStay(code: string): Promise<AtStay | null> {
 
   return {
     property: { id: p.id, code: p.code, name: p.name, city: p.city, lat: p.lat, lng: p.lng, image: p.imageUrl ?? (accommodation ? firstImage(accommodation.media) : null), accommodationId: p.accommodationId },
-    vendors: vendors.map(({ dishOfDay: _d, flashDeals: _f, ...v }) => v),
+    vendors: await withHereNow(vendors.map(({ dishOfDay: _d, flashDeals: _f, ...v }) => v)),
     specials,
     events: events.map(e => ({ ...e, startAt: e.startAt.toISOString(), endAt: e.endAt?.toISOString() ?? null })),
     picks,

@@ -1,8 +1,9 @@
 // /api/vendor-app/vendors/:id/rewards — the vendor's own perks (vendor-funded).
 // GET  → every reward this vendor honours, with redemptions today / this month against its caps.
 // POST { name, description, cost, icon?, validDays?, dailyCap, monthlyBudget,
-//        minTier?, category?, audience?, requiresVisit?, eventId? } → creates one.
-// Every reward has a cap: dailyCap (per Jamaica day) and monthlyBudget (per month).
+//        perPersonLimit?, minTier?, category?, audience?, requiresVisit?, eventId? } → creates one.
+// Every reward has a cap: dailyCap (per Jamaica day) and monthlyBudget (per month),
+// and a per-person limit: perPersonLimit "day" (once per day, the default) or "trip".
 // Rewards at or above ROTATING_QR_COST get rotating voucher QR codes.
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'

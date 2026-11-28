@@ -17,7 +17,7 @@ async function ownEvent(propertyId: string, eventId: string) {
 export async function PATCH(request: Request, { params }: { params: { id: string; eventId: string } }) {
   const access = await requirePartnerAccess(request, params.id)
   if (!access.ok) return access.response
-  if (!(await ownEvent(access.property.id, params.eventId))) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!(await ownEvent(access.property.id, params.eventId))) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const parsed = await parseBody(request, partnerEventSchema.partial())
   if (!parsed.ok) return parsed.response
   try {
@@ -26,14 +26,14 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   } catch (error) {
     if (error instanceof PartnerEventError) return NextResponse.json({ error: error.message, code: 'INVALID_BODY' }, { status: 400 })
     console.error('Error updating partner event:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
 export async function DELETE(request: Request, { params }: { params: { id: string; eventId: string } }) {
   const access = await requirePartnerAccess(request, params.id)
   if (!access.ok) return access.response
-  if (!(await ownEvent(access.property.id, params.eventId))) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!(await ownEvent(access.property.id, params.eventId))) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   try {
     const tickets = await prisma.ticket.count({ where: { eventId: params.eventId } })
     if (tickets) return NextResponse.json({ error: 'Guests have tickets for this event — edit it instead of deleting' }, { status: 409 })
@@ -41,6 +41,6 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     return NextResponse.json({ ok: true })
   } catch (error) {
     console.error('Error deleting partner event:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

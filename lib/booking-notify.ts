@@ -9,6 +9,7 @@ import { absoluteUrl } from '@/lib/site-url'
 import { bookingCode } from '@/lib/pricing'
 import { formatMoney } from '@/lib/money'
 import { sendWhatsApp } from '@/lib/whatsapp'
+import { notifyVendorOfBooking } from '@/lib/vendor-bookings'
 
 const TZ = 'America/Jamaica'
 const HOUR = 3600000
@@ -58,6 +59,8 @@ export async function onBookingCreated(bookingId: string, transactionId?: string
   } catch (error) {
     console.error('Booking confirmation failed:', error)
   }
+  // The vendor's owner hears about every new booking.
+  await notifyVendorOfBooking(bookingId)
 }
 
 export async function sendReceipt(transactionId: string): Promise<void> {

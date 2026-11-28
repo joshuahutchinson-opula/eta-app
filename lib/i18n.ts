@@ -12,6 +12,7 @@
 
 import { REWARDS_STRINGS } from '@/lib/i18n-rewards'
 import { MOMENTS_STRINGS } from '@/lib/i18n-moments'
+import { AUDIT_STRINGS } from '@/lib/i18n-audit'
 
 export type Lang = 'en' | 'es' | 'de' | 'fr'
 export const LANGS: Lang[] = ['en', 'es', 'de', 'fr']
@@ -257,7 +258,7 @@ const en = {
   'm.book.bookedBody': 'Your ticket is in My Bookings.',
   'm.book.ticket': 'Ticket',
   'm.book.receipt': 'Receipt',
-  'm.book.continue': 'Fawud',
+  'm.book.continue': 'Continue',
   'm.bookings.eyebrow': 'Your trip',
   'm.bookings.today': 'Today',
   'm.bookings.tomorrow': 'Tomorrow',
@@ -657,7 +658,7 @@ const es: Record<BaseKey, string> = {
   'm.book.bookedBody': 'Tu entrada está en Mis reservas.',
   'm.book.ticket': 'Entrada',
   'm.book.receipt': 'Recibo',
-  'm.book.continue': 'Dale',
+  'm.book.continue': 'Continuar',
   'm.bookings.eyebrow': 'Tu viaje',
   'm.bookings.today': 'Hoy',
   'm.bookings.tomorrow': 'Mañana',
@@ -1629,7 +1630,7 @@ const fr: Record<BaseKey, string> = {
 const more = {
   'm.common.back': ['Back', 'Atrás', 'Zurück', 'Retour'],
   // Errors (lib/errors.ts)
-  'm.err.generic': ['Sumth nah wuk — try again', 'Algo salió mal. Inténtalo de nuevo.', 'Etwas ist schiefgelaufen. Bitte versuche es erneut.', 'Une erreur est survenue. Réessayez.'],
+  'm.err.generic': ['Something went wrong — try again', 'Algo salió mal. Inténtalo de nuevo.', 'Etwas ist schiefgelaufen. Bitte versuche es erneut.', 'Une erreur est survenue. Réessayez.'],
   'm.err.network': ['Connection gone — check your signal', 'Sin conexión. Revisa tu señal.', 'Keine Verbindung. Prüfe deinen Empfang.', 'Pas de connexion. Vérifiez votre réseau.'],
   'm.err.session': ['Your session expired — log in again', 'Tu sesión expiró. Inicia sesión de nuevo.', 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.', 'Votre session a expiré. Reconnectez-vous.'],
   'm.err.login': ['Log in first', 'Inicia sesión primero.', 'Bitte melde dich zuerst an.', 'Connectez-vous d’abord.'],
@@ -1640,8 +1641,8 @@ const more = {
   'm.err.tripForbidden': ['Ask the trip owner for an invite link', 'Pide al organizador un enlace de invitación.', 'Bitte den Organisator um einen Einladungslink.', 'Demandez un lien d’invitation à l’organisateur.'],
   'm.err.slot': ['That time isn’t available — pick another', 'Ese horario no está disponible. Elige otro.', 'Diese Uhrzeit ist nicht verfügbar. Wähle eine andere.', 'Ce créneau n’est pas disponible. Choisissez-en un autre.'],
   'm.err.linkExpired': ['That link has expired — get a new one', 'Ese enlace caducó. Pide uno nuevo.', 'Dieser Link ist abgelaufen. Fordere einen neuen an.', 'Ce lien a expiré. Demandez-en un nouveau.'],
-  'm.err.wallet': ['Not enough in your ETA Wallet — top up and try again', 'No hay saldo suficiente en tu ETA Wallet. Recarga e inténtalo de nuevo.', 'Nicht genug Guthaben in deiner ETA Wallet. Lade auf und versuche es erneut.', 'Solde ETA Wallet insuffisant. Rechargez et réessayez.'],
-  'm.err.notFound': ['Nuttin nuh go suh — it’s not here anymore', 'Ya no está disponible.', 'Nicht mehr verfügbar.', 'Ce n’est plus disponible.'],
+  'm.err.wallet': ['Not enough in your ETA Wallet', 'No hay saldo suficiente en tu ETA Wallet. Recarga e inténtalo de nuevo.', 'Nicht genug Guthaben in deiner ETA Wallet. Lade auf und versuche es erneut.', 'Solde ETA Wallet insuffisant. Rechargez et réessayez.'],
+  'm.err.notFound': ['Not found — it’s not here anymore', 'Ya no está disponible.', 'Nicht mehr verfügbar.', 'Ce n’est plus disponible.'],
   'm.err.conflict': ['That’s already been done', 'Eso ya está hecho.', 'Das wurde bereits erledigt.', 'C’est déjà fait.'],
   // Auth, sessions, verification
   'm.login.expired': ['Your session expired — log in again to carry on.', 'Tu sesión expiró. Inicia sesión para continuar.', 'Deine Sitzung ist abgelaufen. Melde dich an, um weiterzumachen.', 'Votre session a expiré. Connectez-vous pour continuer.'],
@@ -2674,8 +2675,8 @@ const more = {
   'm.stage.arrivingToday': ['Arriving today', 'Llegas hoy', 'Ankunft heute', 'Arrivée aujourd’hui'],
   'm.stage.arrivingTodaySub': ['Safe travels — {town} will be ready when you land.', 'Buen viaje: {town} te espera cuando aterrices.', 'Gute Reise – {town} ist bereit, wenn du landest.', 'Bon voyage — {town} vous attend à l’atterrissage.'],
   'm.stage.getawayTitle': ['Your {town} getaway starts today', 'Tu escapada a {town} empieza hoy', 'Dein Ausflug nach {town} beginnt heute', 'Votre escapade à {town} commence aujourd’hui'],
-  'm.stage.earlyTitle': ['You arrived {n} day(s) early', 'Llegaste {n} día(s) antes', 'Du bist {n} Tag(e) früher angekommen', 'Vous êtes arrivé {n} jour(s) plus tôt'],
-  'm.stage.lateTitle': ['You arrived {n} day(s) later', 'Llegaste {n} día(s) después', 'Du bist {n} Tag(e) später angekommen', 'Vous êtes arrivé {n} jour(s) plus tard'],
+  'm.stage.earlyTitle': ['You arrived {days} early', 'Llegaste {days} antes', 'Du bist {days} früher angekommen', 'Vous êtes arrivé {days} plus tôt'],
+  'm.stage.lateTitle': ['You arrived {days} later', 'Llegaste {days} después', 'Du bist {days} später angekommen', 'Vous êtes arrivé {days} plus tard'],
   'm.stage.shiftSub': ['Shift your trip dates to match?', '¿Movemos las fechas de tu viaje?', 'Reisedaten entsprechend verschieben?', 'Décaler les dates de votre voyage ?'],
   'm.stage.shift': ['Shift my dates', 'Mover mis fechas', 'Daten verschieben', 'Décaler mes dates'],
   'm.stage.keepDates': ['Keep them', 'Dejarlas así', 'Beibehalten', 'Les garder'],
@@ -2868,9 +2869,9 @@ const more = {
   'm.sv.sent': ['Sent', 'Enviado', 'Gesendet', 'Envoyé'],
 } as const satisfies Record<string, readonly [string, string, string, string]>
 
-export type DictKey = BaseKey | keyof typeof more | keyof typeof REWARDS_STRINGS | keyof typeof MOMENTS_STRINGS
+export type DictKey = BaseKey | keyof typeof more | keyof typeof REWARDS_STRINGS | keyof typeof MOMENTS_STRINGS | keyof typeof AUDIT_STRINGS
 
-const column = (i: 0 | 1 | 2 | 3) => Object.fromEntries([...Object.entries(more), ...Object.entries(REWARDS_STRINGS), ...Object.entries(MOMENTS_STRINGS)].map(([k, v]) => [k, v[i]])) as Record<keyof typeof more | keyof typeof REWARDS_STRINGS | keyof typeof MOMENTS_STRINGS, string>
+const column = (i: 0 | 1 | 2 | 3) => Object.fromEntries([...Object.entries(more), ...Object.entries(REWARDS_STRINGS), ...Object.entries(MOMENTS_STRINGS), ...Object.entries(AUDIT_STRINGS)].map(([k, v]) => [k, v[i]])) as Record<keyof typeof more | keyof typeof REWARDS_STRINGS | keyof typeof MOMENTS_STRINGS | keyof typeof AUDIT_STRINGS, string>
 
 const DICTS: Record<Lang, Record<DictKey, string>> = {
   en: { ...en, ...column(0) },

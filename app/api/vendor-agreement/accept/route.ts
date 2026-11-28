@@ -35,6 +35,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ version: row.version, acceptedAt: row.acceptedAt }, { status: 201 })
   } catch (error) {
     console.error('Error recording agreement:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

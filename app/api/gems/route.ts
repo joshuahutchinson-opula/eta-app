@@ -82,6 +82,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ gem: view }, { status: 201 })
   } catch (error) {
     console.error('Error submitting gem:', error)
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Something went wrong — try again' }, { status: 500 })
   }
 }

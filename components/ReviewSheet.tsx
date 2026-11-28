@@ -2,6 +2,8 @@
 // posted to /api/reviews. Used on vendor pages and after a trip.
 'use client'
 
+import ComingSoon from '@/components/ComingSoon'
+import { useFlags } from '@/lib/flags-client'
 import { useEffect, useState } from 'react'
 import Icon from '@/lib/icons'
 import { getCurrentUser } from '@/lib/auth-client'
@@ -46,6 +48,7 @@ export async function postReview(input: { vendorId: string; experienceId?: strin
 
 export default function ReviewSheet({ open, vendorId, vendorName, onClose, onPosted }: { open: boolean; vendorId: string; vendorName: string; onClose: () => void; onPosted: (r: PostedReview) => void }) {
   const { t } = useLang()
+  const flags = useFlags()
   const errorText = useErrorText()
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
@@ -89,9 +92,10 @@ export default function ReviewSheet({ open, vendorId, vendorName, onClose, onPos
               style={{ width: '100%', marginTop: '12px', padding: '12px', borderRadius: '12px', border: '1px solid var(--separator)', background: 'var(--system-bg)', color: 'var(--label-primary)', fontSize: '16px', fontFamily: 'inherit', resize: 'vertical' }}
             />
             {error && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginTop: '8px' }}>{error}</p>}
-            <button className="btn btn-primary" onClick={submit} disabled={busy || rating === 0} style={{ width: '100%', marginTop: '12px' }}>
+            <button className="btn btn-primary" onClick={submit} disabled={busy || rating === 0 || !flags.emailLive} style={{ width: '100%', marginTop: '12px' }}>
               <Icon name="star" size={16} /> {busy ? '…' : t('m.review.post')}
             </button>
+            {!flags.emailLive && <ComingSoon />}
           </div>
         )}
       </div>

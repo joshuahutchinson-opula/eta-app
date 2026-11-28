@@ -15,11 +15,12 @@ export const metadata: Metadata = {
   description: 'ETA is launching first in Negril, Jamaica. Join the waitlist for the app that plans your trip around a feeling.'
 }
 
+// Captured from the current app (November 2026).
 const SCREENS = [
-  { src: '/web/screens/home.png', caption: 'Home — featured vendors, who’s live and your vibe' },
-  { src: '/web/screens/experiences.png', caption: 'Experiences — four questions, one bundled day' },
-  { src: '/web/screens/marketplace.png', caption: 'Market — flash deals, dish of the day, every vendor' },
-  { src: '/web/screens/vendor.png', caption: 'Vendor — live status, menu, reviews, directions' }
+  { src: '/web/screens/home.png', caption: 'Home — featured places open now, in your town' },
+  { src: '/web/screens/experiences.png', caption: 'Experiences — what’s on next, and Plan My Day' },
+  { src: '/web/screens/marketplace.png', caption: 'Market — B.O.N members, dishes of the day, deals right now' },
+  { src: '/web/screens/vendor.png', caption: 'Vendor — open now, directions, Scan & Pay, reviews' }
 ]
 
 const COMPARE: Array<{ feature: string; web: boolean; app: boolean }> = [

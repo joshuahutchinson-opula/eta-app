@@ -6,8 +6,8 @@
 //              for a returning traveler going back to a town they know,
 //              "Places You Haven't Tried" and "Saved Last Time"
 //   cruise     rides back to the port (transport vendors in the port town)
+import { hereNowCounts } from '@/lib/here-now'
 import { prisma } from '@/lib/prisma'
-import { rollMockEvents } from '@/lib/mock-events-roll'
 import { addDays, jamaicaDayStart } from '@/lib/trip-dates'
 import { welcomeBackRewardFor, welcomeRewardFor } from '@/lib/welcome'
 import type { CityCode } from '@/lib/regions'
@@ -67,7 +67,6 @@ export async function countdownExtras(input: { cities: CityCode[]; start: string
   const from = jamaicaDayStart(input.start)
   const to = new Date(jamaicaDayStart(input.end).getTime() + 86400000)
   const city = input.cities[0]
-  await rollMockEvents()
   const lifetime = input.userId ? (await prisma.user.findUnique({ where: { id: input.userId }, select: { lifetimePoints: true } }))?.lifetimePoints ?? 0 : 0
   const [events, ahead, gift] = await Promise.all([
     prisma.event.findMany({
@@ -90,7 +89,7 @@ export async function countdownExtras(input: { cities: CityCode[]; start: string
     const been = visited.map(v => v.vendorId!).filter(Boolean)
     const card = { id: true, name: true, images: true, category: true, neighborhood: true } as const
     const [fresh, savedRows] = await Promise.all([
-      prisma.vendor.findMany({ where: { city: { in: input.cities }, visibleInMarketplace: true, isTransport: false, id: { notIn: been }, images: { isEmpty: false } }, orderBy: [{ isPremium: 'desc' }, { whoThere: 'desc' }], take: 10, select: card }),
+      prisma.vendor.findMany({ where: { city: { in: input.cities }, visibleInMarketplace: true, isTransport: false, id: { notIn: been }, images: { isEmpty: false } }, orderBy: [{ isPremium: 'desc' }, { createdAt: 'desc' }], take: 30, select: card }).then(async rows => { const here = await hereNowCounts(rows.map(r => r.id)); return [...rows].sort((a, b) => (here.get(b.id) ?? 0) - (here.get(a.id) ?? 0)).slice(0, 10) }),
       saved.length ? prisma.vendor.findMany({ where: { id: { in: saved.map(s => s.refId) }, city: { in: input.cities } }, take: 10, select: card }) : Promise.resolve([])
     ])
     const shape = (v: { id: string; name: string; images: string[]; category: string; neighborhood: string }) => ({ id: v.id, name: v.name, image: v.images[0] ?? null, category: v.category, neighborhood: v.neighborhood })

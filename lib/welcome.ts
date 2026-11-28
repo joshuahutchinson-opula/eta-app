@@ -78,7 +78,7 @@ export async function welcomeBackRewardFor(city: string, rewardId?: string | nul
 /** One welcome-back voucher per trip: claiming again on the same trip returns the same one. */
 export async function claimWelcomeBack(userId: string, tripId: string, rewardId?: string | null) {
   const trip = await prisma.travelTrip.findFirst({ where: { id: tripId, OR: [{ ownerId: userId }, { members: { some: { userId } } }] }, select: { id: true, city: true, ownerId: true, welcomeBackRedemptionId: true } })
-  if (!trip) throw new WelcomeError('Nuttin nuh go suh')
+  if (!trip) throw new WelcomeError('Not found')
   if (trip.welcomeBackRedemptionId && trip.ownerId === userId) {
     const existing = await prisma.redemption.findUnique({ where: { id: trip.welcomeBackRedemptionId } })
     if (existing) return { redemption: existing, alreadyClaimed: true }

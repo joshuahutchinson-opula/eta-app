@@ -10,6 +10,8 @@
 // the server tags the vendor you QR-scanned at in the last few hours.
 'use client'
 
+import ComingSoon from '@/components/ComingSoon'
+import { useFlags } from '@/lib/flags-client'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import Icon from '@/lib/icons'
@@ -47,6 +49,7 @@ interface Ring {
 
 export default function StoriesRow() {
   const { t } = useLang()
+  const flags = useFlags()
   const { city, ready } = useRegion()
   const [rings, setRings] = useState<Ring[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -83,6 +86,7 @@ export default function StoriesRow() {
   useTabShow('/', () => { if (ready) load() })
 
   const openCamera = () => {
+    if (!flags.emailLive) return
     if (!getCurrentUser()) { setPostError(t('m.stories.loginToPost')); return }
     setPostError(null)
     triggerHaptic('medium')
@@ -102,18 +106,18 @@ export default function StoriesRow() {
               <img src={mine.image} alt="" />
             </Link>
           ) : (
-            <button onClick={openCamera} aria-label={t('m.stories.add')} className="story-ring standard" style={{ border: 'none', cursor: 'pointer' }}>
+            <button onClick={openCamera} disabled={!flags.emailLive} aria-label={flags.emailLive ? t('m.stories.add') : `${t('m.stories.add')} · ${t('m.soon')}`} className="story-ring standard" style={{ border: 'none', cursor: flags.emailLive ? 'pointer' : 'default', opacity: flags.emailLive ? 1 : 0.5 }}>
               <span style={{ width: '56px', height: '56px', borderRadius: '50%', border: '2px dashed var(--label-tertiary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--label-secondary)', background: 'var(--system-bg)' }}>
                 <Icon name="camera" size={18} />
               </span>
             </button>
           )}
           {mine && (
-            <button onClick={openCamera} aria-label={t('m.stories.add')} style={{ position: 'absolute', right: '-2px', top: '44px', width: '22px', height: '22px', borderRadius: '50%', background: 'var(--rum)', color: 'white', border: '2px solid var(--system-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}>
+            <button onClick={openCamera} disabled={!flags.emailLive} aria-label={t('m.stories.add')} style={{ opacity: flags.emailLive ? 1 : 0.5, position: 'absolute', right: '-2px', top: '44px', width: '22px', height: '22px', borderRadius: '50%', background: 'var(--rum)', color: 'white', border: '2px solid var(--system-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}>
               <Icon name="plus" size={12} />
             </button>
           )}
-          {label(t('m.stories.yours'))}
+          {label(flags.emailLive || mine ? t('m.stories.yours') : t('m.soon.short'))}
         </div>
 
         {failed ? (

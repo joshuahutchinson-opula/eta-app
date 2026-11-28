@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
 import { loadTrip, toTripDTO, tripAccess } from '@/lib/trips'
 import { payFromWallet, WalletError } from '@/lib/wallet-pay'
+import { comingSoon, paymentsLive } from '@/lib/flags'
 import { sendReceipt } from '@/lib/booking-notify'
 import { notifyUser } from '@/lib/notify'
 
@@ -14,11 +15,12 @@ export const dynamic = 'force-dynamic'
 class ShareError extends Error {}
 
 export async function POST(request: Request, { params }: { params: { slug: string } }) {
+  if (!paymentsLive()) return comingSoon()
   const auth = await requireUser(request, { verified: true, message: 'Log in to pay your share' })
   if (!auth.ok) return auth.response
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug }, include: { experience: { select: { name: true } } } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request)
     const member = access.member
     if (!member || member.userId !== auth.user.id) return NextResponse.json({ error: 'Join the crew from your invite link first' }, { status: 403 })
@@ -44,6 +46,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     if (error instanceof WalletError) return NextResponse.json({ error: error.message }, { status: 402 })
     if (error instanceof ShareError) return NextResponse.json({ error: error.message }, { status: 409 })
     console.error('Error paying share:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

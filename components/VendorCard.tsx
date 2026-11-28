@@ -113,7 +113,7 @@ export default function VendorCard({ vendor: v, variant = 'row', saved, onToggle
     </div>
   ) : null
 
-  const liveLine = v.live ? (
+  const liveLine = v.whoThere > 0 ? (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--live)', fontWeight: 600 }}>
       <span className="live-dot" />
       <span className="num-font">{v.whoThere}</span> {t('m.home.hereNow')}
@@ -132,7 +132,7 @@ export default function VendorCard({ vendor: v, variant = 'row', saved, onToggle
               </div>
             )}
             {actions && <div style={{ position: 'absolute', top: '6px', right: '6px' }}>{actions}</div>}
-            {v.live && (
+            {v.whoThere > 0 && (
               <div style={{ position: 'absolute', bottom: '6px', left: '6px', display: 'flex', alignItems: 'center', gap: '4px', background: 'rgba(0,0,0,0.6)', color: 'white', fontSize: '10px', fontWeight: 600, padding: '3px 8px', borderRadius: '999px' }}>
                 <span className="live-dot" /><span className="num-font">{v.whoThere}</span> {t('m.home.hereNow')}
               </div>

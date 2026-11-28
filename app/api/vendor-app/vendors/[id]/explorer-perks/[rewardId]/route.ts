@@ -20,7 +20,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   const access = await requireVendorAccess(request, params.id)
   if (!access.ok) return access.response
   const reward = await prisma.reward.findFirst({ where: { id: params.rewardId, kind: EXPLORER_KIND, vendors: { some: { vendorId: access.vendor.id } } } })
-  if (!reward) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!reward) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response
   return NextResponse.json(await prisma.reward.update({ where: { id: reward.id }, data: parsed.data }))

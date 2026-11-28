@@ -7,6 +7,9 @@ import { useCallback, useEffect, useState } from 'react'
 import Dock from '@/components/Dock'
 import Icon from '@/lib/icons'
 import ErrorState from '@/components/ErrorState'
+import LoginPrompt from '@/components/LoginPrompt'
+import { getCurrentUser } from '@/lib/auth-client'
+import { ApiError } from '@/lib/errors'
 import RewardsTop from '@/components/rewards/RewardsTop'
 import VoucherSheet, { useExpiresIn, voucherStatus, type Voucher } from '@/components/rewards/VoucherSheet'
 import { apiJson } from '@/lib/api-client'
@@ -23,6 +26,7 @@ export default function MyRewards() {
   const locale = lang === 'en' ? 'en-US' : lang
   const [rows, setRows] = useState<Voucher[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [signedOut, setSignedOut] = useState(false)
   const [open, setOpen] = useState<Voucher | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [code, setCode] = useState('')
@@ -30,7 +34,9 @@ export default function MyRewards() {
 
   const load = useCallback(async () => {
     setFailed(false)
-    try { setRows(await apiJson<Voucher[]>('/api/rewards/redemptions')) } catch { setFailed(true) }
+    // Signed out: the log-in prompt, not a connection error.
+    if (!getCurrentUser()) { setSignedOut(true); return }
+    try { setRows(await apiJson<Voucher[]>('/api/rewards/redemptions')) } catch (e) { if (e instanceof ApiError && e.status === 401) setSignedOut(true); else setFailed(true) }
   }, [])
   useEffect(() => {
     load()
@@ -78,7 +84,7 @@ export default function MyRewards() {
     <main className="rw">
       <RewardsTop title={t('m.rw.mine')} />
       <div className="content-fade-in">
-        {failed ? <div className="rw-pad"><ErrorState onRetry={load} /></div> : rows === null ? (
+        {signedOut ? <LoginPrompt next="/rewards/mine" /> : failed ? <div className="rw-pad"><ErrorState onRetry={load} /></div> : rows === null ? (
           <div className="rw-pad"><div className="skeleton-card" style={{ height: '200px' }}><div className="skeleton-image" style={{ height: '100%' }} /></div></div>
         ) : (
           <>

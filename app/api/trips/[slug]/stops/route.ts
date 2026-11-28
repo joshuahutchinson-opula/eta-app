@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   if (!parsed.ok) return parsed.response
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request, parsed.data)
     if (!canCollaborate(trip, access)) return NextResponse.json({ error: 'This trip can’t be changed' }, { status: 403 })
     const input = cleanStopInput(parsed.data)
@@ -38,7 +38,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     return NextResponse.json({ ...toTripDTO(full!, access), canEdit: access.role === 'owner', alreadyAdded: Boolean(duplicate) })
   } catch (error) {
     console.error('Error adding stop:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -57,7 +57,7 @@ export async function PATCH(request: Request, { params }: { params: { slug: stri
   const body = parsed.data
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug }, include: { stops: { select: { id: true } } } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request, body)
     if (access.role !== 'owner') return NextResponse.json({ error: 'Only the trip owner can do that' }, { status: 403 })
     const ids = new Set(trip.stops.map(s => s.id))
@@ -78,7 +78,7 @@ export async function PATCH(request: Request, { params }: { params: { slug: stri
     return NextResponse.json({ ...toTripDTO(full!, access), canEdit: true })
   } catch (error) {
     console.error('Error updating stops:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -87,7 +87,7 @@ export async function DELETE(request: Request, { params }: { params: { slug: str
   try {
     const stopId = new URL(request.url).searchParams.get('stopId')
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request)
     if (access.role !== 'owner') return NextResponse.json({ error: 'Only the trip owner can do that' }, { status: 403 })
     if (trip.status !== 'PLANNING') return NextResponse.json({ error: 'Booked trips can’t lose stops' }, { status: 409 })
@@ -96,6 +96,6 @@ export async function DELETE(request: Request, { params }: { params: { slug: str
     return NextResponse.json({ ...toTripDTO(full!, access), canEdit: true })
   } catch (error) {
     console.error('Error removing stop:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

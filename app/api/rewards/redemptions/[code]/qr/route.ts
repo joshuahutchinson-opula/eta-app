@@ -13,7 +13,7 @@ export async function GET(request: Request, { params }: { params: { code: string
   if (!auth.ok) return auth.response
   const code = params.code.toUpperCase()
   const r = await prisma.redemption.findUnique({ where: { code }, select: { userId: true, rewardId: true, status: true } })
-  if (!r || r.userId !== auth.user.id) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!r || r.userId !== auth.user.id) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const reward = await prisma.reward.findUnique({ where: { id: r.rewardId }, select: { rotatingQr: true } })
   if (!reward?.rotatingQr || r.status !== 'ACTIVE') return NextResponse.json({ value: code, refreshAt: null })
   return NextResponse.json(voucherQrValue(code))

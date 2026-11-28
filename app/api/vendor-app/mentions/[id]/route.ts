@@ -15,7 +15,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   const auth = await requireUser(request)
   if (!auth.ok) return auth.response
   const mention = await prisma.instagramMention.findUnique({ where: { id: params.id }, select: { id: true, vendorId: true, userId: true, expiresAt: true, vendor: { select: { city: true } } } })
-  if (!mention) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!mention) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const access = await requireVendorAccess(request, mention.vendorId)
   if (!access.ok) return access.response
   const parsed = await parseBody(request, z.object({ decision: z.enum(['approve', 'reject']) }))
@@ -33,6 +33,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return NextResponse.json({ ...updated, pointsAwarded })
   } catch (error) {
     console.error('Error deciding mention:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

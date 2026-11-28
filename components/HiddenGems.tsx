@@ -43,7 +43,7 @@ export function AddGemSheet({ open, pos, onClose, onAdded }: { open: boolean; po
       photos.forEach(p => form.append('photos', p))
       const res = await fetch('/api/gems', { method: 'POST', headers: authHeaders(), body: form })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Sumth nah wuk')
+      if (!res.ok) throw new Error(data.error || 'Something went wrong — try again')
       hapticRewardRedeemed()
       setName(''); setDescription(''); setPhotos([])
       onAdded()

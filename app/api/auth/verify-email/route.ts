@@ -26,6 +26,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, user: publicUser(user) })
   } catch (error) {
     console.error('Email verification failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

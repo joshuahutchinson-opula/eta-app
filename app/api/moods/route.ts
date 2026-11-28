@@ -17,7 +17,7 @@ export async function GET() {
   } catch (error) {
     console.error('Error fetching moods:', error)
     return NextResponse.json(
-      { error: 'Sumth nah wuk' },
+      { error: 'Something went wrong — try again' },
       { status: 500 }
     )
   }

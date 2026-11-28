@@ -12,7 +12,7 @@ export async function GET() {
   try {
     const [media, vendors] = await Promise.all([
       prisma.townMedia.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { city: true, kind: true, url: true, poster: true } }),
-      prisma.vendor.findMany({ where: { visibleInMarketplace: true, isTransport: false, images: { isEmpty: false } }, orderBy: [{ isPremium: 'desc' }, { whoThere: 'desc' }], select: { city: true, images: true } })
+      prisma.vendor.findMany({ where: { visibleInMarketplace: true, isTransport: false, images: { isEmpty: false } }, orderBy: [{ isPremium: 'desc' }, { createdAt: 'asc' }], select: { city: true, images: true } })
     ])
     const photo = (city: string) => {
       const m = media.find(x => x.city === city)

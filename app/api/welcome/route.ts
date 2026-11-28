@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ reward: await welcomeRewardFor(parseCity(new URL(request.url).searchParams.get('city'))) })
   } catch (error) {
     console.error('Error loading welcome reward:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -29,6 +29,6 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof WelcomeError) return NextResponse.json({ error: error.message }, { status: 404 })
     console.error('Error claiming welcome reward:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

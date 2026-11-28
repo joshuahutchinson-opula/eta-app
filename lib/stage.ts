@@ -42,7 +42,10 @@ export interface TripLite {
   stayAccommodationId: string | null
   partnerCode: string | null
   arrivalAirport: string | null
+  /** When the arrival was detected (the arrival flow / Start trip); null when the trip was added after it started. */
   arrivedAt: string | null
+  /** When the trip was added. */
+  createdAt?: string | null
   /** Group trips: everyone on it (first names + avatars). */
   members: Array<{ id: string; name: string; avatarUrl: string | null }>
   inviteCode: string | null
@@ -139,7 +142,9 @@ export function stageFor(input: StageInput): StageResult {
       return { ...base, stage: 'between', trip: { ...active, status: 'ENDED' }, prompts }
     }
     if (inJa === false && p.phase === 'during' && today < active.end && active.kind === 'VISIT') ask({ kind: 'endEarly', tripId: active.id })
-    if (active.arrivedAt) {
+    // Only an arrival that was actually detected off the dates — not a trip added after it started.
+    const addedLate = active.createdAt ? jamaicaDayKey(new Date(active.createdAt)) >= active.start : false
+    if (active.arrivedAt && !addedLate) {
       const arrivedDay = jamaicaDayKey(new Date(active.arrivedAt))
       if (arrivedDay !== active.start) ask({ kind: 'shiftDates', tripId: active.id, days: Math.round((Date.parse(arrivedDay) - Date.parse(active.start)) / 86400000) })
     }

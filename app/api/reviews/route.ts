@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     return NextResponse.json(reviews.map(r => ({ id: r.id, rating: r.rating, comment: r.comment, createdAt: r.createdAt, vendorId: r.vendorId, experienceId: r.experienceId, vendor: r.vendor, user: { name: r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl } })))
   } catch (error) {
     console.error('Error fetching reviews:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   try {
     const { vendorId, experienceId, rating, comment } = parsed.data
     if (!(await prisma.vendor.findUnique({ where: { id: vendorId }, select: { id: true } }))) {
-      return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
     const review = await prisma.review.create({
       data: { userId: auth.user.id, vendorId, experienceId: experienceId ?? null, rating, comment: comment || null }
@@ -60,6 +60,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ...review, pointsAwarded, ...(pointsAwarded ? await balances(auth.user.id) : {}) }, { status: 201 })
   } catch (error) {
     console.error('Error creating review:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

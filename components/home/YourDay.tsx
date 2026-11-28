@@ -14,6 +14,8 @@
 // hides the separator too.
 'use client'
 
+import ComingSoon from '@/components/ComingSoon'
+import { useFlags } from '@/lib/flags-client'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import Icon from '@/lib/icons'
@@ -53,6 +55,7 @@ const TZ = 'America/Jamaica'
 
 export default function YourDay({ refreshKey, day, location, onState }: { refreshKey: number; day: { n: number; total: number } | null; location: LatLng | null; onState: (has: boolean) => void }) {
   const { t, lang } = useLang()
+  const flags = useFlags()
   const errorText = useErrorText()
   const { city } = useRegion()
   const locale = lang === 'en' ? 'en-US' : lang
@@ -128,7 +131,8 @@ export default function YourDay({ refreshKey, day, location, onState }: { refres
             <p className="home-eyebrow" style={{ marginBottom: '4px' }}>{t('m.yd.recapEyebrow')}</p>
             <p className="yd-recap-title">{t('m.yd.recapTitle', { n: r.places, pts: r.points.toLocaleString(locale) })}</p>
             {postError && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginTop: '6px' }}>{postError}</p>}
-            <button className="btn btn-primary press" onClick={post} disabled={posting !== 'idle' || !r.photos[0]} style={{ marginTop: '12px', width: '100%' }}>
+            {!flags.emailLive && <ComingSoon />}
+            <button className="btn btn-primary press" onClick={post} disabled={posting !== 'idle' || !r.photos[0] || !flags.emailLive} style={{ marginTop: '12px', width: '100%' }}>
               <Icon name={posting === 'done' ? 'check' : 'camera'} size={16} /> {posting === 'done' ? t('m.yd.recapPosted') : posting === 'busy' ? t('m.stories.posting') : t('m.yd.recapPost')}
             </button>
           </div>

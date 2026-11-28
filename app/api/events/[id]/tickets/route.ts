@@ -9,6 +9,7 @@ import { atLeast } from '@/lib/rewardTiers'
 import { requireUser } from '@/lib/auth-server'
 import { priceBreakdown } from '@/lib/pricing'
 import { payFromWallet, WalletError } from '@/lib/wallet-pay'
+import { comingSoon, paymentsLive } from '@/lib/flags'
 import { MAX_TICKETS_PER_ORDER, ticketCode, ticketsLeft } from '@/lib/tickets'
 import { notifyUser } from '@/lib/notify'
 import { sendReceipt } from '@/lib/booking-notify'
@@ -26,7 +27,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   const { quantity } = parsed.data
   try {
     const event = await prisma.event.findUnique({ where: { id: params.id } })
-    if (!event) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!event) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (!event.inAppTickets) return NextResponse.json({ error: 'Tickets for this one are sold by the promoter' }, { status: 409 })
     if ((event.endAt ?? event.startAt).getTime() < Date.now()) return NextResponse.json({ error: 'This event is over' }, { status: 410 })
     // Early access: Insider and up can buy before earlyAccessUntil.
@@ -39,6 +40,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
     const unit = event.isFree ? 0 : event.price
     if (unit === null) return NextResponse.json({ error: 'The ticket price isn’t listed yet' }, { status: 409 })
     const price = priceBreakdown(unit, quantity)
+    // Paid tickets wait for real payments (lib/flags.ts); free RSVPs still work.
+    if (price.total > 0 && !paymentsLive()) return comingSoon()
 
     const ticket = await prisma.$transaction(async tx => {
       const left = await ticketsLeft(event.id, event.ticketCapacity, tx)
@@ -62,6 +65,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
     if (error instanceof WalletError) return NextResponse.json({ error: error.message }, { status: 402 })
     if (error instanceof TicketError) return NextResponse.json({ error: error.message, code: 'SLOT_UNAVAILABLE' }, { status: 409 })
     console.error('Error selling tickets:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

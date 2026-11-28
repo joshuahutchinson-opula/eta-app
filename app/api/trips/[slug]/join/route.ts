@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   if (!parsed.ok) return parsed.response
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug }, include: { members: true } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (trip.status === 'CANCELLED' || trip.status === 'COMPLETED') return NextResponse.json({ error: 'This trip is over' }, { status: 409 })
     const invite = await prisma.tripInvite.findFirst({ where: { tripId: trip.id, token: parsed.data.invite } })
     if (!invite) return NextResponse.json({ error: 'This invite link doesn’t work anymore — ask for a new one' }, { status: 403 })
@@ -43,6 +43,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     return NextResponse.json({ ...toTripDTO(full!, access), canEdit: access.role === 'owner', memberId: member.id })
   } catch (error) {
     console.error('Error joining trip:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

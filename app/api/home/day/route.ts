@@ -15,6 +15,6 @@ export async function GET(request: Request) {
     return NextResponse.json(await yourDay(auth.user.id))
   } catch (error) {
     console.error('Your day failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

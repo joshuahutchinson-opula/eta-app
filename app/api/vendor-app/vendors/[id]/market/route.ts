@@ -57,6 +57,6 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     return NextResponse.json({ ...v, tags: MARKET_TAGS })
   } catch (error) {
     console.error('Error saving market tags:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

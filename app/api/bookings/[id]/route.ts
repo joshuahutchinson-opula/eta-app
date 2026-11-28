@@ -21,12 +21,12 @@ export async function GET(request: Request, { params }: { params: { id: string }
       }
     })
     if (!booking || (booking.userId !== auth.user.id && auth.user.role !== 'ADMIN')) {
-      return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
     return NextResponse.json(booking)
   } catch (error) {
     console.error('Error fetching booking:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -42,7 +42,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   if (!parsed.ok) return parsed.response
   try {
     const before = await prisma.booking.findUnique({ where: { id: params.id }, select: { status: true, vendorId: true, experience: { select: { stops: { where: { vendorId: { not: null } }, orderBy: { order: 'asc' }, take: 1, select: { vendorId: true } } } } } })
-    if (!before) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!before) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const vendorId = before.vendorId ?? before.experience?.stops[0]?.vendorId
     if (!(await canActForVendor(auth.user, vendorId))) return NextResponse.json({ error: 'Only the vendor or an ETA admin can do that' }, { status: 403 })
     const booking = await prisma.booking.update({
@@ -53,6 +53,6 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     return NextResponse.json(booking)
   } catch (error) {
     console.error('Error updating booking:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

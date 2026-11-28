@@ -6,6 +6,7 @@ import { requireUser } from '@/lib/auth-server'
 import { loadTrip, toTripDTO, tripAccess } from '@/lib/trips'
 import { jamaicaDateTime, jamaicaToday, priceBreakdown } from '@/lib/pricing'
 import { payFromWallet, WalletError } from '@/lib/wallet-pay'
+import { comingSoon, paymentsLive } from '@/lib/flags'
 import { assertSlotAvailable, SlotError } from '@/lib/slots'
 import { onBookingCreated } from '@/lib/booking-notify'
 import { notifyUser } from '@/lib/notify'
@@ -40,7 +41,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
       where: { slug: params.slug },
       include: { experience: { select: { price: true, name: true } }, stops: { orderBy: { order: 'asc' }, select: { vendorId: true } }, members: { orderBy: { joinedAt: 'asc' } } }
     })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request, body)
     if (access.role !== 'owner') return NextResponse.json({ error: 'Only the trip owner can book' }, { status: 403 })
     if (trip.status !== 'PLANNING') {
@@ -59,6 +60,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     // Curated experiences have a set price; a generated route sends its per-person estimate.
     const unit = trip.experience?.price ?? Math.round(body.estimatedPrice ?? 0)
     const price = priceBreakdown(unit, partySize)
+    if (price.total > 0 && !paymentsLive()) return comingSoon()
     const perPerson = priceBreakdown(unit, 1)
     const firstVendor = trip.stops.find(s => s.vendorId)?.vendorId ?? null
     const owner = trip.members.find(m => m.isOwner)
@@ -85,6 +87,8 @@ export async function POST(request: Request, { params }: { params: { slug: strin
       const payment = body.payWithWallet && charge > 0
         ? await payFromWallet(tx, { userId, amount: charge, fees: split ? perPerson.fees : price.fees, description: `${trip.experience?.name ?? trip.name}${split ? ' · your share' : ''}`, bookingId: booking.id, vendorId: firstVendor })
         : null
+      // Points only ride on a settled payment.
+      if (!payment) await tx.booking.update({ where: { id: booking.id }, data: { pointsEarned: 0 } })
       await tx.trip.update({ where: { id: trip.id }, data: { status: 'BOOKED', bookingId: booking.id, date, ownerId: trip.ownerId ?? userId, splitPayment: split } })
       if (split) {
         await tx.tripMember.updateMany({ where: { tripId: trip.id }, data: { share: perPerson.total, paid: false, paidAt: null } })
@@ -109,6 +113,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     if (error instanceof WalletError) return NextResponse.json({ error: error.message }, { status: 402 })
     if (error instanceof SlotError) return NextResponse.json({ error: error.message, code: 'SLOT_UNAVAILABLE' }, { status: 409 })
     console.error('Error booking trip:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

@@ -100,7 +100,7 @@ export class PlanBError extends Error {}
 /** Moves the booking to the indoor experience; refunds any difference to the wallet. */
 export async function swapToPlanB(userId: string, bookingId: string, experienceId: string) {
   const b = await prisma.booking.findUnique({ where: { id: bookingId }, include: { experience: { select: EXPERIENCE_SELECT }, trip: { select: { id: true } } } })
-  if (!b || b.userId !== userId) throw new PlanBError('Nuttin nuh go suh')
+  if (!b || b.userId !== userId) throw new PlanBError('Not found')
   if (b.status !== 'CONFIRMED' || !b.experience || b.accommodationId || b.trip) throw new PlanBError('This booking can’t be swapped')
   const option = (await alternatives(b, b.experience)).find(o => o.id === experienceId)
   if (!option) throw new PlanBError('That option isn’t available any more — pick another')

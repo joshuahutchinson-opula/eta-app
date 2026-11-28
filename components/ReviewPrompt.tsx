@@ -6,6 +6,8 @@
 // (eta-review-check).
 'use client'
 
+import ComingSoon from '@/components/ComingSoon'
+import { useFlags } from '@/lib/flags-client'
 import { useCallback, useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import Img from '@/components/Img'
@@ -24,6 +26,7 @@ const QUIET = ['/arrival', '/onboarding', '/login', '/register', '/stories']
 
 export default function ReviewPrompt() {
   const { t } = useLang()
+  const flags = useFlags()
   const errorText = useErrorText()
   const pathname = usePathname()
   const [due, setDue] = useState<Due | null>(null)
@@ -96,8 +99,9 @@ export default function ReviewPrompt() {
                 {error && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginTop: '8px' }}>{error}</p>}
                 <div style={{ display: 'flex', gap: '10px', marginTop: '12px' }}>
                   <button className="btn btn-tertiary" onClick={skip} style={{ flex: 1 }}>{t('m.rp.later')}</button>
-                  <button className="btn btn-primary press" onClick={send} disabled={busy || rating === 0} style={{ flex: 2 }}>{busy ? '…' : t('m.rp.send')}</button>
+                  <button className="btn btn-primary press" onClick={send} disabled={busy || rating === 0 || !flags.emailLive} style={{ flex: 2 }}>{busy ? '…' : t('m.rp.send')}</button>
                 </div>
+                {!flags.emailLive && <ComingSoon />}
               </>
             )}
           </div>

@@ -12,7 +12,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   if (!parsed.ok) return parsed.response
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug }, include: { members: true } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request, parsed.data)
     if (access.role !== 'owner' || !canCollaborate(trip, access)) return NextResponse.json({ error: 'Only the trip owner can add people' }, { status: 403 })
     const name = parsed.data.name.trim()
@@ -26,7 +26,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     return NextResponse.json({ ...toTripDTO(full!, access), canEdit: true, memberId: member.id })
   } catch (error) {
     console.error('Error adding member:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -40,7 +40,7 @@ export async function PATCH(request: Request, { params }: { params: { slug: stri
   if (!parsed.ok) return parsed.response
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug }, include: { members: { select: { id: true } } } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request, parsed.data)
     if (!isCrew(access)) return NextResponse.json({ error: 'This trip can’t be changed' }, { status: 403 })
     if (!trip.members.some(m => m.id === parsed.data.memberId)) return NextResponse.json({ error: 'Unknown crew member' }, { status: 400 })
@@ -50,6 +50,6 @@ export async function PATCH(request: Request, { params }: { params: { slug: stri
     return NextResponse.json({ ...toTripDTO(full!, access), canEdit: access.role === 'owner' })
   } catch (error) {
     console.error('Error updating member:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

@@ -26,6 +26,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return NextResponse.json({ id: reply.id }, { status: 201 })
   } catch (error) {
     console.error('Story reply failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

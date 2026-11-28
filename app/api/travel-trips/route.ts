@@ -49,7 +49,7 @@ export async function GET(request: Request) {
     })
   } catch (error) {
     console.error('Trips failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -65,6 +65,6 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof TripError) return NextResponse.json({ error: error.message, code: 'INVALID_BODY' }, { status: error.status })
     console.error('Creating trip failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

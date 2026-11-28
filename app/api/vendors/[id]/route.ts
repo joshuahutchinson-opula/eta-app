@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { hereNowFor } from '@/lib/here-now'
 import { prisma } from '@/lib/prisma'
 import { notifyVendorLive } from '@/lib/alerts'
 import { sanitizeAccessibility } from '@/lib/accessibility'
@@ -30,7 +31,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
         menuItems: { where: { available: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }
       }
     })
-    if (!vendor) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!vendor) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
     const reviewCount = vendor.reviews.length
     const rating = reviewCount > 0
@@ -57,11 +58,13 @@ export async function GET(request: Request, { params }: { params: { id: string }
       quietHours,
       rating,
       reviewCount: reviewCount > 0 ? reviewCount : undefined,
-      popularTimes: await popularTimes(vendor.id)
+      popularTimes: await popularTimes(vendor.id),
+      // Real QR check-ins in the last two hours, hidden under 3 (lib/here-now.ts).
+      whoThere: await hereNowFor(vendor.id)
     })
   } catch (error) {
     console.error('Error fetching vendor:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -84,7 +87,6 @@ const schema = z.object({
   isTransport: z.boolean(),
   visibleInMarketplace: z.boolean(),
   visibleOnMap: z.boolean(),
-  whoThere: z.number().int().min(0).max(10000),
   tipsJar: z.boolean(),
   payItForward: z.boolean(),
   accessibility: z.array(z.string()).max(20),
@@ -105,7 +107,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   try {
     const { accessibility, hours, city, promotedUntil, ...rest } = parsed.data
     const before = await prisma.vendor.findUnique({ where: { id: params.id }, select: { live: true, videos: true } })
-    if (!before) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!before) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const vendor = await prisma.vendor.update({
       where: { id: params.id },
       data: {
@@ -125,7 +127,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     return NextResponse.json(vendor)
   } catch (error) {
     console.error('Error updating vendor:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -137,6 +139,6 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error deleting vendor:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

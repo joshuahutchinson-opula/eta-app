@@ -1,6 +1,8 @@
 // app/photospot/[id]/page.tsx
 'use client'
 
+import ComingSoon from '@/components/ComingSoon'
+import { useFlags } from '@/lib/flags-client'
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Icon from '@/lib/icons'
@@ -37,6 +39,7 @@ export default function PhotoSpotDetailPage() {
   const [postError, setPostError] = useState<string | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const { t } = useLang()
+  const flags = useFlags()
   const errorText = useErrorText()
   const [caption, setCaption] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -205,10 +208,11 @@ export default function PhotoSpotDetailPage() {
           </div>
         )}
 
-        <button className="btn btn-secondary" style={{ marginTop: '20px' }} onClick={handleAddShotClick}>
+        <button className="btn btn-secondary" style={{ marginTop: '20px' }} onClick={handleAddShotClick} disabled={!flags.emailLive}>
           <Icon name="camera" size={18} />
-          Add Your Shot
+          {t('m.photo.addShot')}
         </button>
+        {!flags.emailLive && <ComingSoon style={{ justifyContent: 'flex-start' }} />}
       </div>
 
       {/* Add Your Shot sheet */}

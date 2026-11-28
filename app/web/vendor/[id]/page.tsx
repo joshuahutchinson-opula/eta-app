@@ -1,5 +1,6 @@
 // app/web/vendor/[id]/page.tsx — A4 Vendor detail. Also where a vendor's QR
 // lands when scanned without ETA (?collect=1): "Get ETA to collect your points".
+import { webPrice } from '@/lib/format'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -105,7 +106,7 @@ export default async function VendorDetailPage({ params }: { params: { id: strin
                       <p style={{ fontWeight: 700 }}>{e.name}</p>
                       <p className="w-muted" style={{ fontSize: 14 }}>{e.tagline}</p>
                     </div>
-                    <span style={{ fontWeight: 700 }}>${Math.round(e.price)}</span>
+                    <span style={{ fontWeight: 700 }}>{webPrice(e.price, t(lang, 'm.web.free'))}</span>
                   </Link>
                 ))}
               </div>
@@ -146,7 +147,7 @@ export default async function VendorDetailPage({ params }: { params: { id: strin
             <div className="w-status" style={{ color: vendor.live ? 'var(--w-live)' : vendor.open ? 'var(--w-open)' : 'var(--w-ink-3)' }}>
               <span className={`w-dot ${vendor.live ? 'w-dot-live' : vendor.open ? 'w-dot-open' : 'w-dot-closed'}`} />
               {vendor.live
-                ? `${t(lang, 'vendor.liveNow')} · ${vendor.whoThere} ${t(lang, 'common.hereNow')}`
+                ? `${t(lang, 'vendor.liveNow')}${vendor.whoThere > 0 ? ` · ${vendor.whoThere} ${t(lang, 'common.hereNow')}` : ''}`
                 : vendor.open ? t(lang, 'common.open') : t(lang, 'common.closed')}
             </div>
 

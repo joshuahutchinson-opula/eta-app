@@ -19,7 +19,7 @@ export async function GET() {
     return NextResponse.json(moments.map(m => ({ ...m, user: { name: m.user.name.split(' ')[0], avatarUrl: m.user.avatarUrl } })))
   } catch (error) {
     console.error('Error fetching moments:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -39,12 +39,12 @@ export async function POST(request: Request) {
   try {
     const { url, caption, photoSpotId } = parsed.data
     if (photoSpotId && !(await prisma.photoSpot.findUnique({ where: { id: photoSpotId }, select: { id: true } }))) {
-      return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
     const moment = await prisma.userMoment.create({ data: { url, caption: caption || null, photoSpotId: photoSpotId ?? null, userId: auth.user.id } })
     return NextResponse.json(moment, { status: 201 })
   } catch (error) {
     console.error('Error creating moment:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

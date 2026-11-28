@@ -18,7 +18,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   if (!parsed.ok) return parsed.response
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request)
     if (!access.member || access.member.userId !== auth.user.id) return NextResponse.json({ error: 'Join the crew to share your location' }, { status: 403 })
     if ('stop' in parsed.data) {
@@ -30,6 +30,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     return NextResponse.json({ ok: true, sharing: true })
   } catch (error) {
     console.error('Error sharing location:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

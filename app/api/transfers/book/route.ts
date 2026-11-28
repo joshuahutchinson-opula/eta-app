@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
 import { airportByCode, fareFor, roadTrip } from '@/lib/transfers'
 import { payFromWallet, WalletError } from '@/lib/wallet-pay'
+import { comingSoon, paymentsLive } from '@/lib/flags'
 import { onBookingCreated } from '@/lib/booking-notify'
 import { id, lat, lng, parseBody, text, z } from '@/lib/validate'
 
@@ -26,6 +27,7 @@ const schema = z.object({
 })
 
 export async function POST(request: Request) {
+  if (!paymentsLive()) return comingSoon()
   const auth = await requireUser(request, { verified: true, message: 'Log in to book your ride' })
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, schema)
@@ -68,6 +70,6 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof WalletError) return NextResponse.json({ error: error.message, code: 'WALLET' }, { status: 402 })
     console.error('Transfer booking failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

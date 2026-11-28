@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { sendPasswordReset } from '@/lib/auth-tokens'
 import { emailConfigured } from '@/lib/email'
+import { comingSoon, emailLive } from '@/lib/flags'
 import { absoluteUrl } from '@/lib/site-url'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
 import { parseBody, z } from '@/lib/validate'
@@ -15,6 +16,8 @@ export const dynamic = 'force-dynamic'
 const schema = z.object({ email: z.string().trim().toLowerCase().email('Enter your email').max(254) })
 
 export async function POST(request: Request) {
+  // No pretending to send: until email is set up this is "Coming soon".
+  if (!emailLive() && process.env.NODE_ENV === 'production') return comingSoon()
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response
   const { email } = parsed.data
@@ -30,6 +33,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, ...(devLink ? { resetUrl: devLink } : {}) })
   } catch (error) {
     console.error('Forgot password failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

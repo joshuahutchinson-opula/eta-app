@@ -9,6 +9,7 @@
 // visit unlocks and any badges it completes. A quest
 // checkpoint at this vendor counts, and via "explore" (scanning from Explore
 // mode) can unlock the vendor's explorer-only perks (lib/explore.ts).
+import { completeBookingsOnScan } from '@/lib/vendor-bookings'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
@@ -63,11 +64,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `You’re ${dist} m from ${vendor.name} — scan the card when you’re there`, code: 'TOO_FAR', distanceM: dist, radiusM: QR_VISIT_RADIUS_M, vendor: { id: vendor.id, name: vendor.name } }, { status: 403 })
     }
 
+    // Scanning the vendor's card on the booked day completes that booking (and pays its points).
+    const completedBookings = await completeBookingsOnScan(userId, vendor.id)
     const already = await prisma.checkIn.findFirst({ where: { userId, vendorId: vendor.id, createdAt: { gte: startOfJamaicaDay() } } })
     if (already) {
       // No points twice a day, but a quest checkpoint or explorer perk here still counts.
       const explore = await onExploreScan(userId, vendor, parsed.data.via ?? null).catch(() => ({ quests: [], perks: [] }))
-      return NextResponse.json({ error: 'You already checked in here today', code: 'ALREADY_TODAY', alreadyToday: true, vendor: { id: vendor.id, name: vendor.name }, explore }, { status: 409 })
+      return NextResponse.json({ error: 'You already checked in here today', code: 'ALREADY_TODAY', alreadyToday: true, vendor: { id: vendor.id, name: vendor.name }, explore, completedBookings }, { status: 409 })
     }
 
     const plan = await planBoosts(userId, vendor)
@@ -95,9 +98,9 @@ export async function POST(request: Request) {
     const explore = await onExploreScan(userId, vendor, parsed.data.via ?? null).catch(err => { console.error('Explore scan failed:', err); return { quests: [], perks: [] } })
     // "How was <vendor>?" right after the visit.
     await promptReview(userId, vendor.id, 'visit', result.visitId).catch(err => console.error('Review prompt failed:', err))
-    return NextResponse.json({ ...result, vendor: { id: vendor.id, name: vendor.name }, unlockedRewards: unlocked, challengesCompleted: challenges, explore }, { status: 201 })
+    return NextResponse.json({ ...result, vendor: { id: vendor.id, name: vendor.name }, unlockedRewards: unlocked, challengesCompleted: challenges, explore, completedBookings }, { status: 201 })
   } catch (error) {
     console.error('Error logging visit:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

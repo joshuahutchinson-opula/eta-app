@@ -1,11 +1,12 @@
 // lib/alerts.ts
 // Time-sensitive local alerts (B4): a push when a vendor you saved goes
 // live, or when a flash deal drops near you. Driven by the same live /
-// whoThere / FlashDeal data the app already shows.
+// "here now" (lib/here-now.ts: real QR check-ins) / FlashDeal data the app already shows.
 //
 // Delivery is Web Push (VAPID). Every alert is logged per subscription in
 // NotificationLog, so re-running a sweep never double-notifies.
 
+import { hereNowFor } from '@/lib/here-now'
 import webpush from 'web-push'
 import { prisma } from '@/lib/prisma'
 
@@ -70,7 +71,8 @@ function today(): string {
 /** A saved vendor just went live: alert everyone who saved it (max once per vendor per day). */
 export async function notifyVendorLive(vendorId: string): Promise<number> {
   if (!pushConfigured()) return 0
-  const vendor = await prisma.vendor.findUnique({ where: { id: vendorId }, select: { id: true, name: true, live: true, whoThere: true, neighborhood: true, images: true } })
+  const vendor = await prisma.vendor.findUnique({ where: { id: vendorId }, select: { id: true, name: true, live: true, neighborhood: true, images: true } })
+  const hereNow = vendor ? await hereNowFor(vendor.id) : 0
   if (!vendor?.live) return 0
   // Signed-in devices also follow the account's "Live vendors" preference.
   const subs = await prisma.alertSubscription.findMany({ where: { liveAlerts: true, savedVendorIds: { has: vendorId }, OR: [{ userId: null }, { user: { notifyLive: true, deletedAt: null } }] } })
@@ -78,7 +80,7 @@ export async function notifyVendorLive(vendorId: string): Promise<number> {
   for (const sub of subs) {
     const ok = await deliver(sub, `live:${vendorId}:${today()}`, {
       title: `${vendor.name} is live now`,
-      body: vendor.whoThere > 0 ? `${vendor.whoThere} people there right now · ${vendor.neighborhood}` : `Happening now in ${vendor.neighborhood}`,
+      body: hereNow > 0 ? `${hereNow} people there right now · ${vendor.neighborhood}` : `Happening now in ${vendor.neighborhood}`,
       url: `/vendor/${vendor.id}`,
       tag: `live-${vendor.id}`,
       image: vendor.images[0]

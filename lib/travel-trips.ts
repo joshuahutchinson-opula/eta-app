@@ -63,6 +63,7 @@ export function shape(t: Row, userId: string, extra: { returning?: boolean; visi
     partnerCode: null,
     arrivalAirport: t.arrivalAirport,
     arrivedAt: t.arrivedAt?.toISOString() ?? null,
+    createdAt: t.createdAt.toISOString(),
     members: people.length > 1 ? people.map(p => ({ id: p.id, name: p.name.split(' ')[0], avatarUrl: p.avatarUrl })) : [],
     inviteCode: t.inviteCode,
     ownerId: t.ownerId,
@@ -89,7 +90,7 @@ export async function tripsFor(userId: string): Promise<TripView[]> {
 
 export async function tripFor(userId: string, id: string): Promise<Row> {
   const t = await loadTrip(id)
-  if (!t || t.status === 'CANCELLED' || (t.ownerId !== userId && !t.members.some(m => m.userId === userId))) throw new TripError('Nuttin nuh go suh', 404)
+  if (!t || t.status === 'CANCELLED' || (t.ownerId !== userId && !t.members.some(m => m.userId === userId))) throw new TripError('Not found', 404)
   return t
 }
 
@@ -145,7 +146,8 @@ export async function createTrip(userId: string, input: TripInput): Promise<Trip
           stayLng: input.stayLng ?? null,
           partnerPropertyId: input.partnerPropertyId ?? null,
           arrivalAirport: input.arrivalAirport ?? null,
-          arrivedAt: status === 'ACTIVE' && input.start <= today ? new Date() : null,
+          // Added after it started: no arrival was detected, so none is recorded.
+          arrivedAt: null,
           inviteCode: newInviteCode(),
           ownerId: userId,
           legs: legs.length ? { create: legs } : undefined
@@ -158,7 +160,7 @@ export async function createTrip(userId: string, input: TripInput): Promise<Trip
       if ((e as { code?: string }).code !== 'P2002') throw e
     }
   }
-  throw new TripError('Sumth nah wuk', 500)
+  throw new TripError('Something went wrong — try again', 500)
 }
 
 export type TripPatch = Partial<Omit<TripInput, 'status'>> & { status?: 'UPCOMING' | 'ACTIVE' | 'ENDED' }

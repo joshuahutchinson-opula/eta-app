@@ -13,7 +13,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!parsed.ok) return parsed.response
   try {
     const event = await prisma.event.findUnique({ where: { id: params.id }, select: { id: true } })
-    if (!event) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!event) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const key = { eventId_userId: { eventId: event.id, userId: auth.user.id } }
     if (parsed.data.interested) await prisma.eventInterest.upsert({ where: key, create: { eventId: event.id, userId: auth.user.id }, update: {} })
     else await prisma.eventInterest.deleteMany({ where: { eventId: event.id, userId: auth.user.id } })
@@ -21,6 +21,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return NextResponse.json({ interested: parsed.data.interested, interestedCount })
   } catch (error) {
     console.error('Error updating interest:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

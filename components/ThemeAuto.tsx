@@ -1,15 +1,16 @@
-// components/ThemeAuto.tsx — when the theme is Auto (lib/theme.ts), switches
+// components/ThemeAuto.tsx — Follow my phone tracks the phone's setting; when
+// the theme is Auto (lib/theme.ts), switches
 // to dark at the selected town's real sunset and back at sunrise, and
 // re-checks when the town changes or the app comes back to the front.
 'use client'
 
 import { useEffect, useState } from 'react'
 import { useRegion } from '@/components/RegionProvider'
-import { applyDark, readTheme, sunIsDown, THEME_EVENT } from '@/lib/theme'
+import { applyDark, phoneIsDark, readTheme, sunIsDown, THEME_EVENT } from '@/lib/theme'
 
 export default function ThemeAuto() {
   const { town, ready } = useRegion()
-  const [mode, setMode] = useState<string>('light')
+  const [mode, setMode] = useState<string>('system')
 
   useEffect(() => {
     setMode(readTheme())
@@ -17,6 +18,17 @@ export default function ThemeAuto() {
     window.addEventListener(THEME_EVENT, on)
     return () => window.removeEventListener(THEME_EVENT, on)
   }, [])
+
+  // Follow my phone: track the phone's setting as it changes.
+  useEffect(() => {
+    if (mode !== 'system') return
+    applyDark(phoneIsDark())
+    let mq: MediaQueryList | null = null
+    try { mq = window.matchMedia('(prefers-color-scheme: dark)') } catch { return }
+    const on = () => applyDark(mq!.matches)
+    mq.addEventListener?.('change', on)
+    return () => mq?.removeEventListener?.('change', on)
+  }, [mode])
 
   useEffect(() => {
     if (!ready || mode !== 'auto') return

@@ -10,7 +10,7 @@ export async function requireVendorAccess(request: Request, vendorId: string): P
   const auth = await requireUser(request)
   if (!auth.ok) return auth
   const vendor = await prisma.vendor.findUnique({ where: { id: vendorId }, select: { id: true, name: true } })
-  if (!vendor) return { ok: false, response: NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 }) }
+  if (!vendor) return { ok: false, response: NextResponse.json({ error: 'Not found' }, { status: 404 }) }
   if (!(await canActForVendor(auth.user, vendorId))) {
     return { ok: false, response: NextResponse.json({ error: 'Only the vendor or an ETA admin can do that', code: 'FORBIDDEN' }, { status: 403 }) }
   }

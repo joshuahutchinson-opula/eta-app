@@ -19,7 +19,6 @@ import Icon from '@/lib/icons'
 import Img from '@/components/Img'
 import Price from '@/components/Price'
 import { SaveHeart, SectionHead } from '@/components/home/bits'
-import { DateTile } from '@/components/home/HomeEvents'
 import { openPlanTrip } from '@/components/PlanTripSheet'
 import { useRegion } from '@/components/RegionProvider'
 import { apiJson } from '@/lib/api-client'
@@ -34,6 +33,8 @@ import { DateRangeField } from '@/components/RangeCalendar'
 import { AIRPORTS, cruisePortFor, nearestAirport } from '@/lib/places-geo'
 import { jamaicaDayKey } from '@/lib/trip-dates'
 import { townFor, type CityCode } from '@/lib/regions'
+import { useFlags } from '@/lib/flags-client'
+import ComingSoon from '@/components/ComingSoon'
 
 const DAY = 86400000
 const TZ = 'America/Jamaica'
@@ -59,6 +60,7 @@ export function useDateRange() {
 
 export function StagePrompts({ result, trips, legCity }: { result: StageResult; trips: TripView[]; legCity: CityCode | null }) {
   const { t } = useLang()
+  const dayCount = (n: number) => t(n === 1 ? 'm.days.one' : 'm.days.other', { n })
   const router = useRouter()
   const { city, setCity } = useRegion()
   const errorText = useErrorText()
@@ -121,7 +123,7 @@ export function StagePrompts({ result, trips, legCity }: { result: StageResult; 
           case 'shiftDates':
             return trip && (
               <div key={key} className="stage-prompt">
-                <p className="stage-prompt-title"><Icon name="calendar" size={18} /> {(p.days ?? 0) < 0 ? t('m.stage.earlyTitle', { n: Math.abs(p.days ?? 0) }) : t('m.stage.lateTitle', { n: p.days ?? 0 })}</p>
+                <p className="stage-prompt-title"><Icon name="calendar" size={18} /> {(p.days ?? 0) < 0 ? t('m.stage.earlyTitle', { days: dayCount(Math.abs(p.days ?? 0)) }) : t('m.stage.lateTitle', { days: dayCount(p.days ?? 0) })}</p>
                 <p className="stage-prompt-sub">{t('m.stage.shiftSub')}</p>
                 {actions([t('m.stage.shift'), () => run(key, async () => { await shiftTrip(trip, p.days ?? 0); dismissPrompt(p, 3650 * DAY) }), 'primary'], [t('m.stage.keepDates'), () => later(p, 3650 * DAY), 'secondary'])}
               </div>
@@ -317,24 +319,6 @@ export function CountdownBlock({ trip }: { trip: TripView }) {
         </div>
       </div>
 
-      {data && data.events.length > 0 && (
-        <div className="home-section">
-          <SectionHead eyebrow={t('m.stage.onEyebrow')} title={t('m.stage.onTitle')} href="/events" linkLabel={t('m.events.seeAll')} />
-          <div className="horizontal-scroll" style={{ padding: '0 20px 6px', gap: '12px' }}>
-            {data.events.map(ev => (
-              <Link key={ev.id} href={`/events/${ev.id}`} className="cd-event press" onClick={() => triggerHaptic('light')}>
-                <DateTile iso={ev.startAt} small />
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span className="cd-event-title">{ev.title}</span>
-                  <span className="cd-event-sub">{ev.venueName}</span>
-                </span>
-                <SaveHeart kind="events" id={ev.id} size={16} className="save-btn cd-save" />
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
       {data && data.bookAhead.length > 0 && (
         <div className="home-section">
           <SectionHead eyebrow={t('m.stage.aheadEyebrow')} title={t('m.stage.aheadTitle')} />
@@ -367,6 +351,7 @@ interface RideOption { id: string; vendor: { id: string; name: string; image: st
 
 function RideSheet({ trip, onClose }: { trip: TripView; onClose: () => void }) {
   const { t } = useLang()
+  const flags = useFlags()
   const router = useRouter()
   const errorText = useErrorText()
   const town = townFor(trip.stayCity ?? trip.city)
@@ -450,7 +435,8 @@ function RideSheet({ trip, onClose }: { trip: TripView; onClose: () => void }) {
                   ))}
               </div>
               {msg && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginTop: '8px' }}>{msg}</p>}
-              <button className="btn btn-primary press" onClick={book} disabled={busy || !pick} style={{ width: '100%', marginTop: '14px' }}>{busy ? '…' : t('m.stage.bookRideCta')}</button>
+              <button className="btn btn-primary press" onClick={book} disabled={busy || !pick || !flags.paymentsLive} style={{ width: '100%', marginTop: '14px' }}>{busy ? '…' : t('m.stage.bookRideCta')}</button>
+              {!flags.paymentsLive && <ComingSoon />}
             </>
           )}
         </div>

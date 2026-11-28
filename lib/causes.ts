@@ -27,7 +27,7 @@ export class DonateError extends Error {}
 
 export async function donate(userId: string, causeId: string, points: number) {
   const cause = await prisma.cause.findFirst({ where: { id: causeId, active: true } })
-  if (!cause) throw new DonateError('Nuttin nuh go suh')
+  if (!cause) throw new DonateError('Not found')
   try {
     return await prisma.$transaction(async tx => {
       const d = await tx.donation.create({ data: { causeId, userId, points } })
@@ -37,7 +37,7 @@ export async function donate(userId: string, causeId: string, points: number) {
       return { donationId: d.id, raisedPoints: updated.raisedPoints, units: Math.floor(updated.raisedPoints / cause.unitPoints), points: me?.points ?? 0, lifetimePoints: me?.lifetimePoints ?? 0 }
     })
   } catch (e) {
-    if (e instanceof SpendError) throw new DonateError('Yuh nave nuff points fi dat yet')
+    if (e instanceof SpendError) throw new DonateError('You don’t have enough points for that yet')
     throw e
   }
 }

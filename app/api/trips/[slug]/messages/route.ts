@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
 export async function GET(request: Request, { params }: { params: { slug: string } }) {
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request)
     if (!isCrew(access)) return NextResponse.json({ error: 'Join the crew to see messages' }, { status: 403 })
     const after = new URL(request.url).searchParams.get('after')
@@ -28,7 +28,7 @@ export async function GET(request: Request, { params }: { params: { slug: string
     return NextResponse.json(messages.reverse().map(m => ({ id: m.id, body: m.body, kind: m.kind, createdAt: m.createdAt, memberId: m.member.id, name: m.member.name })))
   } catch (error) {
     console.error('Error fetching messages:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -43,7 +43,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   if (!parsed.ok) return parsed.response
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug }, include: { members: { select: { id: true, userId: true } } } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request)
     if (!isCrew(access) || !access.member) return NextResponse.json({ error: 'Join the crew to message them' }, { status: 403 })
     const msg = await prisma.tripMessage.create({ data: { tripId: trip.id, memberId: access.member.id, body: parsed.data.body, kind: parsed.data.kind } })
@@ -55,6 +55,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     return NextResponse.json({ id: msg.id, body: msg.body, kind: msg.kind, createdAt: msg.createdAt, memberId: access.member.id, name: access.member.name }, { status: 201 })
   } catch (error) {
     console.error('Error sending message:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

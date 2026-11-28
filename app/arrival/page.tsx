@@ -18,6 +18,8 @@
 // stops when the phone asks for reduced motion.
 'use client'
 
+import { useFlags } from '@/lib/flags-client'
+import ComingSoon from '@/components/ComingSoon'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
@@ -406,6 +408,7 @@ function RideScreen({ arrival, stay, errorText, onDone }: { arrival: ArrivalPayl
   }, [arrival.place.airport, stay.lat, stay.lng])
 
   const choice = rides?.options.find(o => o.id === selected) ?? null
+  const flags = useFlags()
 
   const book = async () => {
     if (!choice) return
@@ -468,9 +471,12 @@ function RideScreen({ arrival, stay, errorText, onDone }: { arrival: ArrivalPayl
 
       <div style={{ position: 'sticky', bottom: 0, margin: '16px -16px 0', padding: '12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px)', background: 'var(--system-bg-elevated)', borderTop: '0.5px solid var(--separator)', display: 'flex', gap: '10px' }}>
         <button className="btn btn-secondary" onClick={() => onDone(null)} style={{ flex: 1 }}>{t('m.arrival.sorted')}</button>
-        <button className="btn btn-primary" onClick={book} disabled={!choice || busy} style={{ flex: 1.4 }}>
-          {busy ? '…' : choice ? <>{t('m.vendor.book')} · <Price usd={choice.price} style={{ color: 'white' }} /></> : t('m.vendor.book')}
-        </button>
+        <span style={{ flex: 1.4, display: 'flex', flexDirection: 'column' }}>
+          <button className="btn btn-primary" onClick={book} disabled={!choice || busy || !flags.paymentsLive} style={{ width: '100%' }}>
+            {busy ? '…' : choice ? <>{t('m.vendor.book')} · <Price usd={choice.price} style={{ color: 'white' }} /></> : t('m.vendor.book')}
+          </button>
+          {!flags.paymentsLive && <ComingSoon />}
+        </span>
       </div>
     </section>
   )

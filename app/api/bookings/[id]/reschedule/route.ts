@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   const { date, time } = parsed.data
   try {
     const b = await prisma.booking.findUnique({ where: { id: params.id }, include: { experience: { select: { id: true, name: true, cancellationTier: true, startTimes: true } }, trip: { select: { id: true } } } })
-    if (!b || b.userId !== auth.user.id) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!b || b.userId !== auth.user.id) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (b.status !== 'CONFIRMED' && b.status !== 'PENDING') return NextResponse.json({ error: 'This booking can’t be moved' }, { status: 409 })
     if (!b.experience || b.accommodationId) return NextResponse.json({ error: 'Only experience bookings can be moved here' }, { status: 409 })
     if (!canReschedule(parseTier(b.experience.cancellationTier), b.date)) return NextResponse.json({ error: 'It’s too close to the start to move this booking — check the cancellation policy' }, { status: 409 })
@@ -47,6 +47,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
     if (error instanceof SlotError) return NextResponse.json({ error: error.message, code: 'SLOT_UNAVAILABLE' }, { status: 409 })
     if (error instanceof MoveError) return NextResponse.json({ error: error.message }, { status: 409 })
     console.error('Error rescheduling booking:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
