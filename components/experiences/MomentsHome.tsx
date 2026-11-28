@@ -209,6 +209,31 @@ export default function MomentsHome({ onPlan, onMap, yourTrip }: { onPlan: () =>
   const smallHours = data?.daypart === 'night' && new Date(Date.now() - 5 * 3600000).getUTCHours() < 5
   const nextKey: DictKey = data?.mode === 'rain' ? 'm.mo.next.rain' : smallHours ? 'm.mo.next.morning' : (`m.mo.next.${data?.daypart ?? 'afternoon'}` as DictKey)
   const upNext = data?.upNext ?? []
+  // Night: "Tonight" and "Tomorrow Morning" as their own rows (never "Still On Tonight" over tomorrow's things).
+  const night = data?.daypart === 'night' && data?.mode !== 'rain'
+  const nextGroups: Array<{ key: string; eyebrow: string; title: string; items: Moment[] }> = night
+    ? [
+        { key: 'tonight', eyebrow: t('m.mo.upNext'), title: smallHours ? t('m.mo.next.morning') : t('m.ex.tonight'), items: upNext.filter(m => !m.tomorrow) },
+        { key: 'tomorrow', eyebrow: t('m.mo.upNext'), title: t('m.ex.tomorrowMorning'), items: upNext.filter(m => m.tomorrow) }
+      ].filter(g => g.items.length > 0)
+    : upNext.length > 0 ? [{ key: 'next', eyebrow: t(nextKey), title: t('m.mo.upNext'), items: upNext }] : []
+  const nextTiles = (items: Moment[]) => (
+    items.map(m => (
+                <Link key={`${m.kind}-${m.id}`} href={href(m)} onClick={() => triggerHaptic('light')} className="mo-tile press">
+                  <span className="mo-media" data-morph>
+                    {m.video && !reduce ? <SmartVideo src={m.video} poster={m.image} active={visible} /> : m.image ? <Img src={m.image} alt="" width={300} height={500} sizes="150px" /> : null}
+                  </span>
+                  <span className="mo-tile-shade" />
+                  <span className="mo-time num">{m.live ? t('m.mo.liveNow') : time(m.startAt)}</span>
+                  <div className="mo-tile-text">
+                    <p style={{ fontSize: '15px', fontWeight: 700, lineHeight: 1.2 }}>{m.title}</p>
+                    <p style={{ marginTop: '4px', fontSize: '12px', color: 'rgba(255,255,255,0.85)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {[m.tomorrow ? t('m.mo.tomorrow') : m.place, price(m.price)].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                </Link>
+    ))
+  )
   const parties = data?.parties.items ?? []
   const faces = useMemo(() => FACE_TONES, [])
 
@@ -325,30 +350,16 @@ export default function MomentsHome({ onPlan, onMap, yourTrip }: { onPlan: () =>
           </button>
         )}
 
-        {/* UP NEXT */}
-        {upNext.length > 0 && (
-          <section style={{ marginTop: '32px' }} aria-label={t('m.mo.upNext')}>
-            <p className="mo-eb">{t(nextKey)}</p>
-            <h2 className="mo-st" style={{ marginBottom: '12px' }}>{t('m.mo.upNext')}</h2>
+        {/* UP NEXT — at night, split: what's still on tonight, then tomorrow morning */}
+        {nextGroups.map(g => (
+          <section key={g.key} style={{ marginTop: '32px' }} aria-label={g.title}>
+            <p className="mo-eb">{g.eyebrow}</p>
+            <h2 className="mo-st" style={{ marginBottom: '12px' }}>{g.title}</h2>
             <div className="mo-scroll list-in">
-              {upNext.map(m => (
-                <Link key={`${m.kind}-${m.id}`} href={href(m)} onClick={() => triggerHaptic('light')} className="mo-tile press">
-                  <span className="mo-media" data-morph>
-                    {m.video && !reduce ? <SmartVideo src={m.video} poster={m.image} active={visible} /> : m.image ? <Img src={m.image} alt="" width={300} height={500} sizes="150px" /> : null}
-                  </span>
-                  <span className="mo-tile-shade" />
-                  <span className="mo-time num">{m.live ? t('m.mo.liveNow') : time(m.startAt)}</span>
-                  <div className="mo-tile-text">
-                    <p style={{ fontSize: '15px', fontWeight: 700, lineHeight: 1.2 }}>{m.title}</p>
-                    <p style={{ marginTop: '4px', fontSize: '12px', color: 'rgba(255,255,255,0.85)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {[m.tomorrow ? t('m.mo.tomorrow') : m.place, price(m.price)].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                </Link>
-              ))}
+              {nextTiles(g.items)}
             </div>
           </section>
-        )}
+        ))}
 
         {/* PARTIES & HAPPENINGS */}
         {parties.length > 0 && data && (

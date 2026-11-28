@@ -113,7 +113,7 @@ export function DishesRow({ ctx, dishes }: { ctx: Ctx; dishes: MarketData['dishe
 // ---------- Deals right now ----------
 
 export function DealsRow({ ctx, deals }: { ctx: Ctx; deals: MarketData['deals'] }) {
-  const live = deals.filter(d => d.kind !== 'boost' || !d.endsAt || Date.parse(d.endsAt) > ctx.now)
+  const live = deals.filter(d => d.kind === 'perk' || !d.endsAt || Date.parse(d.endsAt) > ctx.now)
   if (!live.length) return null
   const x = (m: number) => (Number.isInteger(m) ? String(m) : m.toFixed(1))
   return (
@@ -128,6 +128,15 @@ export function DealsRow({ ctx, deals }: { ctx: Ctx; deals: MarketData['deals'] 
               <p className="mk-ticket-sub sub num">{ctx.t('m.mk.leftToday', { n: d.leftToday })}</p>
             </div>
             <div className="mk-stub pts"><b className="num">{d.cost.toLocaleString(ctx.locale)}</b><small>{ctx.t('m.mk.pts')}</small></div>
+          </Link>
+        ) : d.kind === 'flash' ? (
+          <Link key={d.id} href={`/vendor/${d.vendorId}?deal=${d.id}`} onClick={tap} className="mk-ticket press">
+            <div className="mk-ticket-main">
+              <p className="mk-ticket-vendor mk-line1">{d.vendorName}</p>
+              <p className="mk-ticket-title">{d.title}</p>
+              <p className="mk-ticket-sub num" style={{ color: 'var(--rum-text)' }}>{ctx.t('m.mk.ends', { time: countdown(d.endsAt, ctx.now) })}</p>
+            </div>
+            <div className="mk-stub boost"><b style={{ fontSize: '15px' }}>{ctx.t('m.mk.flash')}</b><small>{ctx.t('m.mk.live')}</small></div>
           </Link>
         ) : (
           <Link key={d.id} href={`/vendor/${d.vendorId}?deal=${d.id}`} onClick={tap} className="mk-ticket press">
@@ -349,7 +358,12 @@ export function BarsGrid({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
 
 // ---------- Open late ----------
 
+/** Open Late bars share one scale: this much time left fills the bar, so the same time left is the same length. */
+const LATE_SCALE_MIN = 6 * 60
+const LATE_PREVIEW = 6
+
 export function OpenLate({ ctx, rows }: { ctx: Ctx; rows: MarketData['openLate'] }) {
+  const [all, setAll] = useState(false)
   const live = rows.filter(r => Date.parse(r.closesAt) > ctx.now).map(r => ({ r, v: ctx.vendor(r.vendorId) })).filter(x => x.v)
   if (!live.length) return null
   const openCount = live.filter(x => Date.parse(x.r.opensAt) <= ctx.now).length
@@ -359,15 +373,16 @@ export function OpenLate({ ctx, rows }: { ctx: Ctx; rows: MarketData['openLate']
         <div className="mk-late-glow" aria-hidden />
         <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '10px' }}>
           <h2 className="mk-st">{ctx.t('m.mk.openLate')}</h2>
+          {live.length > LATE_PREVIEW && <button className="mk-all" style={{ color: '#FFFFFF' }} aria-expanded={all} onClick={() => { tap(); setAll(a => !a) }}>{all ? ctx.t('m.common.done') : ctx.t('m.common.seeAll')}</button>}
           <span className="mk-late-count">{ctx.t('m.mk.openNowN', { n: openCount }).split(String(openCount)).flatMap((part, i, arr) => i < arr.length - 1 ? [part, <span key={i} className="num" style={{ color: '#FFFFFF' }}>{openCount}</span>] : [part])}</span>
         </div>
         <div className="list-in" style={{ position: 'relative', marginTop: '12px' }}>
-          {live.slice(0, 6).map(({ r, v }) => {
+          {(all ? live : live.slice(0, LATE_PREVIEW)).map(({ r, v }) => {
             const opens = Date.parse(r.opensAt)
             const closes = Date.parse(r.closesAt)
             const isOpen = opens <= ctx.now
             const leftMin = Math.max(0, Math.round((closes - ctx.now) / 60000))
-            const pct = isOpen ? Math.max(2, Math.min(100, Math.round(((closes - ctx.now) / (closes - opens)) * 100))) : 100
+            const pct = Math.max(2, Math.min(100, Math.round((leftMin / LATE_SCALE_MIN) * 100)))
             const sub = [ctx.category(v!.category), walkText(ctx, v!)].filter(Boolean).join(' · ')
             return (
               <Link key={v!.id} href={`/vendor/${v!.id}`} onClick={tap} className="mk-late-row">

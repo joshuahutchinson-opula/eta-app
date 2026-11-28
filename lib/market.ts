@@ -48,6 +48,8 @@ export interface MkDish { vendorId: string; vendorName: string; name: string; pr
 export type MkDeal =
   | { kind: 'perk'; id: string; vendorId: string; vendorName: string; title: string; cost: number; leftToday: number }
   | { kind: 'boost'; id: string; vendorId: string; vendorName: string; multiplier: number; endsAt: string | null }
+  // A vendor's flash deal (FlashDeal), live until it expires.
+  | { kind: 'flash'; id: string; vendorId: string; vendorName: string; title: string; endsAt: string }
 export interface MkLocalFav { vendorId: string; quote: string; author: string; authorTown: string | null; local: boolean; checkIns: number }
 export interface MkLate { vendorId: string; opensAt: string; closesAt: string; openNow: boolean }
 export interface MkStay { id: string; name: string; type: string; images: string[]; nightlyPrice: number | null; priceRange: string; amenities: string[]; partner: { code: string; name: string } | null }
@@ -166,7 +168,13 @@ export async function marketFor(city: CityCode, now = new Date()): Promise<Marke
       return { vendorId: v.id, vendorName: v.name, name: d.name, price: typeof d.price === 'number' ? d.price : null, image: d.imageUrl || v.images[0] || null, video: d.videoUrl || null, note: d.note ?? null }
     })
 
-  // Deals right now: live quiet-hour boosts first (they run out), then vendor perks with some left today.
+  // Deals right now — one place for every kind: live quiet-hour boosts and flash deals first (they run out), then vendor perks with some left today.
+  const flash: MkDeal[] = (await prisma.flashDeal.findMany({
+    where: { expires: { gt: now }, vendorId: { in: vendors.map(v => v.id) } },
+    orderBy: { expires: 'asc' },
+    take: 12,
+    select: { id: true, deal: true, expires: true, vendorId: true }
+  })).flatMap(d => { const v = byId.get(d.vendorId); return v ? [{ kind: 'flash' as const, id: d.id, vendorId: v.id, vendorName: v.name, title: d.deal, endsAt: d.expires.toISOString() }] : [] })
   const liveBoosts: MkDeal[] = boosts
     .filter(b => b.kind === 'quiet_hour' && b.live && b.vendor)
     .map(b => ({ kind: 'boost' as const, id: b.id, vendorId: b.vendor!.id, vendorName: b.vendor!.name, multiplier: b.multiplier, endsAt: b.endsAt }))
@@ -207,7 +215,7 @@ export async function marketFor(city: CityCode, now = new Date()): Promise<Marke
     vendors: vendors.sort(rank),
     bon,
     dishes,
-    deals: [...liveBoosts, ...perks],
+    deals: [...liveBoosts, ...flash, ...perks],
     localFavs,
     jerk: tagged(SECTION_TAGS.jerk),
     bars: tagged(SECTION_TAGS.bars),

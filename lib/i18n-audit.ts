@@ -42,5 +42,6 @@ export const AUDIT_STRINGS = {
   'm.photo.addShot': ['Add Your Shot', 'Añade tu foto', 'Dein Foto hinzufügen', 'Ajoutez votre photo'],
   'm.onb.notSure': ['Not sure yet', 'Aún no lo sé', 'Noch unsicher', 'Pas encore sûr'],
   'm.onb.pickDates': ['Pick your dates, or tap “Not sure yet”', 'Elige tus fechas o toca «Aún no lo sé»', 'Wähle deine Daten oder tippe auf „Noch unsicher“', 'Choisissez vos dates ou touchez « Pas encore sûr »'],
+  'm.mk.flash': ['Deal', 'Oferta', 'Deal', 'Offre'],
   'm.web.free': ['Free', 'Gratis', 'Kostenlos', 'Gratuit'],
 } as const satisfies Record<string, readonly [string, string, string, string]>

@@ -35,6 +35,7 @@ import PointsPill from '@/components/home/PointsPill'
 import YourDay from '@/components/home/YourDay'
 import FeaturedCarousel from '@/components/home/FeaturedCarousel'
 import HomeEvents from '@/components/home/HomeEvents'
+import LocalsSection from '@/components/home/LocalsSection'
 import QuickPreview, { type PreviewTarget } from '@/components/home/QuickPreview'
 import { BrowsingCard, CountdownBlock, CruiseBlock, GuestCard, LastTripCard, StagePrompts } from '@/components/home/StageBlocks'
 import { Reveal, SectionHead } from '@/components/home/bits'
@@ -278,6 +279,9 @@ export default function HomePage() {
             {hasDay && <AtYourStay stay={atStay} />}
           </>, 'day')}
 
+
+        {/* Local Home: perks for locals, earning by bringing tourists, this weekend */}
+        {result.stage === 'local' && stagger(<LocalsSection key={`locals-${refreshKey}`} />, 'locals')}
 
         {failed && <div className="home-section"><ErrorState onRetry={refresh} /></div>}
 
