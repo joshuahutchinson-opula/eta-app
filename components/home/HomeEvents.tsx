@@ -63,7 +63,8 @@ function Card({ ev, onPreview }: { ev: EventItem; onPreview: (ev: EventItem) => 
   )
 }
 
-export default function HomeEvents({ onPreview }: { onPreview: (ev: EventItem) => void }) {
+/** dates: the trip's days (Countdown Home) — only events then, and the section hides when there are none. Otherwise this week. */
+export default function HomeEvents({ onPreview, dates }: { onPreview: (ev: EventItem) => void; dates?: { start: string; end: string } | null }) {
   const { city, town, ready } = useRegion()
   const { t } = useLang()
   const [events, setEvents] = useState<EventItem[] | null>(null)
@@ -72,21 +73,24 @@ export default function HomeEvents({ onPreview }: { onPreview: (ev: EventItem) =
   const load = useCallback(async () => {
     setFailed(false)
     try {
-      const res = await fetch(`/api/events?city=${city}&days=7&limit=10`)
+      const res = await fetch(dates ? `/api/events?city=${city}&from=${dates.start}&to=${dates.end}&limit=10` : `/api/events?city=${city}&days=7&limit=10`)
       if (!res.ok) throw new Error()
       const data = await res.json()
       setEvents(Array.isArray(data) ? data : [])
     } catch {
       setFailed(true)
     }
-  }, [city])
+  }, [city, dates?.start, dates?.end])
 
   useEffect(() => { if (ready) { setEvents(null); load() } }, [ready, load])
   useTabShow('/', () => { if (ready) load() })
 
+  // On the trip's dates with nothing on: no section at all.
+  if (dates && events !== null && events.length === 0) return null
+
   return (
     <div>
-      <SectionHead eyebrow={t('m.ph2.eyebrow')} title={t('m.ph2.title')} href="/events" linkLabel={t('m.events.seeAll')} />
+      <SectionHead eyebrow={dates ? t('m.stage.onEyebrow') : t('m.ph2.eyebrow')} title={t('m.ph2.title')} href="/events" linkLabel={t('m.events.seeAll')} />
       {failed ? (
         <div style={{ padding: '0 20px' }}><ErrorState compact onRetry={load} /></div>
       ) : events === null ? (

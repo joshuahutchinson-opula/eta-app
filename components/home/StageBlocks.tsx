@@ -19,7 +19,6 @@ import Icon from '@/lib/icons'
 import Img from '@/components/Img'
 import Price from '@/components/Price'
 import { SaveHeart, SectionHead } from '@/components/home/bits'
-import { DateTile } from '@/components/home/HomeEvents'
 import { openPlanTrip } from '@/components/PlanTripSheet'
 import { useRegion } from '@/components/RegionProvider'
 import { apiJson } from '@/lib/api-client'
@@ -61,6 +60,7 @@ export function useDateRange() {
 
 export function StagePrompts({ result, trips, legCity }: { result: StageResult; trips: TripView[]; legCity: CityCode | null }) {
   const { t } = useLang()
+  const dayCount = (n: number) => t(n === 1 ? 'm.days.one' : 'm.days.other', { n })
   const router = useRouter()
   const { city, setCity } = useRegion()
   const errorText = useErrorText()
@@ -123,7 +123,7 @@ export function StagePrompts({ result, trips, legCity }: { result: StageResult; 
           case 'shiftDates':
             return trip && (
               <div key={key} className="stage-prompt">
-                <p className="stage-prompt-title"><Icon name="calendar" size={18} /> {(p.days ?? 0) < 0 ? t('m.stage.earlyTitle', { n: Math.abs(p.days ?? 0) }) : t('m.stage.lateTitle', { n: p.days ?? 0 })}</p>
+                <p className="stage-prompt-title"><Icon name="calendar" size={18} /> {(p.days ?? 0) < 0 ? t('m.stage.earlyTitle', { days: dayCount(Math.abs(p.days ?? 0)) }) : t('m.stage.lateTitle', { days: dayCount(p.days ?? 0) })}</p>
                 <p className="stage-prompt-sub">{t('m.stage.shiftSub')}</p>
                 {actions([t('m.stage.shift'), () => run(key, async () => { await shiftTrip(trip, p.days ?? 0); dismissPrompt(p, 3650 * DAY) }), 'primary'], [t('m.stage.keepDates'), () => later(p, 3650 * DAY), 'secondary'])}
               </div>
@@ -318,24 +318,6 @@ export function CountdownBlock({ trip }: { trip: TripView }) {
           <span className="cd-card-sub">{data?.gift ? `${data.gift.name} · ${t('m.stage.giftUnlocks')}` : t('m.stage.giftUnlocks')}</span>
         </div>
       </div>
-
-      {data && data.events.length > 0 && (
-        <div className="home-section">
-          <SectionHead eyebrow={t('m.stage.onEyebrow')} title={t('m.stage.onTitle')} href="/events" linkLabel={t('m.events.seeAll')} />
-          <div className="horizontal-scroll" style={{ padding: '0 20px 6px', gap: '12px' }}>
-            {data.events.map(ev => (
-              <Link key={ev.id} href={`/events/${ev.id}`} className="cd-event press" onClick={() => triggerHaptic('light')}>
-                <DateTile iso={ev.startAt} small />
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span className="cd-event-title">{ev.title}</span>
-                  <span className="cd-event-sub">{ev.venueName}</span>
-                </span>
-                <SaveHeart kind="events" id={ev.id} size={16} className="save-btn cd-save" />
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
 
       {data && data.bookAhead.length > 0 && (
         <div className="home-section">

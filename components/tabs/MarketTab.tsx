@@ -12,6 +12,7 @@
 // top. Data: /api/market (lib/market.ts).
 'use client'
 
+import { inJamaica } from '@/lib/places-geo'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -87,10 +88,12 @@ export default function MarketTab() {
     setRefreshing(false)
   }
 
-  const from = realLocation ?? (data ? { lat: data.town.lat, lng: data.town.lng } : { lat: town.lat, lng: town.lng })
+  // Walk/drive times only from a real position in Jamaica; otherwise everything is measured from the town centre, without times.
+  const located = realLocation && inJamaica(realLocation) ? realLocation : null
+  const from = located ?? (data ? { lat: data.town.lat, lng: data.town.lng } : { lat: town.lat, lng: town.lng })
   const byId = useMemo(() => new Map((data?.vendors ?? []).map(v => [v.id, v])), [data])
   const ctx: Ctx = {
-    t, locale, category: labels.category, stayType: labels.stayType, from, hasLocation: Boolean(realLocation), now, town: town.name,
+    t, locale, category: labels.category, stayType: labels.stayType, from, hasLocation: Boolean(located), now, town: town.name,
     vendor: (id: string) => byId.get(id)
   }
 

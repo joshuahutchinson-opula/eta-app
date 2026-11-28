@@ -120,7 +120,7 @@ export async function addTrip(input: NewTrip): Promise<TripView> {
     id: localId(), kind: input.kind ?? 'VISIT', status: input.status ?? 'UPCOMING', city: input.city, start: input.start, end: input.end,
     legs: input.legs ?? [], stayName: input.stayName ?? null, stayCity: input.stayCity ?? null, stayLat: input.stayLat ?? null, stayLng: input.stayLng ?? null,
     stayAccommodationId: input.stayAccommodationId ?? null, partnerCode: null, arrivalAirport: input.arrivalAirport ?? null,
-    arrivedAt: input.status === 'ACTIVE' ? new Date().toISOString() : null, members: [], inviteCode: null, local: true
+    arrivedAt: null, createdAt: new Date().toISOString(), members: [], inviteCode: null, local: true
   }
   writeDevice({ trips: [...readDevice().trips, trip] })
   return trip

@@ -296,8 +296,8 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 5. Parties & Happenings · This Week */}
-        <div ref={eventsRef}>{stagger(<Reveal className="home-section"><HomeEvents key={`events-${refreshKey}`} onPreview={openEventPreview} /></Reveal>, 'events')}</div>
+        {/* 5. Parties & Happenings · This Week (Countdown: on the trip's dates, hidden when none) */}
+        <div ref={eventsRef}>{stagger(<Reveal className="home-section"><HomeEvents key={`events-${refreshKey}`} onPreview={openEventPreview} dates={yourDayPlace === 'countdown' && trip ? { start: trip.start, end: trip.end } : null} /></Reveal>, 'events')}</div>
 
         {/* 6. Moods · Choose The Vibe */}
         {(loading || moods.length > 0) && stagger(

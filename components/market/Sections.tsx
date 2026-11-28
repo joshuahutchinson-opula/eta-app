@@ -50,6 +50,8 @@ function Photo({ src, alt = '', sizes, priority }: { src: string | null; alt?: s
 }
 
 function walkText(ctx: Ctx, v: { lat: number | null; lng: number | null }): string | null {
+  // No real position in Jamaica: no walk times.
+  if (!ctx.hasLocation) return null
   const m = minutesTo(ctx.from, v)
   if (!m) return null
   return `${m.min} ${m.walk ? ctx.t('m.mk.minWalk') : ctx.t('m.mk.minDrive')}`
@@ -204,6 +206,7 @@ export function NearYouNow({ ctx, vendors, onOpenMap }: { ctx: Ctx; vendors: MkV
   return (
     <section className="mk-sec" aria-label={ctx.t('m.mk.near')}>
       <SectionHead title={ctx.t('m.mk.near')} action={<button className="mk-all" onClick={() => { tap(); onOpenMap() }}>{ctx.t('m.mk.openMap')}</button>} />
+      {!ctx.hasLocation && <p className="sub" style={{ margin: '-4px 0 10px', fontSize: '13px', fontWeight: 600 }}>{ctx.t('m.near.central', { town: ctx.town })}</p>}
       <div className="mk-card mk-near">
         <MiniMap ctx={ctx} places={near.map(n => n.v)} />
         <div className="mk-near-list list-in">
@@ -214,7 +217,7 @@ export function NearYouNow({ ctx, vendors, onOpenMap }: { ctx: Ctx; vendors: MkV
                 <p className="mk-line1" style={{ fontSize: '15px', fontWeight: 700 }}>{v.name}</p>
                 <p className="sub mk-line1" style={{ marginTop: '2px', fontSize: '13px' }}>{line(v)}</p>
               </div>
-              <div className="mk-walk"><b className="num">{m.min}</b><small>{m.walk ? ctx.t('m.mk.minWalk') : ctx.t('m.mk.minDrive')}</small></div>
+              {ctx.hasLocation && <div className="mk-walk"><b className="num">{m.min}</b><small>{m.walk ? ctx.t('m.mk.minWalk') : ctx.t('m.mk.minDrive')}</small></div>}
             </Link>
           ))}
         </div>
@@ -476,7 +479,7 @@ export function StaysRow({ ctx, stays }: { ctx: Ctx; stays: MarketData['stays'] 
 export function Essentials({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
   const list = ids.map(ctx.vendor).filter((v): v is MkVendor => Boolean(v))
   if (!list.length) return null
-  const dist = (v: MkVendor) => { const m = minutesTo(ctx.from, v); return m ? `${m.min} ${m.walk ? ctx.t('m.mk.minWalk') : ctx.t('m.mk.minDrive')}` : null }
+  const dist = (v: MkVendor) => { const m = ctx.hasLocation ? minutesTo(ctx.from, v) : null; return m ? `${m.min} ${m.walk ? ctx.t('m.mk.minWalk') : ctx.t('m.mk.minDrive')}` : null }
   const topups = list.filter(v => v.tags.includes('phone_topup') && !v.tags.includes('grocery') && !v.tags.includes('pharmacy'))
     .sort((a, b) => (minutesTo(ctx.from, a)?.min ?? 999) - (minutesTo(ctx.from, b)?.min ?? 999))
   const shops = list.filter(v => !topups.includes(v)).slice(0, 4)
@@ -536,7 +539,7 @@ function inFilter(v: MkVendor, f: Filter) {
 export function AllVendors({ ctx, vendors }: { ctx: Ctx; vendors: MkVendor[] }) {
   const [filter, setFilter] = useState<Filter>('all')
   const shown = vendors.filter(v => inFilter(v, filter))
-  const km = (v: MkVendor) => { const m = minutesTo(ctx.from, v); return m ? `${m.min} ${m.walk ? ctx.t('m.mk.minWalk') : ctx.t('m.mk.minDrive')}` : null }
+  const km = (v: MkVendor) => { const m = ctx.hasLocation ? minutesTo(ctx.from, v) : null; return m ? `${m.min} ${m.walk ? ctx.t('m.mk.minWalk') : ctx.t('m.mk.minDrive')}` : null }
   return (
     <section className="mk-sec" aria-label={ctx.t('m.mk.all')}>
       <SectionHead title={ctx.t('m.mk.all')} action={<span className="sub num" style={{ fontSize: '13px', minHeight: '44px', display: 'flex', alignItems: 'center' }}>{vendors.length}</span>} />

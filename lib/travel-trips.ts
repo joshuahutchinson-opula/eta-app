@@ -63,6 +63,7 @@ export function shape(t: Row, userId: string, extra: { returning?: boolean; visi
     partnerCode: null,
     arrivalAirport: t.arrivalAirport,
     arrivedAt: t.arrivedAt?.toISOString() ?? null,
+    createdAt: t.createdAt.toISOString(),
     members: people.length > 1 ? people.map(p => ({ id: p.id, name: p.name.split(' ')[0], avatarUrl: p.avatarUrl })) : [],
     inviteCode: t.inviteCode,
     ownerId: t.ownerId,
@@ -145,7 +146,8 @@ export async function createTrip(userId: string, input: TripInput): Promise<Trip
           stayLng: input.stayLng ?? null,
           partnerPropertyId: input.partnerPropertyId ?? null,
           arrivalAirport: input.arrivalAirport ?? null,
-          arrivedAt: status === 'ACTIVE' && input.start <= today ? new Date() : null,
+          // Added after it started: no arrival was detected, so none is recorded.
+          arrivedAt: null,
           inviteCode: newInviteCode(),
           ownerId: userId,
           legs: legs.length ? { create: legs } : undefined

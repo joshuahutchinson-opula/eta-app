@@ -23,7 +23,6 @@ export const AUDIT_STRINGS = {
   'm.theme.system': ['Follow my phone', 'Como mi teléfono', 'Wie mein Handy', 'Comme mon téléphone'],
   'm.days.one': ['{n} day', '{n} día', '{n} Tag', '{n} jour'],
   'm.days.other': ['{n} days', '{n} días', '{n} Tage', '{n} jours'],
-  'm.arrive.later': ['You arrived {days} later', 'Llegaste {days} después', 'Du bist {days} später angekommen', 'Vous êtes arrivé {days} plus tard'],
   // Locals
   'm.local.title': ['For locals', 'Para locales', 'Für Einheimische', 'Pour les locaux'],
   'm.local.eyebrow': ['Yaad people', 'Gente de aquí', 'Leute von hier', 'Les gens d’ici'],

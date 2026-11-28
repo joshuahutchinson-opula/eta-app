@@ -1,6 +1,7 @@
 // app/api/events/route.ts — promoter events.
 // GET ?city=NEGRIL&days=7            → events that haven't ended, starting within the window
 // GET ?city=NEGRIL&window=tonight    → All Events filters (tonight|tomorrow|weekend|week)
+// GET ?city=NEGRIL&from=YYYY-MM-DD&to=YYYY-MM-DD → events on those Jamaica days (Countdown Home: the trip's dates)
 // GET ?ids=a,b                       → specific events (Saved)
 // &limit= caps the list. Each event carries its interested count, and the
 // partner property that posted it, if one did.
@@ -9,6 +10,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { isCityCode } from '@/lib/regions'
 import { EVENT_WINDOWS, windowRange, type EventWindow } from '@/lib/event-windows'
+import { jamaicaDayStart } from '@/lib/trip-dates'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +24,12 @@ export async function GET(request: Request) {
   const now = new Date()
   // Still on: hasn't ended, or (no end time) started in the last 6 hours.
   const notOver: Prisma.EventWhereInput = { OR: [{ endAt: { gte: now } }, { endAt: null, startAt: { gte: new Date(now.getTime() - 6 * 3600000) } }] }
-  const range = window && EVENT_WINDOWS.includes(window) ? windowRange(window, now) : null
+  const day = /^\d{4}-\d{2}-\d{2}$/
+  const fromDay = params.get('from'), toDay = params.get('to')
+  const dates = fromDay && toDay && day.test(fromDay) && day.test(toDay) && fromDay <= toDay
+    ? { from: jamaicaDayStart(fromDay), to: new Date(jamaicaDayStart(toDay).getTime() + 86400000) }
+    : null
+  const range = dates ?? (window && EVENT_WINDOWS.includes(window) ? windowRange(window, now) : null)
   try {
     const events = await prisma.event.findMany({
       where: ids.length
