@@ -1,4 +1,5 @@
 // app/web/experiences/[id]/page.tsx — A6 read-only experience detail
+import { webPrice } from '@/lib/format'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -112,8 +113,8 @@ export default async function ExperienceDetailPage({ params }: { params: { id: s
         <aside className="w-aside">
           <div className="w-panel" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
-              <span className="w-display" style={{ fontSize: 40 }}>${Math.round(experience.price)}</span>
-              <span className="w-muted"> {t(lang, 'exp.perPerson')}</span>
+              <span className="w-display" style={{ fontSize: 40 }}>{webPrice(experience.price, t(lang, 'm.web.free'))}</span>
+              {experience.price > 0 && <span className="w-muted"> {t(lang, 'exp.perPerson')}</span>}
             </div>
             <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '10px 16px', fontSize: 15 }}>
               <dt className="w-faint">{t(lang, 'exp.startsAt')}</dt><dd>{experience.startLocation}</dd>

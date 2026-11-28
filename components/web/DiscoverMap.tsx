@@ -199,7 +199,7 @@ export default function DiscoverMap({ token, vendors, experiences, spots }: { to
           <p className="dm-kicker" style={{ color: LAYER.experiences.color }}>Experience · {x.stopCount} stops · starts here</p>
           <h3>{x.name}</h3>
           <p className="dm-body">{x.tagline}</p>
-          <p className="dm-meta">${Math.round(x.price)} per person</p>
+          <p className="dm-meta">{x.price > 0 ? `$${Math.round(x.price)} per person` : 'Free'}</p>
           <Link href={`/web/experiences/${x.id}`} className="w-btn w-btn-primary w-btn-block">See the route</Link>
         </div>
       )

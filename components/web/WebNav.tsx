@@ -1,6 +1,7 @@
 // components/web/WebNav.tsx
 'use client'
 
+import type { Lang } from '@/lib/i18n'
 import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -60,7 +61,7 @@ export default function WebNav() {
     }
   }, [refreshing])
 
-  const switchLang = (next: 'en' | 'es') => {
+  const switchLang = (next: Lang) => {
     if (next === lang) return
     setLang(next)
     document.querySelector('.web-root')?.classList.add('w-lang-switching')
@@ -91,6 +92,8 @@ export default function WebNav() {
           <div className="w-lang" role="group" aria-label="Language" data-lang={lang}>
             <button type="button" aria-pressed={lang === 'en'} onClick={() => switchLang('en')}>EN</button>
             <button type="button" aria-pressed={lang === 'es'} onClick={() => switchLang('es')}>ES</button>
+            <button type="button" aria-pressed={lang === 'de'} onClick={() => switchLang('de')}>DE</button>
+            <button type="button" aria-pressed={lang === 'fr'} onClick={() => switchLang('fr')}>FR</button>
           </div>
           <Link href="/web/get-the-app" className="w-btn w-btn-primary w-btn-sm">{t('nav.getApp')}</Link>
         </div>

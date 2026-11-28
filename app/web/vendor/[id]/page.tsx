@@ -1,5 +1,6 @@
 // app/web/vendor/[id]/page.tsx — A4 Vendor detail. Also where a vendor's QR
 // lands when scanned without ETA (?collect=1): "Get ETA to collect your points".
+import { webPrice } from '@/lib/format'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -105,7 +106,7 @@ export default async function VendorDetailPage({ params }: { params: { id: strin
                       <p style={{ fontWeight: 700 }}>{e.name}</p>
                       <p className="w-muted" style={{ fontSize: 14 }}>{e.tagline}</p>
                     </div>
-                    <span style={{ fontWeight: 700 }}>${Math.round(e.price)}</span>
+                    <span style={{ fontWeight: 700 }}>{webPrice(e.price, t(lang, 'm.web.free'))}</span>
                   </Link>
                 ))}
               </div>
