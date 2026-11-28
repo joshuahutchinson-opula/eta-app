@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, liveAlerts: sub.liveAlerts, dealAlerts: sub.dealAlerts, savedCount: sub.savedVendorIds.length })
   } catch (error) {
     console.error('Error saving alert subscription:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -70,6 +70,6 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ ok: true })
   } catch (error) {
     console.error('Error removing alert subscription:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

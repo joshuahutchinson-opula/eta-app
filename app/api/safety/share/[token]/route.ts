@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 export async function GET(_request: Request, { params }: { params: { token: string } }) {
   try {
     const share = await prisma.safetyShare.findUnique({ where: { token: params.token }, include: { user: { select: { name: true } } } })
-    if (!share) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!share) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const ended = Boolean(share.endedAt) || share.expiresAt.getTime() < Date.now()
     return NextResponse.json({
       name: share.user.name.split(' ')[0],
@@ -21,6 +21,6 @@ export async function GET(_request: Request, { params }: { params: { token: stri
     }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('Error reading live location:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

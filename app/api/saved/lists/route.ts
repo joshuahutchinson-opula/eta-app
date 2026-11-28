@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     return NextResponse.json(lists.map(l => ({ id: l.id, name: l.name, items: l.items.map(i => ({ kind: DB_TO_KIND[i.kind], refId: i.refId })) })))
   } catch (error) {
     console.error('Error fetching lists:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -31,6 +31,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ id: list.id, name: list.name, items: [] }, { status: 201 })
   } catch (error) {
     console.error('Error creating list:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

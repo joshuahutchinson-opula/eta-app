@@ -11,7 +11,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!auth.ok) return auth.response
   try {
     const story = await prisma.story.findUnique({ where: { id: params.id }, select: { id: true } })
-    if (!story) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!story) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     await prisma.storyView.upsert({
       where: { storyId_userId: { storyId: story.id, userId: auth.user.id } },
       create: { storyId: story.id, userId: auth.user.id },
@@ -20,6 +20,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return NextResponse.json({ ok: true })
   } catch (error) {
     console.error('Error marking story seen:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

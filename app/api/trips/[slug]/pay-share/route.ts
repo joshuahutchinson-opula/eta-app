@@ -20,7 +20,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   if (!auth.ok) return auth.response
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug }, include: { experience: { select: { name: true } } } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request)
     const member = access.member
     if (!member || member.userId !== auth.user.id) return NextResponse.json({ error: 'Join the crew from your invite link first' }, { status: 403 })
@@ -46,6 +46,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     if (error instanceof WalletError) return NextResponse.json({ error: error.message }, { status: 402 })
     if (error instanceof ShareError) return NextResponse.json({ error: error.message }, { status: 409 })
     console.error('Error paying share:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

@@ -30,7 +30,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
         menuItems: { where: { available: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }
       }
     })
-    if (!vendor) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!vendor) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
     const reviewCount = vendor.reviews.length
     const rating = reviewCount > 0
@@ -61,7 +61,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
     })
   } catch (error) {
     console.error('Error fetching vendor:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -105,7 +105,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   try {
     const { accessibility, hours, city, promotedUntil, ...rest } = parsed.data
     const before = await prisma.vendor.findUnique({ where: { id: params.id }, select: { live: true, videos: true } })
-    if (!before) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!before) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const vendor = await prisma.vendor.update({
       where: { id: params.id },
       data: {
@@ -125,7 +125,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     return NextResponse.json(vendor)
   } catch (error) {
     console.error('Error updating vendor:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -137,6 +137,6 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error deleting vendor:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

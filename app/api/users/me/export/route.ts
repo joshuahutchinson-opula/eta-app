@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response
   try {
     const data = await exportAccount(auth.user.id)
-    if (!data) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return new NextResponse(JSON.stringify(data, null, 2), {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
@@ -21,6 +21,6 @@ export async function GET(request: Request) {
     })
   } catch (error) {
     console.error('Data export failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

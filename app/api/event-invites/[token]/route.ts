@@ -10,6 +10,6 @@ export async function GET(_request: Request, { params }: { params: { token: stri
     where: { token: params.token },
     select: { eventId: true, inviter: { select: { name: true, avatarUrl: true, deletedAt: true } } }
   }).catch(() => null)
-  if (!invite || invite.inviter.deletedAt) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!invite || invite.inviter.deletedAt) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json({ eventId: invite.eventId, inviter: { name: invite.inviter.name.split(' ')[0], avatarUrl: invite.inviter.avatarUrl } })
 }

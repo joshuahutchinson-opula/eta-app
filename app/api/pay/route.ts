@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const total = cents(amount + tip)
   try {
     const vendor = await prisma.vendor.findUnique({ where: { id: parsed.data.vendorId }, select: { id: true, name: true, city: true, indoor: true } })
-    if (!vendor) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!vendor) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const plan = isWallet ? await planBoosts(userId, vendor) : null
     const tx = await prisma.$transaction(async db => {
       if (isCash) {
@@ -65,6 +65,6 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof WalletError) return NextResponse.json({ error: error.message, code: 'WALLET' }, { status: 402 })
     console.error('Payment failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

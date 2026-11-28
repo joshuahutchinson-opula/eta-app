@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error('Error fetching accommodations:', error)
     return NextResponse.json(
-      { error: 'Sumth nah wuk' },
+      { error: 'Something went wrong — try again' },
       { status: 500 }
     )
   }

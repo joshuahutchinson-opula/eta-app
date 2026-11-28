@@ -15,11 +15,11 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Icon from '@/lib/icons'
-import { useErrorText, useLang, usePatois } from '@/lib/i18n-client'
+import { useErrorText, useLang } from '@/lib/i18n-client'
 import { useRegion } from '@/components/RegionProvider'
 import { VIBES } from '@/lib/vibes'
 import { saveTrip } from '@/lib/trip-mode'
-import { addDays, jamaicaDayKey } from '@/lib/trip-dates'
+import { jamaicaDayKey } from '@/lib/trip-dates'
 import { markOnboarded } from '@/lib/onboarding'
 import { townFor, type CityCode } from '@/lib/regions'
 import { apiJson } from '@/lib/api-client'
@@ -59,7 +59,6 @@ function position(): Promise<{ lat: number; lng: number } | null> {
 }
 
 export default function OnboardingPage() {
-  const patois = usePatois()
   const router = useRouter()
   const { t } = useLang()
   const errorText = useErrorText()
@@ -67,7 +66,8 @@ export default function OnboardingPage() {
   const [path, setPath] = useState<Step[]>(['who'])
   const today = jamaicaDayKey()
   const [town, setTown] = useState<CityCode>('NEGRIL')
-  const [dates, setDates] = useState({ start: addDays(today, 14), end: addDays(today, 21) })
+  // Starts empty: the traveler picks dates or taps "Not sure yet".
+  const [dates, setDates] = useState<{ start: string | null; end: string | null }>({ start: null, end: null })
   const [q, setQ] = useState('')
   const [stays, setStays] = useState<StayResult[]>([])
   const [stay, setStay] = useState<StayResult | null>(null)
@@ -121,13 +121,16 @@ export default function OnboardingPage() {
         router.push('/')
         return
       }
+      if (!dates.start || !dates.end) throw new Error(t('m.onb.pickDates'))
+      const start = dates.start
+      const end = dates.end < start ? start : dates.end
       const trip = await addTrip({
-        city: (stay?.city as CityCode | undefined) ?? town, start: dates.start, end: dates.end < dates.start ? dates.start : dates.end,
+        city: (stay?.city as CityCode | undefined) ?? town, start, end,
         ...(stay ? { stayName: stay.name, stayCity: stay.city as CityCode, stayAccommodationId: stay.accommodationId ?? null, stayLat: stay.lat ?? null, stayLng: stay.lng ?? null } : {})
       })
       markOnboarded()
       // Dates include today and they're in Jamaica: straight into the arrival.
-      if (dates.start <= today && dates.end >= today) {
+      if (start <= today && end >= today) {
         const pos = await position()
         if (pos && inJamaica(pos) && !arrivalDone()) { router.push(await startTrip(trip)); return }
       }
@@ -204,7 +207,8 @@ export default function OnboardingPage() {
             <p style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(255,255,255,0.8)', margin: '16px 0 8px' }}>{t('m.plan.when')}</p>
             <DateRangeField start={dates.start} end={dates.end} onChange={(start, end) => setDates({ start, end })} title={t('m.plan.when')} tone="dark" />
             <div style={{ height: '20px' }} />
-            <button className="btn btn-primary" onClick={() => go(arrivalDone() ? 'vibe' : 'stay')} disabled={!dates.start || !dates.end}>{patois.ctaPrimary}</button>
+            <button className="btn btn-primary" onClick={() => go(arrivalDone() ? 'vibe' : 'stay')} disabled={!dates.start || !dates.end}>{t('m.continue')}</button>
+            <button className="btn btn-secondary" style={{ marginTop: '10px' }} onClick={() => { setPlanned(false); setDates({ start: null, end: null }); go('vibe') }}>{t('m.onb.notSure')}</button>
           </>
         )}
 
@@ -234,14 +238,14 @@ export default function OnboardingPage() {
                 {codeState.error && <p role="alert" style={{ fontSize: '13px', color: '#FF8A80', marginBottom: '8px' }}>{codeState.error}</p>}
               </>
             )}
-            <button className="btn btn-primary" style={{ marginTop: '10px' }} onClick={() => go('vibe')}>{stay ? patois.ctaPrimary : t('m.plan.addLater')}</button>
+            <button className="btn btn-primary" style={{ marginTop: '10px' }} onClick={() => go('vibe')}>{stay ? t('m.continue') : t('m.plan.addLater')}</button>
           </>
         )}
 
         {step === 'browse' && (
           <>
             {townChips(setTown, town)}
-            <button className="btn btn-primary" onClick={() => go('vibe')}>{patois.ctaPrimary}</button>
+            <button className="btn btn-primary" onClick={() => go('vibe')}>{t('m.continue')}</button>
           </>
         )}
 
@@ -255,7 +259,7 @@ export default function OnboardingPage() {
                 </button>
               ))}
             </div>
-            <button className="btn btn-secondary" onClick={() => finish(null)} disabled={busy}>{patois.ctaSkip}</button>
+            <button className="btn btn-secondary" onClick={() => finish(null)} disabled={busy}>{t('m.skip')}</button>
           </>
         )}
 

@@ -89,7 +89,7 @@ export async function tripsFor(userId: string): Promise<TripView[]> {
 
 export async function tripFor(userId: string, id: string): Promise<Row> {
   const t = await loadTrip(id)
-  if (!t || t.status === 'CANCELLED' || (t.ownerId !== userId && !t.members.some(m => m.userId === userId))) throw new TripError('Nuttin nuh go suh', 404)
+  if (!t || t.status === 'CANCELLED' || (t.ownerId !== userId && !t.members.some(m => m.userId === userId))) throw new TripError('Not found', 404)
   return t
 }
 
@@ -158,7 +158,7 @@ export async function createTrip(userId: string, input: TripInput): Promise<Trip
       if ((e as { code?: string }).code !== 'P2002') throw e
     }
   }
-  throw new TripError('Sumth nah wuk', 500)
+  throw new TripError('Something went wrong — try again', 500)
 }
 
 export type TripPatch = Partial<Omit<TripInput, 'status'>> & { status?: 'UPCOMING' | 'ACTIVE' | 'ENDED' }

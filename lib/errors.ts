@@ -1,9 +1,10 @@
 // lib/errors.ts — the one way user-facing errors become text.
 // API routes answer { error, code } in English (patois where it fits).
 // English users see that message as-is; Spanish, German and French users get
-// a plain translated message picked by the error code or HTTP status, so
-// patois never reaches them.
+// it translated (lib/i18n-errors.ts), or failing that a plain message picked
+// by the error code or HTTP status.
 import { t, type DictKey, type Lang } from '@/lib/i18n'
+import { translateApiError } from '@/lib/i18n-errors'
 
 export class ApiError extends Error {
   status: number
@@ -53,6 +54,11 @@ export function errorText(error: unknown, lang: Lang): string {
   const isNetwork = error instanceof TypeError || (error instanceof Error && /fetch|network/i.test(error.message) && !(error instanceof ApiError))
   if (isNetwork) return t(lang, 'm.err.network')
   if (lang === 'en' && error instanceof Error && error.message) return error.message
+  // The API's own message, translated (lib/i18n-errors.ts).
+  if (lang !== 'en' && error instanceof Error && error.message) {
+    const translated = translateApiError(error.message, lang)
+    if (translated) return translated
+  }
   if (error instanceof ApiError) {
     const key = (error.code && BY_CODE[error.code]) || BY_STATUS[error.status]
     if (key) return t(lang, key)

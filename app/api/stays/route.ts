@@ -14,6 +14,6 @@ export async function GET(request: Request) {
     return NextResponse.json(await searchStays({ q: q.get('q')?.slice(0, 80), cities, limit }))
   } catch (error) {
     console.error('Stay search failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

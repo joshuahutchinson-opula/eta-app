@@ -41,7 +41,7 @@ export async function GET(request: Request) {
     return NextResponse.json(checkIns)
   } catch (error) {
     console.error('Error fetching check-ins:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     const place = vendorId
       ? await prisma.vendor.findUnique({ where: { id: vendorId }, select: { lat: true, lng: true, name: true, city: true } })
       : await prisma.photoSpot.findUnique({ where: { id: photoSpotId! }, select: { lat: true, lng: true, name: true, city: true } })
-    if (!place) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!place) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const dist = Math.round(distanceM({ lat, lng }, place))
     if (dist > CHECKIN_RADIUS_M) {
       return NextResponse.json({ error: `You’re ${dist} m away — get within ${CHECKIN_RADIUS_M} m to check in`, distanceM: dist }, { status: 403 })
@@ -95,6 +95,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ...result, ...(await balances(userId)), place: place.name, challengesCompleted: challenges })
   } catch (error) {
     console.error('Error creating check-in:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

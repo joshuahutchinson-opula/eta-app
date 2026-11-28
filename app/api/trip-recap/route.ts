@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     return NextResponse.json(await buildRecap(auth.user.id, dates.start, dates.end))
   } catch (error) {
     console.error('Recap failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -44,6 +44,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ token, url: absoluteUrl(`/recap/${token}`) }, { status: 201 })
   } catch (error) {
     console.error('Recap share failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   const target = b.experienceId
     ? await prisma.experience.findUnique({ where: { id: b.experienceId }, select: { city: true } })
     : await prisma.event.findUnique({ where: { id: b.eventId! }, select: { city: true } })
-  if (!target) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!target) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (target.city !== b.city) return NextResponse.json({ error: 'That isn’t in this town', code: 'INVALID_BODY' }, { status: 400 })
   try {
     const pick = await prisma.momentPick.create({
@@ -57,6 +57,6 @@ export async function POST(request: Request) {
     return NextResponse.json(pick, { status: 201 })
   } catch (error) {
     console.error('Error creating moment pick:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

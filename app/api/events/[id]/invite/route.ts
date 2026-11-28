@@ -14,7 +14,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!auth.ok) return auth.response
   try {
     const event = await prisma.event.findUnique({ where: { id: params.id }, select: { id: true, title: true } })
-    if (!event) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!event) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const invite = await prisma.eventInvite.upsert({
       where: { eventId_inviterId: { eventId: event.id, inviterId: auth.user.id } },
       create: { eventId: event.id, inviterId: auth.user.id, token: crypto.randomBytes(9).toString('base64url') },
@@ -23,6 +23,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return NextResponse.json({ token: invite.token, url: absoluteUrl(`/events/${event.id}?inv=${invite.token}`), title: event.title })
   } catch (error) {
     console.error('Event invite failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

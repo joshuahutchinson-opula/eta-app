@@ -40,6 +40,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
   } catch (error) {
     if (error instanceof PartnerEventError) return NextResponse.json({ error: error.message, code: 'INVALID_BODY' }, { status: 400 })
     console.error('Error creating partner event:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

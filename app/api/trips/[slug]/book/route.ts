@@ -41,7 +41,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
       where: { slug: params.slug },
       include: { experience: { select: { price: true, name: true } }, stops: { orderBy: { order: 'asc' }, select: { vendorId: true } }, members: { orderBy: { joinedAt: 'asc' } } }
     })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request, body)
     if (access.role !== 'owner') return NextResponse.json({ error: 'Only the trip owner can book' }, { status: 403 })
     if (trip.status !== 'PLANNING') {
@@ -113,6 +113,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     if (error instanceof WalletError) return NextResponse.json({ error: error.message }, { status: 402 })
     if (error instanceof SlotError) return NextResponse.json({ error: error.message, code: 'SLOT_UNAVAILABLE' }, { status: 409 })
     console.error('Error booking trip:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

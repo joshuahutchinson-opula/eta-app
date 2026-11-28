@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     return NextResponse.json(rows)
   } catch (error) {
     console.error('Error fetching reservations:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -45,12 +45,12 @@ export async function POST(request: Request) {
   if (!date || date.getTime() < Date.now()) return NextResponse.json({ error: 'Pick a time that hasn’t passed' }, { status: 400 })
   try {
     const vendor = await prisma.vendor.findUnique({ where: { id: vendorId }, select: { acceptsReservations: true } })
-    if (!vendor) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!vendor) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (!vendor.acceptsReservations) return NextResponse.json({ error: 'This spot doesn’t take reservations' }, { status: 409 })
     const row = await prisma.reservationRequest.create({ data: { vendorId, userId: auth.user.id, date, time, partySize, note: note || null } })
     return NextResponse.json(row, { status: 201 })
   } catch (error) {
     console.error('Error creating reservation:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

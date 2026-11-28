@@ -98,6 +98,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ...result, vendor: { id: vendor.id, name: vendor.name }, unlockedRewards: unlocked, challengesCompleted: challenges, explore }, { status: 201 })
   } catch (error) {
     console.error('Error logging visit:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

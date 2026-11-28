@@ -28,7 +28,7 @@ export async function GET(
 
     if (!photoSpot) {
       return NextResponse.json(
-        { error: 'Nuttin nuh go suh' },
+        { error: 'Not found' },
         { status: 404 }
       )
     }
@@ -37,7 +37,7 @@ export async function GET(
   } catch (error) {
     console.error('Error fetching photo spot:', error)
     return NextResponse.json(
-      { error: 'Sumth nah wuk' },
+      { error: 'Something went wrong — try again' },
       { status: 500 }
     )
   }

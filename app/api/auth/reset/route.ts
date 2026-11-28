@@ -39,6 +39,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ token: signSession(user), user: publicUser(user) })
   } catch (error) {
     console.error('Password reset failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

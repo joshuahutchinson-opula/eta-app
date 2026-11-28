@@ -15,7 +15,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!auth.ok) return auth.response
   try {
     const ticket = await prisma.ticket.findUnique({ where: { id: params.id }, include: { event: { select: { title: true, startAt: true } } } })
-    if (!ticket || ticket.userId !== auth.user.id) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!ticket || ticket.userId !== auth.user.id) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (ticket.status !== 'CONFIRMED') return NextResponse.json({ error: 'These tickets can’t be cancelled' }, { status: 409 })
     const refund = refundAmount('standard', ticket.totalPrice, ticket.event.startAt)
     const result = await prisma.$transaction(async tx => {
@@ -33,6 +33,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
   } catch (error) {
     if (error instanceof CancelError) return NextResponse.json({ error: error.message }, { status: 409 })
     console.error('Error cancelling tickets:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

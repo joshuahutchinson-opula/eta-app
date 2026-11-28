@@ -24,7 +24,7 @@ async function access(request: Request, id: string) {
   const auth = await requireUser(request)
   if (!auth.ok) return auth
   const ev = await prisma.event.findUnique({ where: { id }, select: { id: true, vendorId: true, partnerProperty: { select: { ownerId: true } } } })
-  if (!ev) return { ok: false as const, response: NextResponse.json({ error: 'Nuttin nuh go suh', code: 'NOT_FOUND' }, { status: 404 }) }
+  if (!ev) return { ok: false as const, response: NextResponse.json({ error: 'Not found', code: 'NOT_FOUND' }, { status: 404 }) }
   const allowed = auth.user.role === 'ADMIN'
     || (auth.user.role === 'VENDOR' && ev.partnerProperty?.ownerId === auth.user.id)
     || (await canActForVendor(auth.user, ev.vendorId))

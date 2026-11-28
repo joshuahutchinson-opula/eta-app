@@ -57,7 +57,7 @@ export async function GET(request: Request) {
     return NextResponse.json([...own, ...ig].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()))
   } catch (error) {
     console.error('Error fetching stories:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -112,6 +112,6 @@ export async function POST(request: Request) {
     return NextResponse.json(story, { status: 201 })
   } catch (error) {
     console.error('Error creating story:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

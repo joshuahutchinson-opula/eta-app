@@ -17,10 +17,10 @@ export async function GET(request: Request, { params }: { params: { id: string }
         user: { select: { name: true } }
       }
     })
-    if (!tx || tx.userId !== auth.user.id) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!tx || tx.userId !== auth.user.id) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json(tx)
   } catch (error) {
     console.error('Error fetching receipt:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

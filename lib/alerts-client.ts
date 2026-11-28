@@ -61,7 +61,7 @@ async function post(sub: PushSubscription, extra: Record<string, unknown>) {
     headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ subscription: sub.toJSON(), savedVendorIds: savedVendorIds(), ...extra })
   })
-  if (!res.ok) throw new Error((await res.json()).error || 'Sumth nah wuk')
+  if (!res.ok) throw new Error((await res.json()).error || 'Something went wrong — try again')
   return res.json()
 }
 
@@ -76,7 +76,7 @@ export async function enableAlerts(prefs: { liveAlerts: boolean; dealAlerts: boo
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') throw new Error('Notifications are blocked — allow them in your browser settings.')
   const reg = await registerServiceWorker()
-  if (!reg) throw new Error('Sumth nah wuk')
+  if (!reg) throw new Error('Something went wrong — try again')
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: urlBase64ToUint8Array(publicKey)

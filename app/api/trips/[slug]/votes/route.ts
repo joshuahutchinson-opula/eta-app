@@ -14,7 +14,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   const { stopId, value } = parsed.data
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug }, include: { stops: { select: { id: true } } } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (trip.status !== 'PLANNING') return NextResponse.json({ error: 'Voting closes once the trip is booked' }, { status: 409 })
     const access = await tripAccess(trip, request, parsed.data)
     if (!canCollaborate(trip, access) || !access.member) return NextResponse.json({ error: 'Join the crew to vote' }, { status: 403 })
@@ -31,6 +31,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     return NextResponse.json({ ...toTripDTO(full!, access), canEdit: access.role === 'owner' })
   } catch (error) {
     console.error('Error voting:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

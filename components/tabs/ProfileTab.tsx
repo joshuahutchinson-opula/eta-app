@@ -2,8 +2,8 @@
 // kept alive by components/TabKeeper): Bookings, Saved, Rewards
 // (points, vouchers, discoveries and wallet in one hub), Trips (app/trips),
 // Notifications and Settings, with Safety always one tap away in the corner.
-// The theme is Light, Dark or Auto (dark at the selected town's real
-// sunset, lib/theme.ts).
+// The theme is Follow my phone (the default), Auto (dark at the selected
+// town's real sunset), Light or Dark (lib/theme.ts).
 'use client'
 
 import { useState, useEffect } from 'react'
@@ -45,7 +45,7 @@ export default function ProfilePage() {
   const router = useRouter()
   const [mounted, setMounted] = useState(false)
   const [user, setUser] = useState<CurrentUser | null>(null)
-  const [theme, setThemeMode] = useState<ThemeMode>('light')
+  const [theme, setThemeMode] = useState<ThemeMode>('system')
   const { town } = useRegion()
   const [notifications, setNotifications] = useState(false)
   const [alertPrefs, setAlertPrefs] = useState({ liveAlerts: true, dealAlerts: true })
@@ -324,19 +324,64 @@ export default function ProfilePage() {
     )
   }
 
+  // Language and currency: in Settings, and right on the guest Profile.
+  const langCurrency = (
+    <>
+          <div className="card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', cursor: 'default' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Icon name="globe" size={20} style={{ color: 'var(--label-secondary)' }} />
+              <span style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.profile.language')}</span>
+            </div>
+            <div role="group" aria-label={t('m.profile.language')} style={{ display: 'flex', gap: '4px' }}>
+              {LANGS.map(code => (
+                <button
+                  key={code}
+                  onClick={() => setLang(code)}
+                  aria-pressed={lang === code}
+                  className={`chip ${lang === code ? 'active' : ''}`}
+                  style={{ minHeight: '36px', padding: '4px 12px' }}
+                >
+                  {LANG_NAMES[code]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="card" style={{ padding: '12px 16px', marginBottom: '12px', cursor: 'default' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <Icon name="wallet" size={20} style={{ color: 'var(--label-secondary)' }} />
+                <span style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.profile.currency')}</span>
+              </div>
+              <div role="group" aria-label={t('m.profile.currency')} style={{ display: 'flex', gap: '4px' }}>
+                {(['USD', 'JMD'] as const).map(c => (
+                  <button key={c} onClick={() => setCurrency(c)} aria-pressed={currency === c} className={`chip ${currency === c ? 'active' : ''}`} style={{ minHeight: '36px', padding: '4px 12px' }}>{c}</button>
+                ))}
+              </div>
+            </div>
+            <p className="num-font" style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '6px' }}>{t('m.profile.rate', { rate: rate ?? '—' })}</p>
+          </div>
+    </>
+  )
+
   if (!user) {
     return (
       <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: '80px' }}>
-        <div className="empty-state" style={{ minHeight: '70vh' }}>
+        <div className="empty-state" style={{ minHeight: '50vh' }}>
           <Icon name="user" size={32} style={{ color: 'var(--label-tertiary)' }} />
           <p style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.profile.loginTitle')}</p>
           <p style={{ fontSize: '15px', color: 'var(--label-secondary)' }}>
             {t('m.profile.loginBody')}
           </p>
-          <Link href="/login" className="btn btn-primary" style={{ marginTop: '8px', textDecoration: 'none' }}>
-            {t('m.profile.login')}
-          </Link>
+          <div style={{ display: 'flex', gap: '10px', marginTop: '8px', width: '100%', maxWidth: '360px' }}>
+            <Link href="/register?next=/profile" className="btn btn-primary" style={{ flex: 1, textDecoration: 'none' }}>{t('m.signUp')}</Link>
+            <Link href="/login?next=/profile" className="btn btn-secondary" style={{ flex: 1, textDecoration: 'none' }}>{t('m.logIn')}</Link>
+          </div>
         </div>
+        <section aria-label={t('m.guest.settings')} style={{ padding: '0 16px' }}>
+          <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--label-primary)', margin: '0 0 12px' }}>{t('m.guest.settings')}</h2>
+          {langCurrency}
+        </section>
         <Dock />
       </main>
     )
@@ -488,40 +533,7 @@ export default function ProfilePage() {
         <div style={{ padding: '0 20px 20px' }}>
           <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--label-primary)', marginBottom: '16px' }}>{t('m.profile.settings')}</h3>
 
-          <div className="card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', cursor: 'default' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Icon name="globe" size={20} style={{ color: 'var(--label-secondary)' }} />
-              <span style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.profile.language')}</span>
-            </div>
-            <div role="group" aria-label={t('m.profile.language')} style={{ display: 'flex', gap: '4px' }}>
-              {LANGS.map(code => (
-                <button
-                  key={code}
-                  onClick={() => setLang(code)}
-                  aria-pressed={lang === code}
-                  className={`chip ${lang === code ? 'active' : ''}`}
-                  style={{ minHeight: '36px', padding: '4px 12px' }}
-                >
-                  {LANG_NAMES[code]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="card" style={{ padding: '12px 16px', marginBottom: '12px', cursor: 'default' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <Icon name="wallet" size={20} style={{ color: 'var(--label-secondary)' }} />
-                <span style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.profile.currency')}</span>
-              </div>
-              <div role="group" aria-label={t('m.profile.currency')} style={{ display: 'flex', gap: '4px' }}>
-                {(['USD', 'JMD'] as const).map(c => (
-                  <button key={c} onClick={() => setCurrency(c)} aria-pressed={currency === c} className={`chip ${currency === c ? 'active' : ''}`} style={{ minHeight: '36px', padding: '4px 12px' }}>{c}</button>
-                ))}
-              </div>
-            </div>
-            <p className="num-font" style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '6px' }}>{t('m.profile.rate', { rate: rate ?? '—' })}</p>
-          </div>
+          {langCurrency}
 
           <Link href="/trips" className="card" style={{ padding: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', textDecoration: 'none' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -555,9 +567,9 @@ export default function ProfilePage() {
                 <span style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.profile.theme')}</span>
               </span>
               <div role="radiogroup" aria-label={t('m.profile.theme')} style={{ display: 'flex', gap: '4px' }}>
-                {(['light', 'dark', 'auto'] as const).map(mode => (
+                {(['system', 'auto', 'light', 'dark'] as const).map(mode => (
                   <button key={mode} role="radio" aria-checked={theme === mode} onClick={() => chooseTheme(mode)} className={`chip ${theme === mode ? 'active' : ''}`} style={{ minHeight: '36px', padding: '4px 12px' }}>
-                    {t(`m.profile.theme.${mode}` as 'm.profile.theme.auto')}
+                    {mode === 'system' ? t('m.theme.system') : t(`m.profile.theme.${mode}` as 'm.profile.theme.auto')}
                   </button>
                 ))}
               </div>

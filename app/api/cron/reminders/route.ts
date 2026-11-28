@@ -19,6 +19,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ bookings, events, planB, homeNudges, usdToJmd: rate.rate })
   } catch (error) {
     console.error('Reminder job failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

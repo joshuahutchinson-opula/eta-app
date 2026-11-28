@@ -14,7 +14,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     const parsed = await parseBody(request, z.object({ editKey: z.string().max(64).optional() }))
     if (!parsed.ok) return parsed.response
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug }, include: { booking: { select: { id: true, status: true } } } })
-    if (!trip) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+    if (!trip) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const access = await tripAccess(trip, request, parsed.data)
     if (access.role !== 'owner') return NextResponse.json({ error: 'Only the trip owner can finish the trip' }, { status: 403 })
     if (trip.status !== 'BOOKED' && trip.status !== 'COMPLETED') {
@@ -38,6 +38,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     return NextResponse.json({ ...toTripDTO(full!, access), canEdit: true })
   } catch (error) {
     console.error('Error completing trip:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

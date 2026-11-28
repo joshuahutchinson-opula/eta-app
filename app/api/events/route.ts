@@ -45,6 +45,6 @@ export async function GET(request: Request) {
     return NextResponse.json(events.map(({ _count, ...e }) => ({ ...e, interestedCount: _count.interests })))
   } catch (error) {
     console.error('Error fetching events:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

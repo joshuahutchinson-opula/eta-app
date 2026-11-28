@@ -258,7 +258,7 @@ const en = {
   'm.book.bookedBody': 'Your ticket is in My Bookings.',
   'm.book.ticket': 'Ticket',
   'm.book.receipt': 'Receipt',
-  'm.book.continue': 'Fawud',
+  'm.book.continue': 'Continue',
   'm.bookings.eyebrow': 'Your trip',
   'm.bookings.today': 'Today',
   'm.bookings.tomorrow': 'Tomorrow',
@@ -658,7 +658,7 @@ const es: Record<BaseKey, string> = {
   'm.book.bookedBody': 'Tu entrada está en Mis reservas.',
   'm.book.ticket': 'Entrada',
   'm.book.receipt': 'Recibo',
-  'm.book.continue': 'Dale',
+  'm.book.continue': 'Continuar',
   'm.bookings.eyebrow': 'Tu viaje',
   'm.bookings.today': 'Hoy',
   'm.bookings.tomorrow': 'Mañana',
@@ -1630,7 +1630,7 @@ const fr: Record<BaseKey, string> = {
 const more = {
   'm.common.back': ['Back', 'Atrás', 'Zurück', 'Retour'],
   // Errors (lib/errors.ts)
-  'm.err.generic': ['Sumth nah wuk — try again', 'Algo salió mal. Inténtalo de nuevo.', 'Etwas ist schiefgelaufen. Bitte versuche es erneut.', 'Une erreur est survenue. Réessayez.'],
+  'm.err.generic': ['Something went wrong — try again', 'Algo salió mal. Inténtalo de nuevo.', 'Etwas ist schiefgelaufen. Bitte versuche es erneut.', 'Une erreur est survenue. Réessayez.'],
   'm.err.network': ['Connection gone — check your signal', 'Sin conexión. Revisa tu señal.', 'Keine Verbindung. Prüfe deinen Empfang.', 'Pas de connexion. Vérifiez votre réseau.'],
   'm.err.session': ['Your session expired — log in again', 'Tu sesión expiró. Inicia sesión de nuevo.', 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.', 'Votre session a expiré. Reconnectez-vous.'],
   'm.err.login': ['Log in first', 'Inicia sesión primero.', 'Bitte melde dich zuerst an.', 'Connectez-vous d’abord.'],
@@ -1642,7 +1642,7 @@ const more = {
   'm.err.slot': ['That time isn’t available — pick another', 'Ese horario no está disponible. Elige otro.', 'Diese Uhrzeit ist nicht verfügbar. Wähle eine andere.', 'Ce créneau n’est pas disponible. Choisissez-en un autre.'],
   'm.err.linkExpired': ['That link has expired — get a new one', 'Ese enlace caducó. Pide uno nuevo.', 'Dieser Link ist abgelaufen. Fordere einen neuen an.', 'Ce lien a expiré. Demandez-en un nouveau.'],
   'm.err.wallet': ['Not enough in your ETA Wallet — top up and try again', 'No hay saldo suficiente en tu ETA Wallet. Recarga e inténtalo de nuevo.', 'Nicht genug Guthaben in deiner ETA Wallet. Lade auf und versuche es erneut.', 'Solde ETA Wallet insuffisant. Rechargez et réessayez.'],
-  'm.err.notFound': ['Nuttin nuh go suh — it’s not here anymore', 'Ya no está disponible.', 'Nicht mehr verfügbar.', 'Ce n’est plus disponible.'],
+  'm.err.notFound': ['Not found — it’s not here anymore', 'Ya no está disponible.', 'Nicht mehr verfügbar.', 'Ce n’est plus disponible.'],
   'm.err.conflict': ['That’s already been done', 'Eso ya está hecho.', 'Das wurde bereits erledigt.', 'C’est déjà fait.'],
   // Auth, sessions, verification
   'm.login.expired': ['Your session expired — log in again to carry on.', 'Tu sesión expiró. Inicia sesión para continuar.', 'Deine Sitzung ist abgelaufen. Melde dich an, um weiterzumachen.', 'Votre session a expiré. Connectez-vous pour continuer.'],

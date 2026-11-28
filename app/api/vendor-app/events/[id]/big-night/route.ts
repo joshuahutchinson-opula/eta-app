@@ -15,7 +15,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   const parsed = await parseBody(request, z.object({ bigNight: z.boolean() }))
   if (!parsed.ok) return parsed.response
   const found = await prisma.event.findUnique({ where: { id: params.id }, select: { id: true } })
-  if (!found) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!found) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const event = await prisma.event.update({ where: { id: params.id }, data: { bigNight: parsed.data.bigNight }, select: { id: true, title: true, bigNight: true } })
   return NextResponse.json(event)
 }

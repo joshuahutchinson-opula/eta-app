@@ -28,6 +28,6 @@ export async function POST(request: Request) {
     return NextResponse.json(await explorePing(auth.user.id, city as CityCode, pos))
   } catch (error) {
     console.error('Explore ping failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

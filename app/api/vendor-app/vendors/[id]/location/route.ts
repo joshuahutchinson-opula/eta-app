@@ -68,6 +68,6 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     return NextResponse.json(view(v))
   } catch (error) {
     console.error('Error setting vendor location:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

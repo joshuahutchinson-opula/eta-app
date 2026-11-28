@@ -23,6 +23,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
   } catch (error) {
     if (error instanceof DonateError) return NextResponse.json({ error: error.message }, { status: 409 })
     console.error('Donation failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

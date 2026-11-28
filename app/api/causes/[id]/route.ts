@@ -23,6 +23,6 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response
   const exists = await prisma.cause.findUnique({ where: { id: params.id }, select: { id: true } })
-  if (!exists) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!exists) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json(await prisma.cause.update({ where: { id: params.id }, data: parsed.data }))
 }

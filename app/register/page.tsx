@@ -8,6 +8,7 @@ import Icon from '@/lib/icons'
 import LinkedText, { safeNext } from '@/components/LinkedText'
 import { useErrorText, useLang, usePatois } from '@/lib/i18n-client'
 import { signIn } from '@/lib/auth-client'
+import { needsOnboarding } from '@/lib/onboarding'
 import { responseError } from '@/lib/errors'
 
 const inputStyle: React.CSSProperties = { flex: 1, background: 'none', border: 'none', color: 'var(--label-primary)', fontSize: '16px', outline: 'none', fontFamily: 'inherit' }
@@ -54,7 +55,8 @@ export default function RegisterPage() {
       if (!response.ok) throw await responseError(response)
       const data = await response.json()
       signIn(data.token, data.user)
-      router.push(next ?? '/onboarding')
+      // This phone already went through onboarding: straight Home.
+      router.push(next ?? (needsOnboarding() ? '/onboarding' : '/'))
     } catch (err) {
       setError(errorText(err))
     } finally {

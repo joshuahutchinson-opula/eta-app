@@ -37,7 +37,7 @@ async function access(request: Request, id: string) {
   const auth = await requireUser(request)
   if (!auth.ok) return auth
   const exp = await prisma.experience.findUnique({ where: { id }, select: { id: true, stops: { orderBy: { order: 'asc' }, select: { vendorId: true } } } })
-  if (!exp) return { ok: false as const, response: NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 }) }
+  if (!exp) return { ok: false as const, response: NextResponse.json({ error: 'Not found' }, { status: 404 }) }
   const host = exp.stops.find(s => s.vendorId)?.vendorId ?? null
   if (!(await canActForVendor(auth.user, host))) {
     return { ok: false as const, response: NextResponse.json({ error: 'Only the host vendor or an ETA admin can do that', code: 'FORBIDDEN' }, { status: 403 }) }
@@ -76,6 +76,6 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     return NextResponse.json(view(e))
   } catch (error) {
     console.error('Error saving moment tags:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

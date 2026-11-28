@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     return NextResponse.json(await savedState(auth.user.id))
   } catch (error) {
     console.error('Error fetching saved:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -39,6 +39,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, saved: parsed.data.saved })
   } catch (error) {
     console.error('Error saving:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

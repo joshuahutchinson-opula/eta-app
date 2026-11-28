@@ -11,7 +11,7 @@ export async function requirePartnerAccess(request: Request, propertyId: string)
   const auth = await requireUser(request)
   if (!auth.ok) return auth
   const property = await prisma.partnerProperty.findUnique({ where: { id: propertyId }, select: { id: true, name: true, code: true, city: true, ownerId: true } })
-  if (!property) return { ok: false, response: NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 }) }
+  if (!property) return { ok: false, response: NextResponse.json({ error: 'Not found' }, { status: 404 }) }
   const allowed = auth.user.role === 'ADMIN' || (auth.user.role === 'VENDOR' && property.ownerId === auth.user.id)
   if (!allowed) return { ok: false, response: NextResponse.json({ error: 'Only the property or an ETA admin can do that', code: 'FORBIDDEN' }, { status: 403 }) }
   const { ownerId: _owner, ...rest } = property

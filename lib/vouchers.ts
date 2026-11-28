@@ -57,7 +57,7 @@ export async function capsLeft(reward: { id: string; dailyCap: number; monthlyBu
 /** Spend points on a catalog reward. Returns the voucher and the new balance. */
 export async function redeemReward(userId: string, rewardId: string) {
   const reward = await prisma.reward.findFirst({ where: { id: rewardId, active: true, kind: 'catalog' }, include: { vendors: { select: { vendorId: true } } } })
-  if (!reward) throw new VoucherError('Nuttin nuh go suh', 404)
+  if (!reward) throw new VoucherError('Not found', 404)
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { points: true, lifetimePoints: true, travelerType: true, city: true } })
   if (!user) throw new VoucherError('Log in to redeem rewards', 401)
   if (reward.audience === 'local' && user.travelerType !== 'LOCAL') throw new VoucherError('This one is for locals', 403, 'LOCALS_ONLY')
@@ -84,7 +84,7 @@ export async function redeemReward(userId: string, rewardId: string) {
       return { redemption: { ...redemption, rotatingQr: reward.rotatingQr }, points: after?.points ?? 0, lifetimePoints: after?.lifetimePoints ?? 0 }
     })
   } catch (e) {
-    if (e instanceof SpendError) throw new VoucherError('Yuh nave nuff points fi dat yet', 409, 'NOT_ENOUGH')
+    if (e instanceof SpendError) throw new VoucherError('You don’t have enough points for that yet', 409, 'NOT_ENOUGH')
     throw e
   }
 }
@@ -98,7 +98,7 @@ export async function redeemReward(userId: string, rewardId: string) {
 export async function confirmVoucher(input: { vendorId: string; scanned: string; confirmedById: string; spendAmount?: number | null }) {
   const { code, token } = parseVoucher(input.scanned)
   const redemption = await prisma.redemption.findUnique({ where: { code } })
-  if (!redemption) throw new VoucherError('Nuttin nuh go suh', 404)
+  if (!redemption) throw new VoucherError('Not found', 404)
   if (redemption.status === 'USED') throw new VoucherError('This voucher was already used', 409, 'USED')
   if (redemption.status === 'EXPIRED' || (redemption.expiresAt && redemption.expiresAt.getTime() < Date.now())) throw new VoucherError('This voucher has expired', 410, 'EXPIRED')
   const reward = await prisma.reward.findUnique({ where: { id: redemption.rewardId }, select: { rotatingQr: true, vendors: { select: { vendorId: true } } } })

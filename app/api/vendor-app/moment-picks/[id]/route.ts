@@ -18,7 +18,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   if (!parsed.ok) return parsed.response
   const b = parsed.data
   const found = await prisma.momentPick.findUnique({ where: { id: params.id }, select: { id: true } })
-  if (!found) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!found) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const pick = await prisma.momentPick.update({
     where: { id: params.id },
     data: {

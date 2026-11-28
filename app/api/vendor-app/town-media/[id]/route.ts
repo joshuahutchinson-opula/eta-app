@@ -32,7 +32,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response
   const existing = await prisma.townMedia.findUnique({ where: { id: params.id } })
-  if (!existing) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json(await prisma.townMedia.update({ where: { id: params.id }, data: parsed.data }))
 }
 

@@ -16,6 +16,6 @@ export async function GET(request: Request) {
     return NextResponse.json(rows.map(r => ({ ...r, rotatingQr: rotating.has(r.rewardId) })))
   } catch (error) {
     console.error('Error fetching redemptions:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

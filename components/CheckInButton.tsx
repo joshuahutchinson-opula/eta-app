@@ -37,7 +37,7 @@ export default function CheckInButton({ target }: { target: { kind: 'photospot';
         body: JSON.stringify({ photoSpotId: target.id, lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy })
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Sumth nah wuk')
+      if (!res.ok) throw new Error(data.error || 'Something went wrong — try again')
       const u = getCurrentUser()
       if (u && typeof data.totalPoints === 'number') setCurrentUser({ ...u, points: data.totalPoints, ...(typeof data.lifetimePoints === 'number' ? { lifetimePoints: data.lifetimePoints } : {}) })
       hapticRewardRedeemed()

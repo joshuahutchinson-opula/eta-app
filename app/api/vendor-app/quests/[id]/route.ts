@@ -19,7 +19,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   const auth = await requireUser(request)
   if (!auth.ok) return auth.response
   const quest = await load(params.id)
-  if (!quest) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!quest) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (!(await canEditQuest(auth.user, quest))) return NextResponse.json({ error: 'You can’t edit this quest', code: 'FORBIDDEN' }, { status: 403 })
   const parsed = await parseBody(request, questSchema.partial())
   if (!parsed.ok) return parsed.response
@@ -61,7 +61,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   } catch (error) {
     if (error instanceof QuestError) return NextResponse.json({ error: error.message, code: error.status === 403 ? 'FORBIDDEN' : 'INVALID_BODY' }, { status: error.status })
     console.error('Error updating quest:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
 
@@ -69,7 +69,7 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   const auth = await requireUser(request)
   if (!auth.ok) return auth.response
   const quest = await load(params.id)
-  if (!quest) return NextResponse.json({ error: 'Nuttin nuh go suh' }, { status: 404 })
+  if (!quest) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (!(await canEditQuest(auth.user, quest))) return NextResponse.json({ error: 'You can’t edit this quest', code: 'FORBIDDEN' }, { status: 403 })
   if (quest._count.progress > 0) {
     await prisma.quest.update({ where: { id: quest.id }, data: { active: false } })

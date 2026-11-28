@@ -15,6 +15,6 @@ export async function GET(request: Request) {
     return NextResponse.json(await exploreState(auth.user.id, parseCity(new URL(request.url).searchParams.get('city'))))
   } catch (error) {
     console.error('Explore state failed:', error)
-    return NextResponse.json({ error: 'Sumth nah wuk' }, { status: 500 })
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }
