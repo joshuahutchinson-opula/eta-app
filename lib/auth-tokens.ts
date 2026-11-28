@@ -2,10 +2,12 @@
 // password reset). Only a sha256 of each token is stored.
 import crypto from 'crypto'
 import { prisma } from '@/lib/prisma'
-import { passwordResetEmail, send, verificationEmail } from '@/lib/email'
+import { passwordResetEmail, send, vendorInviteEmail, verificationEmail } from '@/lib/email'
 
 export const VERIFY_TTL_MS = 48 * 3600000
 export const RESET_TTL_MS = 3600000
+/** A vendor owner's invite (set your password) lasts a week. */
+export const INVITE_TTL_MS = 7 * 24 * 3600000
 
 export function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex')
@@ -31,5 +33,15 @@ export async function sendPasswordReset(user: { id: string; email: string }): Pr
     data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + RESET_TTL_MS) }
   })
   await send(passwordResetEmail(user.email, token))
+  return token
+}
+
+/** Invites a vendor's owner: a week-long set-your-password link, emailed. Returns the raw token. */
+export async function sendVendorInvite(user: { id: string; email: string; name: string }, vendorName: string): Promise<string> {
+  const token = newToken()
+  await prisma.passwordResetToken.create({
+    data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + INVITE_TTL_MS) }
+  })
+  await send(vendorInviteEmail(user.email, user.name, vendorName, token))
   return token
 }

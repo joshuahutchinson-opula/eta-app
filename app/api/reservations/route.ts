@@ -8,6 +8,7 @@ import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
 import { jamaicaDateTime } from '@/lib/pricing'
 import { dateOnly, hhmm, id, parseBody, text, z } from '@/lib/validate'
+import { notifyVendorOfReservation } from '@/lib/vendor-bookings'
 
 export const dynamic = 'force-dynamic'
 
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
     if (!vendor) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (!vendor.acceptsReservations) return NextResponse.json({ error: 'This spot doesn’t take reservations' }, { status: 409 })
     const row = await prisma.reservationRequest.create({ data: { vendorId, userId: auth.user.id, date, time, partySize, note: note || null } })
+    await notifyVendorOfReservation(row.id)
     return NextResponse.json(row, { status: 201 })
   } catch (error) {
     console.error('Error creating reservation:', error)

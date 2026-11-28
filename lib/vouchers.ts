@@ -54,6 +54,18 @@ export async function capsLeft(reward: { id: string; dailyCap: number; monthlyBu
   return { today: Math.max(0, reward.dailyCap - today), month: Math.max(0, reward.monthlyBudget - month) }
 }
 
+/** Since when one person's redemptions count against the reward's per-person limit. */
+async function perPersonSince(tx: Pick<typeof prisma, 'travelTrip'>, userId: string, limit: string): Promise<Date> {
+  if (limit !== 'trip') return startOfJamaicaDay()
+  const now = new Date()
+  const trip = await tx.travelTrip.findFirst({
+    where: { OR: [{ ownerId: userId }, { members: { some: { userId } } }], status: { not: 'CANCELLED' }, startDate: { lte: now }, endDate: { gte: new Date(now.getTime() - 86400000) } },
+    orderBy: { startDate: 'desc' },
+    select: { startDate: true }
+  })
+  return trip?.startDate ?? new Date(now.getTime() - 30 * 86400000)
+}
+
 /** Spend points on a catalog reward. Returns the voucher and the new balance. */
 export async function redeemReward(userId: string, rewardId: string) {
   const reward = await prisma.reward.findFirst({ where: { id: rewardId, active: true, kind: 'catalog' }, include: { vendors: { select: { vendorId: true } } } })
@@ -66,12 +78,21 @@ export async function redeemReward(userId: string, rewardId: string) {
     const visit = await prisma.checkIn.findFirst({ where: { userId, method: 'qr', vendorId: { in: reward.vendors.map(v => v.vendorId) } }, select: { id: true } })
     if (!visit) throw new VoucherError('Scan the vendor’s ETA QR card on your visit to unlock this', 403, 'VISIT_REQUIRED')
   }
-  const left = await capsLeft(reward)
-  if (left.today <= 0) throw new VoucherError('All gone for today — try again tomorrow', 409, 'CAP_DAY')
-  if (left.month <= 0) throw new VoucherError('All gone for this month', 409, 'CAP_MONTH')
-
   try {
     return await prisma.$transaction(async tx => {
+      // Caps are checked inside the transaction, under a per-reward lock, so
+      // two redemptions racing can't both take the last one.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'reward:' + reward.id}))`
+      const [today, month, mine] = await Promise.all([
+        tx.redemption.count({ where: { rewardId: reward.id, createdAt: { gte: startOfJamaicaDay() } } }),
+        tx.redemption.count({ where: { rewardId: reward.id, createdAt: { gte: monthStart() } } }),
+        tx.redemption.count({ where: { rewardId: reward.id, userId, createdAt: { gte: await perPersonSince(tx, userId, reward.perPersonLimit) } } })
+      ])
+      if (mine > 0) throw reward.perPersonLimit === 'trip'
+        ? new VoucherError('Once per trip — you’ve already had this one', 409, 'LIMIT_TRIP')
+        : new VoucherError('Once per day — come back tomorrow', 409, 'LIMIT_DAY')
+      if (today >= reward.dailyCap) throw new VoucherError('All gone for today — try again tomorrow', 409, 'CAP_DAY')
+      if (month >= reward.monthlyBudget) throw new VoucherError('All gone for this month', 409, 'CAP_MONTH')
       const redemption = await tx.redemption.create({
         data: {
           userId, rewardId: reward.id, rewardName: reward.name, pointCost: reward.cost,

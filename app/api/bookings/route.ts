@@ -5,6 +5,7 @@ import { atLeast } from '@/lib/rewardTiers'
 import { requireUser } from '@/lib/auth-server'
 import { jamaicaDateTime, priceBreakdown } from '@/lib/pricing'
 import { dateOnly, hhmm, id, parseBody, z } from '@/lib/validate'
+import { notifyVendorOfBooking } from '@/lib/vendor-bookings'
 
 export const dynamic = 'force-dynamic'
 
@@ -74,6 +75,7 @@ export async function POST(request: Request) {
         status: 'PENDING'
       }
     })
+    await notifyVendorOfBooking(booking.id)
     return NextResponse.json(booking, { status: 201 })
   } catch (error) {
     console.error('Error creating booking:', error)

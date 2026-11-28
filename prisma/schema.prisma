@@ -1118,6 +1118,8 @@ enum ReservationStatus {
   REQUESTED
   CONFIRMED
   DECLINED
+  // The guest came (marked by the vendor app).
+  COMPLETED
 }
 
 // A table/slot request sent to a vendor; the vendor confirms it themselves.
@@ -1419,6 +1421,9 @@ model Reward {
   // Every reward has caps: redemptions per Jamaica day and per month.
   dailyCap          Int      @default(20)
   monthlyBudget     Int      @default(300)
+  // Per person: "day" = once per Jamaica day (the default), "trip" = once
+  // per trip (the traveler's current trip; 30 days when they have none).
+  perPersonLimit    String   @default("day")
   // High-value rewards: the voucher QR rotates every 30 s, so a screenshot
   // can't be reused (lib/voucher-qr.ts).
   rotatingQr        Boolean  @default(false)

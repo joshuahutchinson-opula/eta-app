@@ -144,15 +144,18 @@ function SectionIntro({ eyebrow, title, dek, light }: { eyebrow: string; title: 
   )
 }
 
+const MIN_COUNT = 10
+
 export default async function ForVendorsPage() {
   // One vendor query and one review query feed every proof point on the page.
   const [vendors, reviews] = await Promise.all([
     prisma.vendor.findMany({
-      where: { visibleInMarketplace: true, isTransport: false },
+      // Real vendors only (never demo listings).
+      where: { visibleInMarketplace: true, isTransport: false, isMock: false },
       select: { id: true, name: true, category: true, neighborhood: true, city: true, priceRange: true, images: true, isPremium: true }
     }),
     prisma.review.findMany({
-      where: { comment: { not: null } },
+      where: { comment: { not: null }, user: { isMock: false, deletedAt: null }, vendor: { isMock: false } },
       orderBy: { createdAt: 'desc' },
       take: 3,
       include: { vendor: { select: { name: true } }, user: { select: { name: true } } }
@@ -162,6 +165,8 @@ export default async function ForVendorsPage() {
   const total = vendors.length
   const budget = vendors.filter(v => v.priceRange === '$').length
   const independent = vendors.filter(v => !v.isPremium).length
+  // Counts only mean something once there are a few: hidden under 10.
+  const showCounts = total >= MIN_COUNT
 
   // Showcase: real vendors across every price tier, street-side first.
   const withImages = applyVendorPriority(vendors.filter(v => v.images[0]), v => v.name)
@@ -188,9 +193,11 @@ export default async function ForVendorsPage() {
               <a href="#apply" className="w-btn" style={{ background: ACCENT, color: '#fff' }}>Apply to list — it’s free</a>
               <a href="#how-it-works" className="w-btn fv-btn-ghost">See what happens next</a>
             </div>
-            <p className="fv-trust">
-              <strong>{total}</strong> local businesses already on ETA · <strong>{budget}</strong> of them street-side and budget spots
-            </p>
+            {showCounts && (
+              <p className="fv-trust">
+                <strong>{total}</strong> local businesses already on ETA · <strong>{budget}</strong> of them street-side and budget spots
+              </p>
+            )}
           </div>
           {collage.length === 4 ? (
             <div className="fv-collage" aria-label="Some of the vendors already on ETA">
@@ -276,7 +283,7 @@ export default async function ForVendorsPage() {
             </Link>
           ))}
         </div>
-        <div className="fv-stats w-reveal">
+        {showCounts && <div className="fv-stats w-reveal">
           {[
             { v: total, l: 'local businesses already on ETA' },
             { v: budget, l: 'of them street-side stalls, cookshops and budget spots' },
@@ -287,7 +294,7 @@ export default async function ForVendorsPage() {
               <div className="fv-stat-l">{stat.l}</div>
             </div>
           ))}
-        </div>
+        </div>}
       </section>
 
       {/* Real reviews */}
