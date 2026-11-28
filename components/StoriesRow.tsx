@@ -117,7 +117,7 @@ export default function StoriesRow() {
               <Icon name="plus" size={12} />
             </button>
           )}
-          {label(flags.emailLive || mine ? t('m.stories.yours') : t('m.soon'))}
+          {label(flags.emailLive || mine ? t('m.stories.yours') : t('m.soon.short'))}
         </div>
 
         {failed ? (

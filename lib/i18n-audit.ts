@@ -4,6 +4,7 @@
 
 export const AUDIT_STRINGS = {
   'm.soon': ['Coming soon', 'Próximamente', 'Demnächst', 'Bientôt disponible'],
+  'm.soon.short': ['Soon', 'Pronto', 'Bald', 'Bientôt'],
   'm.soon.payments': ['Payments coming soon', 'Pagos próximamente', 'Zahlungen demnächst', 'Paiements bientôt disponibles'],
   'm.soon.email': ['Coming soon — needs email, which is on the way', 'Próximamente: necesita el correo, que ya viene', 'Demnächst – dafür braucht es E-Mail, die bald kommt', 'Bientôt disponible : il faut l’e-mail, qui arrive bientôt'],
   'm.soon.forgot': ['Password reset by email is coming soon.', 'El restablecimiento de contraseña por correo llegará pronto.', 'Passwort-Zurücksetzen per E-Mail kommt demnächst.', 'La réinitialisation par e-mail arrive bientôt.'],
