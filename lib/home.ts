@@ -7,6 +7,7 @@
 //               before all aboard.
 //   moods       Choose The Vibe, the daypart's moods first
 // Your day (signed in) is yourDay() below.
+import { hereNowCounts } from '@/lib/here-now'
 import { prisma } from '@/lib/prisma'
 import { daypartScore, orderMoods, sunInfo, type Daypart } from '@/lib/daypart'
 import { openNow, type OpenNow } from '@/lib/hours'
@@ -22,7 +23,7 @@ const openRank = (o: OpenNow) => (o.state === 'open' ? 2 : o.state === 'soon' ? 
 
 const VENDOR_CARD = {
   id: true, name: true, category: true, neighborhood: true, city: true, priceRange: true, description: true,
-  images: true, videos: true, live: true, whoThere: true, isPremium: true, promotedUntil: true, hours: true, lat: true, lng: true
+  images: true, videos: true, live: true, isPremium: true, promotedUntil: true, hours: true, lat: true, lng: true
 } as const
 
 export interface FeaturedItem {
@@ -54,6 +55,7 @@ async function featured(city: CityCode, daypart: Daypart, now: Date, cruise?: Cr
     select: VENDOR_CARD
   })
   const left = cruise ? (cruise.backBy.getTime() - now.getTime()) / 60000 : Infinity
+  const here = await hereNowCounts(rows.map(r => r.id))
   return rows
     .map(v => ({ v, open: openNow(v.hours, now), away: cruise ? estimateMinutes(haversineKm(cruise.port, v), 'TAXI') : 0 }))
     // Only places open now or soon (no hours listed: can't rule them out).
@@ -62,14 +64,14 @@ async function featured(city: CityCode, daypart: Daypart, now: Date, cruise?: Cr
     .filter(({ away }) => away * 2 + 60 + 30 <= left)
     .map(({ v, open, away }) => ({
       v, open, away,
-      score: daypartScore(daypart, v) * 2 + openRank(open) * 3 + (v.videos.length ? 1 : 0) + (v.live ? 1 : 0) + Math.random() * 2.5 - (cruise ? away / 20 : 0)
+      score: daypartScore(daypart, v) * 2 + openRank(open) * 3 + (v.videos.length ? 1 : 0) + (v.live ? 1 : 0) + Math.min(2, (here.get(v.id) ?? 0) / 5) + Math.random() * 2.5 - (cruise ? away / 20 : 0)
     }))
     .sort((a, b) => b.score - a.score)
     .slice(0, FEATURED_MAX)
     .map(({ v, open, away }) => {
       return {
         id: v.id, name: v.name, category: v.category, neighborhood: v.neighborhood, description: v.description,
-        image: v.images[0] ?? null, images: v.images.slice(0, 5), video: v.videos[0] ?? null, live: v.live, whoThere: v.whoThere,
+        image: v.images[0] ?? null, images: v.images.slice(0, 5), video: v.videos[0] ?? null, live: v.live, whoThere: here.get(v.id) ?? 0,
         bon: v.isPremium, promoted: Boolean(v.promotedUntil && v.promotedUntil > now), open,
         ...(cruise ? { minutesFromPort: away } : {}),
         lat: v.lat, lng: v.lng

@@ -22,7 +22,7 @@ export default function VendorCard({ vendor, lang = 'en' }: { vendor: VendorCard
         {vendor.image ? (
           <img src={vendor.image} alt={vendor.name} loading="lazy" />
         ) : null}
-        {vendor.live ? (
+        {vendor.whoThere > 0 ? (
           <span className="w-badge w-badge-left">
             <span className="w-dot w-dot-live" />
             {vendor.whoThere} {t(lang, 'common.hereNow')}

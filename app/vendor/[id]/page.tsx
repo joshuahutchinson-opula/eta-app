@@ -408,7 +408,7 @@ export default function VendorDetailPage() {
     vendor.tipsJar && { icon: 'gift', text: t('m.vendor.tipsJar') },
     vendor.payItForward && { icon: 'heart', text: t('m.vendor.payItForward') },
     vendor.isPremium && { icon: 'crown', text: t('m.bon.member') },
-    vendor.live && { icon: 'users', text: t('m.vendor.travelersHere', { n: vendor.whoThere }) }
+    vendor.whoThere > 0 && { icon: 'users', text: t('m.vendor.travelersHere', { n: vendor.whoThere }) }
   ].filter(Boolean) as Array<{ icon: string; text: string }>
   const hasInfo = goodToKnow.length > 0 || Boolean(vendor.accessibility?.length) || Boolean(vendor.instagram) || Boolean(vendor.website)
   // A table request needs a verified email, which waits for email to be set up.
@@ -471,7 +471,7 @@ export default function VendorDetailPage() {
         {media.length > 1 && (
           <span style={{ position: 'absolute', bottom: '12px', right: '12px', padding: '4px 10px', borderRadius: '999px', background: 'rgba(0,0,0,0.55)', color: 'white', fontSize: '12px', fontWeight: 700, pointerEvents: 'none' }}>{slide + 1} / {media.length}</span>
         )}
-        {vendor.live && (
+        {vendor.whoThere > 0 && (
           <div style={{ position: 'absolute', bottom: '12px', left: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '999px', background: 'rgba(0,0,0,0.55)', color: 'white', fontSize: '12px', fontWeight: 700, pointerEvents: 'none' }}>
             <span className="live-dot" /><span className="num-font">{vendor.whoThere}</span> {t('m.home.hereNow')}
           </div>
@@ -511,7 +511,7 @@ export default function VendorDetailPage() {
             <p style={{ fontSize: '16px', fontWeight: 700, color: isOpen ? 'var(--success)' : 'var(--label-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', minHeight: '26px' }}>
               <span className={isOpen ? 'open-dot' : 'closed-dot'} /> {isOpen ? t('common.open') : t('common.closed')}
             </p>
-            <p style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '2px' }}>{hoursDetail ?? (vendor.live ? `${vendor.whoThere} ${t('m.home.hereNow')}` : t('m.vendor.rightNow'))}</p>
+            <p style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '2px' }}>{hoursDetail ?? (vendor.whoThere > 0 ? `${vendor.whoThere} ${t('m.home.hereNow')}` : t('m.vendor.rightNow'))}</p>
           </button>
         </div>
 

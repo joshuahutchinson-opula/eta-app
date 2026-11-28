@@ -35,7 +35,7 @@ function Slide({ v, i, count, active, onPreview }: { v: FeaturedItem; i: number;
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             {v.promoted && <span className="tag-pill tag-light">{t('m.home.promoted')}</span>}
             {v.bon && <span className="tag-pill tag-gold">★ B.O.N</span>}
-            {v.live && <span className="tag-pill tag-light"><span className="live-dot" /><span className="num-font">{v.whoThere}</span> {t('m.home.hereNow')}</span>}
+            {v.whoThere > 0 && <span className="tag-pill tag-light"><span className="live-dot" /><span className="num-font">{v.whoThere}</span> {t('m.home.hereNow')}</span>}
           </div>
           <SaveHeart kind="vendors" id={v.id} />
         </div>

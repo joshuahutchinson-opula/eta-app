@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { hereNowFor } from '@/lib/here-now'
 import { prisma } from '@/lib/prisma'
 import { notifyVendorLive } from '@/lib/alerts'
 import { sanitizeAccessibility } from '@/lib/accessibility'
@@ -57,7 +58,9 @@ export async function GET(request: Request, { params }: { params: { id: string }
       quietHours,
       rating,
       reviewCount: reviewCount > 0 ? reviewCount : undefined,
-      popularTimes: await popularTimes(vendor.id)
+      popularTimes: await popularTimes(vendor.id),
+      // Real QR check-ins in the last two hours, hidden under 3 (lib/here-now.ts).
+      whoThere: await hereNowFor(vendor.id)
     })
   } catch (error) {
     console.error('Error fetching vendor:', error)
@@ -84,7 +87,6 @@ const schema = z.object({
   isTransport: z.boolean(),
   visibleInMarketplace: z.boolean(),
   visibleOnMap: z.boolean(),
-  whoThere: z.number().int().min(0).max(10000),
   tipsJar: z.boolean(),
   payItForward: z.boolean(),
   accessibility: z.array(z.string()).max(20),

@@ -146,7 +146,7 @@ export default async function VendorDetailPage({ params }: { params: { id: strin
             <div className="w-status" style={{ color: vendor.live ? 'var(--w-live)' : vendor.open ? 'var(--w-open)' : 'var(--w-ink-3)' }}>
               <span className={`w-dot ${vendor.live ? 'w-dot-live' : vendor.open ? 'w-dot-open' : 'w-dot-closed'}`} />
               {vendor.live
-                ? `${t(lang, 'vendor.liveNow')} · ${vendor.whoThere} ${t(lang, 'common.hereNow')}`
+                ? `${t(lang, 'vendor.liveNow')}${vendor.whoThere > 0 ? ` · ${vendor.whoThere} ${t(lang, 'common.hereNow')}` : ''}`
                 : vendor.open ? t(lang, 'common.open') : t(lang, 'common.closed')}
             </div>
 

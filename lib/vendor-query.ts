@@ -12,6 +12,7 @@
 // exhausted the connection pool against the remote database and crashed
 // server renders.
 
+import { hereNowCounts } from '@/lib/here-now'
 import { cache } from 'react'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -65,7 +66,6 @@ const CARD_SELECT = {
   open: true,
   live: true,
   isPremium: true,
-  whoThere: true,
   accessibility: true,
   fairPrice: true,
   createdAt: true,
@@ -93,7 +93,7 @@ function toCard(v: CardRow): VendorCardData & { createdAt: Date } {
     open: v.open,
     live: v.live,
     isPremium: v.isPremium,
-    whoThere: v.whoThere,
+    whoThere: 0,
     rating,
     reviewCount,
     accessibility: v.accessibility,
@@ -117,7 +117,7 @@ function sortCards(cards: Array<VendorCardData & { createdAt: Date }>, sort: Ven
       case 'price-desc':
         return b.priceRange.length - a.priceRange.length || byRecommended(a, b)
       case 'trending':
-        return Number(b.live) - Number(a.live) || b.whoThere - a.whoThere || byRecommended(a, b)
+        return b.whoThere - a.whoThere || Number(b.live) - Number(a.live) || byRecommended(a, b)
       default:
         return byRecommended(a, b)
     }
@@ -127,7 +127,9 @@ function sortCards(cards: Array<VendorCardData & { createdAt: Date }>, sort: Ven
 /** Every listed vendor as a card, read once per request. */
 const loadCatalog = cache(async (): Promise<Array<VendorCardData & { createdAt: Date }>> => {
   const rows = await prisma.vendor.findMany({ where: BASE_WHERE, select: CARD_SELECT })
-  return rows.map(toCard)
+  // "Here now" is real QR check-ins in the last two hours (lib/here-now.ts).
+  const here = await hereNowCounts()
+  return rows.map(r => ({ ...toCard(r), whoThere: here.get(r.id) ?? 0 }))
 })
 
 /**
