@@ -10,7 +10,7 @@ import { popularTimes } from '@/lib/popular-times'
 import { approvedMentionStories } from '@/lib/instagram'
 import { boostEndsIn, boostLive, jamaicaClock } from '@/lib/boosts'
 import { capsLeft } from '@/lib/vouchers'
-import { adultGate } from '@/lib/adult'
+import { adultGate, liveGate } from '@/lib/adult'
 import { maskPeople } from '@/lib/privacy'
 
 export const dynamic = 'force-dynamic'
@@ -34,6 +34,8 @@ export async function GET(request: Request, { params }: { params: { id: string }
       }
     })
     if (!vendor) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const hidden = await liveGate(request, vendor)
+    if (hidden) return hidden
     const gate = await adultGate(request, vendor.adultOnly)
     if (gate) return gate
 

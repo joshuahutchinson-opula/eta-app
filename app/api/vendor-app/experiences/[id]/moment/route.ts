@@ -14,6 +14,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { canActForVendor, requireUser } from '@/lib/auth-server'
+import { requireAdminReason } from '@/lib/admin'
 import { DAYPARTS } from '@/lib/daypart'
 import { hhmm, parseBody, z } from '@/lib/validate'
 
@@ -60,6 +61,10 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   const b = parsed.data
   if (b.featuredUntil !== undefined && a.user.role !== 'ADMIN') {
     return NextResponse.json({ error: 'Featured placement is set by ETA', code: 'FORBIDDEN' }, { status: 403 })
+  }
+  if (b.featuredUntil !== undefined) {
+    const refused = await requireAdminReason(request, a.user, { targetType: 'Experience', targetId: a.id })
+    if (refused) return refused
   }
   try {
     const e = await prisma.experience.update({

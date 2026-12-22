@@ -346,6 +346,42 @@ model Vendor {
   isMock               Boolean              @default(false)
   // 18+ (rum bars, adult-only experiences): shown only to adults (Spec 6).
   adultOnly            Boolean              @default(false)
+  // Spec 7 business state: seen, paid and booked only while LIVE.
+  state                BusinessState        @default(APPLIED)
+  stateReason          String?
+  stateChangedAt       DateTime?
+  // VENDOR, PROMOTER, PARTNER (one business can be several).
+  businessTypes        String[]             @default(["VENDOR"])
+  // Listing labels (street_food, sit_down, activity, nightlife, craft, ...),
+  // best times of day (morning, afternoon, evening, late) and visit length.
+  labels               String[]             @default([])
+  bestTimes            String[]             @default([])
+  visitMinutes         Int?
+  // "Closed today": the Jamaica day (YYYY-MM-DD) it applies to.
+  closedOn             String?
+  // Under fraud review: earned payouts are held while PAUSED.
+  fraudReview          Boolean              @default(false)
+  appliedAt            DateTime?
+  approvedAt           DateTime?
+  removedAt            DateTime?
+  // Who brought it in (partner hotel code or ETA partner), for tracking.
+  broughtBy            String?
+  // Drivers and tour operators: JUTA / TPDCo licence, checked before approval.
+  licenceUrl           String?
+  licenceCheckedAt     DateTime?
+  // Getting paid (Joining step 3).
+  bankAccountName      String?
+  bankName             String?
+  bankBranch           String?
+  bankAccountLast4     String?
+  bankAccountRef       String?
+  trn                  String?
+  registrationNo       String?
+  bankChangedAt        DateTime?
+  payoutHoldUntil      DateTime?
+  // Name and location changes wait for ETA: { name?, lat?, lng?, neighborhood? }.
+  pendingChanges       Json?
+  bills                Bill[]
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
   ownerId              String?
@@ -710,6 +746,13 @@ model Transaction {
   vendor    Vendor?  @relation(fields: [vendorId], references: [id])
   bookingId String?
   booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  // The staff member who took the payment or made the refund (Spec 7).
+  staffId   String?
+  billId    String?
+  // The payment a REFUND row refunds.
+  refundOfId String?
+
+  @@index([vendorId, createdAt])
 }
 
 model UserMoment {
@@ -1242,6 +1285,8 @@ model VendorAgreementAcceptance {
   version          String
   acceptedAt       DateTime @default(now())
   acceptedByUserId String?
+  // The owner types their name to accept (Spec 7 Joining step 4).
+  typedName        String?
 
   vendorId String
   vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
@@ -2275,4 +2320,54 @@ model BusinessMember {
 
   @@unique([vendorId, userId])
   @@index([userId])
+}
+
+enum BusinessState {
+  APPLIED
+  APPROVED
+  LIVE
+  DECLINED
+  PAUSED
+  REMOVED
+}
+
+// Make a bill (Spec 7): the amount set by the vendor before showing the QR.
+// The guest sees it and only confirms.
+model Bill {
+  id          String   @id @default(cuid())
+  vendorId    String
+  vendor      Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  amountCents Int
+  currency    String   @default("USD")
+  // [{ name, priceCents, qty }] when picked from the menu.
+  items       Json?
+  note        String?
+  status      String   @default("OPEN") // OPEN, PAID, CANCELLED
+  createdById String
+  paidById    String?
+  transactionId String?
+  createdAt   DateTime @default(now())
+  paidAt      DateTime?
+
+  @@index([vendorId, status])
+}
+
+// Every admin action: who, what, why. Actions that need a second admin
+// wait as PENDING until another admin approves (then DONE) or rejects.
+model AdminAction {
+  id           String    @id @default(cuid())
+  adminId      String
+  action       String
+  targetType   String?
+  targetId     String?
+  reason       String
+  data         Json?
+  status       String    @default("DONE") // DONE, PENDING, REJECTED, FAILED
+  secondAdminId String?
+  secondReason String?
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
 }

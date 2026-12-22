@@ -233,3 +233,23 @@ export function accountClosedEmail(to: string, wipeDate: string): EmailMessage {
   const { html, text } = layout({ heading: 'Your ETA account is closed', lines: [`Your wallet has been refunded and your bookings cancelled. Your details will be wiped on ${wipeDate}.`, 'Changed your mind? Sign in before then to reopen your account with its points and trips.'] })
   return { to, subject: 'Your ETA account is closed', html, text }
 }
+
+// ---------- Business App (Spec 7) ----------
+
+export function bankChangedEmail(to: string, business: string, last4: string, holdUntil: string): EmailMessage {
+  const { html, text } = layout({
+    heading: `${business}: bank details changed`,
+    lines: [`Payouts for ${business} now go to the account ending ${last4}.`, `To keep your money safe, the next payout waits until ${holdUntil}.`, 'If you didn’t make this change, reply to this email now.'],
+  })
+  return { to, subject: `${business}: bank details changed`, html, text }
+}
+
+export function businessStateEmail(to: string, business: string, heading: string, lines: string[]): EmailMessage {
+  const { html, text } = layout({ heading: `${business}: ${heading}`, lines })
+  return { to, subject: `${business}: ${heading}`, html, text }
+}
+
+export function staffAddedEmail(to: string, business: string, role: string, url: string): EmailMessage {
+  const { html, text } = layout({ heading: `You’re on the team at ${business}`, lines: [`You were added as ${role.toLowerCase()}. Open the ETA Business app with your ETA account to start.`], button: { label: 'Open ETA Business', url } })
+  return { to, subject: `You’re on the team at ${business}`, html, text }
+}

@@ -3,6 +3,7 @@
 // the payment transaction so the last tickets can't be sold twice.
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { cantBookReason, notAvailable } from '@/lib/biz'
 import { EARN } from '@/lib/earn-config'
 import { earn } from '@/lib/points-ledger'
 import { atLeast } from '@/lib/rewardTiers'
@@ -28,6 +29,11 @@ export async function POST(request: Request, { params }: { params: { id: string 
   try {
     const event = await prisma.event.findUnique({ where: { id: params.id } })
     if (!event) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    // A promoter's business must be live to sell (Spec 7).
+    if (event.vendorId) {
+      const v = await prisma.vendor.findUnique({ where: { id: event.vendorId }, select: { name: true, state: true } })
+      if (v && v.state !== 'LIVE') return notAvailable(`${v.name} isn’t selling tickets on ETA right now.`)
+    }
     if (!event.inAppTickets) return NextResponse.json({ error: 'Tickets for this one are sold by the promoter' }, { status: 409 })
     if ((event.endAt ?? event.startAt).getTime() < Date.now()) return NextResponse.json({ error: 'This event is over' }, { status: 410 })
     // Early access: Insider and up can buy before earlyAccessUntil.

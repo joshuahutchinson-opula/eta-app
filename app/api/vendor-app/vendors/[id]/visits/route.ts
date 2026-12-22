@@ -15,7 +15,7 @@ function shortName(name: string): string {
 }
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
-  const access = await requireVendorAccess(request, params.id)
+  const access = await requireVendorAccess(request, params.id, 'take_payments')
   if (!access.ok) return access.response
   const q = new URL(request.url).searchParams
   const to = q.get('to') ? new Date(q.get('to')!) : new Date()

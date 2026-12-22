@@ -35,3 +35,17 @@ export async function adultGate(request: Request, adultOnly: boolean | null | un
   if (access === 'minor') return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json({ error: 'This place is for adults. Confirm you’re 18 or over to see it.', code: 'AGE_CHECK_REQUIRED' }, { status: 403 })
 }
+
+/**
+ * For a business's detail page: a business that isn't LIVE (Spec 7) is shown
+ * only to its own team. Everyone else gets 404, as if it weren't there.
+ */
+export async function liveGate(request: Request, vendor: { id: string; state: string } | null | undefined): Promise<NextResponse | null> {
+  if (!vendor || vendor.state === 'LIVE') return null
+  const id = userIdFromRequest(request)
+  if (id) {
+    const { prisma } = await import('@/lib/prisma')
+    if (await prisma.businessMember.count({ where: { vendorId: vendor.id, userId: id, removedAt: null } })) return null
+  }
+  return NextResponse.json({ error: 'Not found' }, { status: 404 })
+}

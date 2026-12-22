@@ -7,6 +7,7 @@
 // Ride"); without it the ride leaves as soon as it's ready.
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { cantBookReason, notAvailable } from '@/lib/biz'
 import { requireUser } from '@/lib/auth-server'
 import { airportByCode, fareFor, roadTrip } from '@/lib/transfers'
 import { payFromWallet, WalletError } from '@/lib/wallet-pay'
@@ -34,9 +35,11 @@ export async function POST(request: Request) {
   if (!parsed.ok) return parsed.response
   const b = parsed.data
   try {
-    const service = await prisma.transferService.findFirst({ where: { id: b.serviceId, active: true }, include: { vendor: { select: { id: true, name: true } } } })
+    const service = await prisma.transferService.findFirst({ where: { id: b.serviceId, active: true }, include: { vendor: { select: { id: true, name: true, state: true, closedOn: true } } } })
     const airport = airportByCode(service?.airport)
     if (!service || !airport) return NextResponse.json({ error: 'That ride isn’t available any more' }, { status: 404 })
+    const why = cantBookReason(service.vendor)
+    if (why) return notAvailable(why)
     if (b.partySize > service.seats) return NextResponse.json({ error: `That vehicle seats ${service.seats}` }, { status: 400 })
     const price = fareFor(service, roadTrip(airport, { lat: b.lat, lng: b.lng }).km)
     const soonest = Date.now() + service.readyMinutes * 60000

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { cantBookReason, notAvailable } from '@/lib/biz'
 import { EARN } from '@/lib/earn-config'
 import { atLeast } from '@/lib/rewardTiers'
 import { requireUser } from '@/lib/auth-server'
@@ -63,6 +64,12 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     if (price.total > 0 && !paymentsLive()) return comingSoon()
     const perPerson = priceBreakdown(unit, 1)
     const firstVendor = trip.stops.find(s => s.vendorId)?.vendorId ?? null
+    // Every business on the route must be live and open (Spec 7).
+    const stopVendorIds = Array.from(new Set(trip.stops.map(s => s.vendorId).filter((v): v is string => Boolean(v))))
+    for (const v of await prisma.vendor.findMany({ where: { id: { in: stopVendorIds } }, select: { name: true, state: true, closedOn: true } })) {
+      const why = cantBookReason(v)
+      if (why) return notAvailable(why)
+    }
     const owner = trip.members.find(m => m.isOwner)
 
     const result = await prisma.$transaction(async tx => {

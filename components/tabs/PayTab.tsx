@@ -7,6 +7,10 @@
 // Below the scanner: the wallet balance and payment history. Payments
 // aren't live yet: only the ETA Wallet can pay (when it covers the bill);
 // the other methods show greyed out as "Coming soon" (lib/flags.ts).
+// Paying needs the vendor's live QR (Business App → Show QR; Spec 1: no
+// paying without scanning it): its code shows the real business name, and a
+// bill if the vendor made one (then the amount is the bill's and can't be
+// changed). The printed QR card logs the visit only.
 // /v/<token> (the phone camera) and ?code= land here mid-flow; ?via=explore
 // (from Explore mode) lets the scan reach quest checkpoints' explorer perks.
 'use client'
@@ -64,6 +68,9 @@ export default function ScanAndPayPage() {
   const [scanKey, setScanKey] = useState(0)
   const [scanError, setScanError] = useState<string | null>(null)
   const [vendor, setVendor] = useState<PayVendor | null>(null)
+  // The live pay code scanned from the vendor's screen, and its bill if any.
+  const [payCode, setPayCode] = useState<string | null>(null)
+  const [bill, setBill] = useState<{ id: string; amountCents: number; items: unknown } | null>(null)
   const [visit, setVisit] = useState<VisitResult | null>(null)
   const [visitNote, setVisitNote] = useState<string | null>(null)
   const [amount, setAmount] = useState('')
@@ -86,6 +93,20 @@ export default function ScanAndPayPage() {
     setVisitNote(null)
     setVisit(null)
     setStage('checking')
+    // A live pay code from the vendor's screen (signed by ETA): pay straight away.
+    if (/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(code)) {
+      try {
+        const s = await apiJson<{ vendor: PayVendor; bill: { id: string; amountCents: number; items: unknown } | null }>('/api/pay/scan', { method: 'POST', body: { code } })
+        setPayCode(code)
+        setVendor(s.vendor)
+        setBill(s.bill)
+        if (s.bill) setAmount((s.bill.amountCents / 100).toFixed(2))
+        setStage('pay')
+      } catch (e) {
+        setScanError(errorText(e)); setStage('scan'); setScanKey(k => k + 1)
+      }
+      return
+    }
     // Who the card belongs to (for paying) and the visit, together.
     const who = apiJson<{ vendor: PayVendor }>(`/api/visits/vendor?code=${encodeURIComponent(code)}`).then(d => d.vendor).catch(() => null)
     try {
@@ -126,7 +147,7 @@ export default function ScanAndPayPage() {
 
   // Typed in the traveler's currency; everything is stored in USD.
   const entered = Math.max(0, parseFloat(amount || '0') || 0)
-  const base = Math.round((currency === 'JMD' ? entered / currentRate() : entered) * 100) / 100
+  const base = bill ? bill.amountCents / 100 : Math.round((currency === 'JMD' ? entered / currentRate() : entered) * 100) / 100
   const tip = tipChoice === 'custom'
     ? Math.max(0, parseFloat(customTip || '0') || 0)
     : tipChoice ? Math.round(base * tipChoice) / 100 : 0
@@ -135,6 +156,7 @@ export default function ScanAndPayPage() {
   const walletOk = balance >= total && total > 0
 
   const keypad = (key: string) => {
+    if (bill) return
     if (key === '⌫') setAmount(a => a.slice(0, -1))
     else if (key === '.' && amount.includes('.')) return
     else if (/\.\d{2}$/.test(amount)) return
@@ -143,13 +165,13 @@ export default function ScanAndPayPage() {
   }
 
   const pay = async () => {
-    if (!user || !vendor || !base || paying || !walletOk) return
+    if (!user || !vendor || !base || paying || !walletOk || !payCode) return
     setPaying(true)
     setPayError(null)
     try {
       const data = await apiJson<{ transactionId: string; points: number | null; walletBalance: number | null }>('/api/pay', {
         method: 'POST',
-        body: { vendorId: vendor.id, amount: base, tip, rail: 'ETA Wallet' }
+        body: { code: payCode, ...(bill ? {} : { amount: base }), tip, rail: 'ETA Wallet' }
       })
       const updated = { ...user, ...(typeof data.points === 'number' ? { points: data.points } : {}), ...(typeof data.walletBalance === 'number' ? { walletBalance: data.walletBalance } : {}) }
       setCurrentUser(updated)
@@ -169,6 +191,8 @@ export default function ScanAndPayPage() {
   const reset = () => {
     setStage('scan')
     setVendor(null)
+    setPayCode(null)
+    setBill(null)
     setVisit(null)
     setVisitNote(null)
     setAmount('')
@@ -265,6 +289,13 @@ export default function ScanAndPayPage() {
 
             {/* Amount */}
             <p style={{ fontSize: '13px', fontWeight: 700, color: 'var(--label-secondary)', marginBottom: '6px' }}>{t('m.sp.amount')}</p>
+            {bill ? (
+              <div className="card" style={{ padding: '14px', marginBottom: '16px', cursor: 'default', textAlign: 'center' }}>
+                <span className="num-font" aria-live="polite" style={{ fontSize: '36px', fontWeight: 700, color: 'var(--label-primary)' }}><Price usd={bill.amountCents / 100} /></span>
+                <p style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>Bill from {vendor.name}</p>
+                {Array.isArray(bill.items) && (bill.items as Array<{ name: string; qty: number }>).map((i, n) => <p key={n} style={{ fontSize: '13px', color: 'var(--label-secondary)' }}>{i.qty} × {i.name}</p>)}
+              </div>
+            ) : (<>
             <div className="card" style={{ padding: '14px', marginBottom: '8px', cursor: 'default', textAlign: 'center' }}>
               <span className="num-font" aria-live="polite" style={{ fontSize: '36px', fontWeight: 700, color: entered ? 'var(--label-primary)' : 'var(--label-tertiary)' }}>{currency === 'JMD' ? 'J$' : '$'}{amount || '0'}</span>
               <p style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>{t('m.sp.enterIn', { currency })}</p>
@@ -274,6 +305,7 @@ export default function ScanAndPayPage() {
                 <button key={k} onClick={() => keypad(k)} aria-label={k === '⌫' ? t('m.sp.delete') : k} className="tappable" style={{ padding: '12px', borderRadius: '12px', background: 'var(--system-bg-secondary)', border: 'none', cursor: 'pointer', fontSize: '20px', fontWeight: 600, color: 'var(--label-primary)', fontFamily: 'inherit', minHeight: '48px' }}>{k}</button>
               ))}
             </div>
+            </>)}
 
             {/* Tip */}
             <p style={{ fontSize: '13px', fontWeight: 700, color: 'var(--label-secondary)', marginBottom: '8px' }}>{t('m.pay.addTip')}</p>
@@ -307,8 +339,9 @@ export default function ScanAndPayPage() {
               <span style={{ display: 'flex', justifyContent: 'space-between' }}>{t('m.book.total')} <Price usd={total} style={{ fontWeight: 700, color: 'var(--label-primary)' }} /></span>
               {walletOk && <span style={{ display: 'flex', justifyContent: 'space-between' }}>{t('m.sp.pointsEarned')} <span className="num-font" style={{ color: 'var(--rum-text)', fontWeight: 700 }}>+{Math.floor(base)}</span></span>}
             </div>
+            {!payCode && <p role="status" style={{ fontSize: '13px', color: 'var(--label-secondary)', marginBottom: '8px' }}>To pay, scan the live QR on {vendor.name}’s screen.</p>}
             {payError && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginBottom: '8px' }}>{payError}</p>}
-            <button className="btn btn-primary" style={{ width: '100%', minHeight: '52px', marginBottom: '8px' }} onClick={pay} disabled={paying || !base || !walletOk}>
+            <button className="btn btn-primary" style={{ width: '100%', minHeight: '52px', marginBottom: '8px' }} onClick={pay} disabled={paying || !base || !walletOk || !payCode}>
               {paying ? patois.loadingPayment : base ? <>{t('m.sp.payNow', { name: vendor.name })} · <Price usd={total} style={{ color: 'white' }} /></> : t('m.sp.enterAmount')}
             </button>
             {base > 0 && !walletOk && <ComingSoon k="m.soon.payments" style={{ marginBottom: '10px' }} />}

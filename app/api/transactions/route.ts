@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
-import { id, parseBody, text, z } from '@/lib/validate'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,30 +21,6 @@ export async function GET(request: Request) {
   }
 }
 
-// POST — admin-only manual ledger entry (e.g. a goodwill credit record).
-// Payments are recorded by the routes that take them (lib/wallet-pay.ts).
-const schema = z.object({
-  userId: id,
-  amount: z.number().finite().min(0).max(100000),
-  type: z.enum(['PAYMENT', 'REWARD', 'TOPUP', 'TRANSFER', 'REFUND']),
-  description: text(200).optional(),
-  vendorId: id.optional(),
-  bookingId: id.optional()
-})
-
-export async function POST(request: Request) {
-  const auth = await requireUser(request, { role: 'ADMIN' })
-  if (!auth.ok) return auth.response
-  const parsed = await parseBody(request, schema)
-  if (!parsed.ok) return parsed.response
-  try {
-    const d = parsed.data
-    const transaction = await prisma.transaction.create({
-      data: { userId: d.userId, amount: d.amount, type: d.type, description: d.description ?? null, vendorId: d.vendorId ?? null, bookingId: d.bookingId ?? null, rail: 'Manual (admin)', status: 'COMPLETED' }
-    })
-    return NextResponse.json(transaction, { status: 201 })
-  } catch (error) {
-    console.error('Error creating transaction:', error)
-    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
-  }
-}
+// No POST: money records are never written by hand, not even by admins
+// (Spec 7). Refunds and point adjustments go through the admin tools
+// (/api/biz/admin/actions), which log a reason for each.

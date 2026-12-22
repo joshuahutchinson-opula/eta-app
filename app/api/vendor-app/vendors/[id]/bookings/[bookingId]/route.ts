@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic'
 const schema = z.object({ action: z.enum(['confirm', 'decline', 'complete']), note: text(280).optional() })
 
 export async function POST(request: Request, { params }: { params: { id: string; bookingId: string } }) {
-  const access = await requireVendorAccess(request, params.id)
+  const access = await requireVendorAccess(request, params.id, 'bookings')
   if (!access.ok) return access.response
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response

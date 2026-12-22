@@ -107,7 +107,7 @@ export function lateRange(hours: unknown, now = new Date()): { opensAt: Date; cl
 
 const VENDOR_SELECT = {
   id: true, name: true, category: true, neighborhood: true, images: true, lat: true, lng: true, priceRange: true, isPremium: true,
-  marketTags: true, marketNote: true, heatLevel: true, happyHourStart: true, happyHourEnd: true, hours: true, dishOfDay: true,
+  marketTags: true, marketNote: true, heatLevel: true, happyHourStart: true, happyHourEnd: true, hours: true, closedOn: true, dishOfDay: true,
   reviews: { where: { hidden: false }, select: { rating: true } }
 } as const
 
@@ -141,7 +141,7 @@ export async function marketFor(city: CityCode, now = new Date()): Promise<Marke
       lat: v.lat, lng: v.lng, priceRange: v.priceRange, isPremium: v.isPremium, tags: v.marketTags, note: v.marketNote,
       heat: v.heatLevel ? Math.max(1, Math.min(4, v.heatLevel)) : null,
       happyHour: v.happyHourStart && v.happyHourEnd ? { start: v.happyHourStart, end: v.happyHourEnd } : null,
-      open: openNow(v.hours, now),
+      open: openNow(v.hours, now, v.closedOn),
       rating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
       reviews: ratings.length
     }

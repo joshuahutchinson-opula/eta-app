@@ -23,7 +23,7 @@ const openRank = (o: OpenNow) => (o.state === 'open' ? 2 : o.state === 'soon' ? 
 
 const VENDOR_CARD = {
   id: true, name: true, category: true, neighborhood: true, city: true, priceRange: true, description: true,
-  images: true, videos: true, live: true, isPremium: true, promotedUntil: true, hours: true, lat: true, lng: true
+  images: true, videos: true, live: true, isPremium: true, promotedUntil: true, hours: true, closedOn: true, lat: true, lng: true
 } as const
 
 export interface FeaturedItem {
@@ -57,7 +57,7 @@ async function featured(city: CityCode, daypart: Daypart, now: Date, cruise?: Cr
   const left = cruise ? (cruise.backBy.getTime() - now.getTime()) / 60000 : Infinity
   const here = await hereNowCounts(rows.map(r => r.id))
   return rows
-    .map(v => ({ v, open: openNow(v.hours, now), away: cruise ? estimateMinutes(haversineKm(cruise.port, v), 'TAXI') : 0 }))
+    .map(v => ({ v, open: openNow(v.hours, now, v.closedOn), away: cruise ? estimateMinutes(haversineKm(cruise.port, v), 'TAXI') : 0 }))
     // Only places open now or soon (no hours listed: can't rule them out).
     .filter(({ v, open }) => open.state !== 'closed' && (v.images.length || v.videos.length))
     // Cruise day: there, an hour there, and back to the ship with half an hour to spare.

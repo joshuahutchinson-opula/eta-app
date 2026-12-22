@@ -44,7 +44,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     const before = await prisma.booking.findUnique({ where: { id: params.id }, select: { status: true, vendorId: true, experience: { select: { stops: { where: { vendorId: { not: null } }, orderBy: { order: 'asc' }, take: 1, select: { vendorId: true } } } } } })
     if (!before) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const vendorId = before.vendorId ?? before.experience?.stops[0]?.vendorId
-    if (!(await canActForVendor(auth.user, vendorId))) return NextResponse.json({ error: 'Only the vendor or an ETA admin can do that' }, { status: 403 })
+    if (!(await canActForVendor(auth.user, vendorId, 'bookings'))) return NextResponse.json({ error: 'Only the vendor or an ETA admin can do that' }, { status: 403 })
     const booking = await prisma.booking.update({
       where: { id: params.id },
       data: { status: parsed.data.status, ...(parsed.data.status === 'CANCELLED' ? { cancelledAt: new Date() } : {}) }

@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 const STATUSES = ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
-  const access = await requireVendorAccess(request, params.id)
+  const access = await requireVendorAccess(request, params.id, 'bookings')
   if (!access.ok) return access.response
   const q = new URL(request.url).searchParams
   const status = STATUSES.find(s => s === q.get('status')) ?? undefined

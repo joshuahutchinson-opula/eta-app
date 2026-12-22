@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
+import { requireAdminReason } from '@/lib/admin'
 import { checkQuest, questSchema, QuestError, slugify } from '@/lib/quest-admin'
 import { parseBody } from '@/lib/validate'
 
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await requireUser(request)
   if (!auth.ok) return auth.response
+  if (auth.user.role === 'ADMIN') { const refused = await requireAdminReason(request, auth.user, { targetType: 'Quest' }); if (refused) return refused }
   const parsed = await parseBody(request, questSchema)
   if (!parsed.ok) return parsed.response
   const q = parsed.data

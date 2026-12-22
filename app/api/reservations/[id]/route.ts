@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   try {
     const row = await prisma.reservationRequest.findUnique({ where: { id: params.id }, include: { vendor: { select: { id: true, name: true } } } })
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    if (!(await canActForVendor(auth.user, row.vendorId))) return NextResponse.json({ error: 'Only the vendor or an ETA admin can do that' }, { status: 403 })
+    if (!(await canActForVendor(auth.user, row.vendorId, 'bookings'))) return NextResponse.json({ error: 'Only the vendor or an ETA admin can do that' }, { status: 403 })
     const updated = await prisma.reservationRequest.update({
       where: { id: row.id },
       data: { status: parsed.data.status, vendorNote: parsed.data.note || null, respondedAt: new Date() }

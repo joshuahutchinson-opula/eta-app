@@ -82,7 +82,7 @@ export interface AuthedUser {
   sessionId: string | null
 }
 
-type AuthResult = { ok: true; user: AuthedUser } | { ok: false; response: NextResponse }
+export type AuthResult = { ok: true; user: AuthedUser } | { ok: false; response: NextResponse }
 
 /**
  * The response the app's session guard (components/SessionGuard) watches for:
@@ -149,6 +149,12 @@ export async function requireUser(
   // being linked to a business. Older business-app code reads that as the
   // VENDOR role, so it's reported that way here (never stored).
   const role: Role = user.role === 'ADMIN' ? 'ADMIN' : user._count.businessRoles + user._count.ownedProperties > 0 ? 'VENDOR' : 'EXPLORER'
+  // Admin-only changes need a written reason and are logged (Spec 7).
+  if (opts.role === 'ADMIN') {
+    const { requireAdminReason } = await import('@/lib/admin')
+    const refused = await requireAdminReason(request, user)
+    if (refused) return { ok: false, response: refused }
+  }
   return {
     ok: true,
     user: {
@@ -160,11 +166,12 @@ export async function requireUser(
 }
 
 /** Admin, or someone linked to the business (lib/business.ts has the role rules). */
-export async function canActForVendor(user: AuthedUser, vendorId: string | null | undefined): Promise<boolean> {
-  if (user.role === 'ADMIN') return true
+export async function canActForVendor(user: AuthedUser, vendorId: string | null | undefined, perm: import('@/lib/biz').BizPermission = 'edit_listing'): Promise<boolean> {
+  // Admins act on a business through the admin tools (a reason, logged), not here.
   if (!vendorId) return false
-  const m = await prisma.businessMember.findUnique({ where: { vendorId_userId: { vendorId, userId: user.id } }, select: { removedAt: true, role: true } })
-  return Boolean(m && !m.removedAt && (m.role === 'OWNER' || m.role === 'MANAGER'))
+  const m = await prisma.businessMember.findUnique({ where: { vendorId_userId: { vendorId, userId: user.id } } })
+  const { can } = await import('@/lib/biz')
+  return can(m, perm)
 }
 
 /** What the app stores as the signed-in user (never the password hash or ID details). */

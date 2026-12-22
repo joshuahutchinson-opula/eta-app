@@ -67,8 +67,13 @@ const SOON_MIN = 90
 
 export type OpenNow = { state: 'open'; closes: string | null } | { state: 'soon'; opens: string } | { state: 'closed' } | { state: 'unknown' }
 
-/** Open now, opening within 90 minutes, closed, or no hours listed. */
-export function openNow(hours: unknown, now = new Date()): OpenNow {
+/**
+ * Open now, opening within 90 minutes, closed, or no hours listed. A
+ * business that switched on Closed today (closedOn = today's Jamaica day,
+ * YYYY-MM-DD) is closed whatever its hours say.
+ */
+export function openNow(hours: unknown, now = new Date(), closedOn?: string | null): OpenNow {
+  if (closedOn && closedOn === new Date(now.getTime() - 5 * 3600000).toISOString().slice(0, 10)) return { state: 'closed' }
   const h = parseHours(hours)
   if (!h) return { state: 'unknown' }
   const s = openState(h, now)

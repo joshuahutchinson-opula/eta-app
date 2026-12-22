@@ -6,6 +6,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
+import { requireAdminReason } from '@/lib/admin'
 import { canEditQuest, checkQuest, questSchema, QuestError } from '@/lib/quest-admin'
 import { parseBody } from '@/lib/validate'
 
@@ -18,6 +19,7 @@ async function load(id: string) {
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
   const auth = await requireUser(request)
   if (!auth.ok) return auth.response
+  if (auth.user.role === 'ADMIN') { const refused = await requireAdminReason(request, auth.user, { targetType: 'Quest' }); if (refused) return refused }
   const quest = await load(params.id)
   if (!quest) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (!(await canEditQuest(auth.user, quest))) return NextResponse.json({ error: 'You can’t edit this quest', code: 'FORBIDDEN' }, { status: 403 })
@@ -68,6 +70,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
   const auth = await requireUser(request)
   if (!auth.ok) return auth.response
+  if (auth.user.role === 'ADMIN') { const refused = await requireAdminReason(request, auth.user, { targetType: 'Quest' }); if (refused) return refused }
   const quest = await load(params.id)
   if (!quest) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (!(await canEditQuest(auth.user, quest))) return NextResponse.json({ error: 'You can’t edit this quest', code: 'FORBIDDEN' }, { status: 403 })

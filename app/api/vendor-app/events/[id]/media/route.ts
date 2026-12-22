@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { canActForVendor, requireUser } from '@/lib/auth-server'
+import { requireAdminReason } from '@/lib/admin'
 import { httpsUrl, parseBody, z } from '@/lib/validate'
 
 export const dynamic = 'force-dynamic'
@@ -25,9 +26,13 @@ async function access(request: Request, id: string) {
   if (!auth.ok) return auth
   const ev = await prisma.event.findUnique({ where: { id }, select: { id: true, vendorId: true, partnerProperty: { select: { ownerId: true } } } })
   if (!ev) return { ok: false as const, response: NextResponse.json({ error: 'Not found', code: 'NOT_FOUND' }, { status: 404 }) }
-  const allowed = auth.user.role === 'ADMIN'
-    || (auth.user.role === 'VENDOR' && ev.partnerProperty?.ownerId === auth.user.id)
+  const own = (auth.user.role === 'VENDOR' && ev.partnerProperty?.ownerId === auth.user.id)
     || (await canActForVendor(auth.user, ev.vendorId))
+  if (!own && auth.user.role === 'ADMIN') {
+    const refused = await requireAdminReason(request, auth.user, { targetType: 'Event', targetId: ev.id })
+    if (refused) return { ok: false as const, response: refused }
+  }
+  const allowed = own || auth.user.role === 'ADMIN'
   if (!allowed) return { ok: false as const, response: NextResponse.json({ error: 'Only the promoter or an ETA admin can do that', code: 'FORBIDDEN' }, { status: 403 }) }
   return { ok: true as const, id: ev.id }
 }

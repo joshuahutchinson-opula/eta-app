@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { cantBookReason, notAvailable } from '@/lib/biz'
 import { EARN } from '@/lib/earn-config'
 import { atLeast } from '@/lib/rewardTiers'
 import { requireUser } from '@/lib/auth-server'
@@ -55,8 +56,11 @@ export async function POST(request: Request) {
   try {
     const exp = b.experienceId ? await prisma.experience.findUnique({ where: { id: b.experienceId }, select: { price: true } }) : null
     if (b.experienceId && !exp) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    if (b.vendorId && !(await prisma.vendor.findUnique({ where: { id: b.vendorId }, select: { id: true } }))) {
-      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (b.vendorId) {
+      const v = await prisma.vendor.findUnique({ where: { id: b.vendorId }, select: { name: true, state: true, closedOn: true } })
+      if (!v) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+      const why = cantBookReason(v)
+      if (why) return notAvailable(why)
     }
     const price = priceBreakdown(exp?.price ?? 0, b.partySize)
     const booking = await prisma.booking.create({

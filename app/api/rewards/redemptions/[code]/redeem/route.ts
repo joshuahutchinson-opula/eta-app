@@ -16,7 +16,7 @@ export async function POST(request: Request, { params }: { params: { code: strin
   if (!parsed.ok) return parsed.response
   const { vendorId, scanned, spendAmount } = parsed.data
   try {
-    if (!(await canActForVendor(auth.user, vendorId))) return NextResponse.json({ error: 'Only the vendor or an ETA admin can do that' }, { status: 403 })
+    if (!(await canActForVendor(auth.user, vendorId, 'take_payments'))) return NextResponse.json({ error: 'Only the vendor or an ETA admin can do that' }, { status: 403 })
     return NextResponse.json(await confirmVoucher({ vendorId, scanned: scanned ?? params.code, confirmedById: auth.user.id, spendAmount }))
   } catch (error) {
     if (error instanceof VoucherError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status })

@@ -25,10 +25,8 @@ const schema = z.object({
 })
 
 async function admin(request: Request) {
-  const auth = await requireUser(request)
-  if (!auth.ok) return auth
-  if (auth.user.role !== 'ADMIN') return { ok: false as const, response: NextResponse.json({ error: 'Only ETA admins can do that', code: 'FORBIDDEN' }, { status: 403 }) }
-  return auth
+  // Admin only; changes need a written reason and are logged (lib/admin.ts).
+  return requireUser(request, { role: 'ADMIN' })
 }
 
 export async function GET(request: Request) {

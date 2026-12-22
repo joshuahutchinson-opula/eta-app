@@ -5,6 +5,7 @@
 // The vendor answers through PATCH /api/reservations/[id] (vendor app).
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { cantBookReason, notAvailable } from '@/lib/biz'
 import { requireUser } from '@/lib/auth-server'
 import { jamaicaDateTime } from '@/lib/pricing'
 import { dateOnly, hhmm, id, parseBody, text, z } from '@/lib/validate'
@@ -45,8 +46,10 @@ export async function POST(request: Request) {
   const date = jamaicaDateTime(parsed.data.date, time)
   if (!date || date.getTime() < Date.now()) return NextResponse.json({ error: 'Pick a time that hasn’t passed' }, { status: 400 })
   try {
-    const vendor = await prisma.vendor.findUnique({ where: { id: vendorId }, select: { acceptsReservations: true } })
+    const vendor = await prisma.vendor.findUnique({ where: { id: vendorId }, select: { acceptsReservations: true, name: true, state: true, closedOn: true } })
     if (!vendor) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const why = cantBookReason(vendor, date)
+    if (why) return notAvailable(why)
     if (!vendor.acceptsReservations) return NextResponse.json({ error: 'This spot doesn’t take reservations' }, { status: 409 })
     const row = await prisma.reservationRequest.create({ data: { vendorId, userId: auth.user.id, date, time, partySize, note: note || null } })
     await notifyVendorOfReservation(row.id)

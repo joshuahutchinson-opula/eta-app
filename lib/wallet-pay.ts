@@ -10,7 +10,7 @@ export class WalletError extends Error {}
 
 export async function payFromWallet(
   tx: TxClient,
-  input: { userId: string; amount: number; fees?: number; tip?: number; description: string; bookingId?: string; vendorId?: string | null }
+  input: { userId: string; amount: number; fees?: number; tip?: number; description: string; bookingId?: string; vendorId?: string | null; staffId?: string | null; billId?: string | null }
 ) {
   // Conditional decrement, so two payments racing can't overdraw the wallet.
   const debited = await tx.user.updateMany({
@@ -29,7 +29,9 @@ export async function payFromWallet(
       type: 'PAYMENT',
       status: 'COMPLETED',
       bookingId: input.bookingId,
-      vendorId: input.vendorId ?? null
+      vendorId: input.vendorId ?? null,
+      staffId: input.staffId ?? null,
+      billId: input.billId ?? null
     }
   })
 }

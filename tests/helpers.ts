@@ -49,7 +49,7 @@ export async function signIn(user: { id: string; role: 'EXPLORER' | 'VENDOR' | '
   return createSession(user, null, { deviceId })
 }
 
-export async function makeVendor(o: { name?: string; adultOnly?: boolean; ownerId?: string; category?: string } = {}) {
+export async function makeVendor(o: { name?: string; adultOnly?: boolean; ownerId?: string; category?: string; state?: 'APPLIED' | 'APPROVED' | 'LIVE' | 'PAUSED' | 'DECLINED' | 'REMOVED' } = {}) {
   const v = await prisma.vendor.create({
     data: {
       name: o.name ?? `Test Vendor ${uid()}`,
@@ -62,6 +62,7 @@ export async function makeVendor(o: { name?: string; adultOnly?: boolean; ownerI
       priceRange: '$$',
       adultOnly: o.adultOnly ?? false,
       visibleInMarketplace: true,
+      state: o.state ?? 'LIVE',
     },
   })
   if (o.ownerId) await prisma.businessMember.create({ data: { vendorId: v.id, userId: o.ownerId, role: 'OWNER', canSeeMoney: true } })
@@ -115,3 +116,18 @@ export function lastCodeTo(to: string): string {
   if (!code) throw new Error(`No code emailed to ${to}`)
   return code
 }
+
+/** Adds someone to a business's team. */
+export async function addMember(vendorId: string, userId: string, role: 'OWNER' | 'MANAGER' | 'STAFF' | 'DOOR', o: { refundLimitCents?: number; canSeeMoney?: boolean } = {}) {
+  return prisma.businessMember.create({ data: { vendorId, userId, role, refundLimitCents: o.refundLimitCents ?? null, canSeeMoney: o.canSeeMoney ?? false } })
+}
+
+/** Runs fn with PAYMENTS_LIVE on (real-money routes are off by default). */
+export async function withPaymentsLive<T>(fn: () => Promise<T>): Promise<T> {
+  const before = process.env.PAYMENTS_LIVE
+  process.env.PAYMENTS_LIVE = 'true'
+  try { return await fn() } finally { process.env.PAYMENTS_LIVE = before }
+}
+
+/** The X-Admin-Reason header an admin sends with every change. */
+export const reason = (text = 'Checked by phone with the owner') => ({ 'x-admin-reason': encodeURIComponent(text) })
