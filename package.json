@@ -10,7 +10,11 @@
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "mock:remove": "tsx scripts/remove-mock-data.ts",
-    "locations:suggest": "tsx scripts/suggest-vendor-locations.ts"
+    "locations:suggest": "tsx scripts/suggest-vendor-locations.ts",
+    "test": "vitest run",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "spec:status": "tsx scripts/spec-status.ts",
+    "spec:gen": "tsx scripts/gen-spec-tests.ts"
   },
   "dependencies": {
     "@prisma/client": "5.10.0",
@@ -37,6 +41,7 @@
     "@types/web-push": "^3.6.4",
     "prisma": "5.10.0",
     "tsx": "^4.7.0",
-    "typescript": "5.3.3"
+    "typescript": "5.3.3",
+    "vitest": "^2.1.9"
   }
 }

@@ -12,3 +12,4 @@ node_modules
 # Visual Studio
 .vs/
 
+.vitest-status.json
