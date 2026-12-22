@@ -10,9 +10,9 @@
 //      log-out (CLEAR_USER).
 // Everything else passes straight through to the network.
 
-const TRIP_CACHE = 'eta-trip-v1' // also the arrival flow, cached during the countdown
-const USER_CACHE = 'eta-user-v1'
-const STATIC_CACHE = 'eta-static-v1'
+const TRIP_CACHE = 'eta-trip-v2' // also the arrival flow, cached during the countdown
+const USER_CACHE = 'eta-user-v2'
+const STATIC_CACHE = 'eta-static-v2'
 const STATIC_LIMIT = 200
 
 self.addEventListener('install', () => self.skipWaiting())

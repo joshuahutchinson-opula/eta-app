@@ -2,10 +2,14 @@
 // prisma/photo-spots.ts (location, description, best time) and
 // prisma/photo-spot-media.ts (cover, gallery, videos) without reseeding.
 // Updates spots by name and creates any that are missing; never deletes.
+// Seed script: refuses to run against production (prisma/seed-guard.ts).
 // Run: npx tsx scripts/sync-photo-spot-media.ts
 import { PrismaClient } from '@prisma/client'
 import { PHOTO_SPOTS } from '../prisma/photo-spots'
 import { PHOTO_SPOT_MEDIA } from '../prisma/photo-spot-media'
+import { refuseInProduction } from '../prisma/seed-guard'
+
+refuseInProduction('sync-photo-spot-media')
 
 const prisma = new PrismaClient()
 
