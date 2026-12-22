@@ -110,6 +110,9 @@ model User {
   avatarUrl      String?
   bio            String?
   homeCountry    String?
+  // Which currency the app shows (Spec 1): JMD for locals, USD for everyone
+  // else, changeable in Profile. Stored amounts are always cents.
+  currency       String   @default("USD")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -1494,12 +1497,29 @@ model SearchLog {
   @@index([createdAt])
 }
 
-// Cached daily FX rate (lib/exchange-rate.ts). id is the pair, e.g. USD_JMD.
-model ExchangeRate {
-  id        String   @id
-  rate      Float
+// The day's exchange rate (lib/money.ts, lib/exchange-rate.ts): one row per
+// pair per Jamaica day. rateMicro is the rate x 1,000,000 as a whole number,
+// so conversions stay in integer cents (157.25 -> 157250000).
+model FxRate {
+  id        String   @id @default(cuid())
+  base      String
+  quote     String
+  day       String // YYYY-MM-DD, Jamaica time
+  rateMicro Int
   source    String
-  fetchedAt DateTime
+  fetchedAt DateTime @default(now())
+
+  @@unique([base, quote, day])
+}
+
+// Settings the specs name (lib/settings.ts): one JSON row per group
+// (fees, wallet, points, payouts, referrals, bookings, trips, tickets,
+// accounts, business). Edited by admins; every change records who.
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String
 }
 
 // ---------- Growth: partners, Instagram, trip recaps ----------
@@ -1564,7 +1584,7 @@ model HostPick {
 }
 
 // A vetted transfer a transport vendor offers from an airport (arrival flow).
-// Fixed price: baseFare + perKm × the distance to the stay.
+// Fixed price: baseFare + perKm x the distance to the stay.
 model TransferService {
   id           String   @id @default(cuid())
   // Airport code it serves (MBJ, KIN, OCJ, NEG).

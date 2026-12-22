@@ -5,7 +5,7 @@
 //          instagramHandle?, whatsappNumber?, notifyWhatsapp?,
 //          tripStart?, tripEnd? (YYYY-MM-DD, Jamaica days),
 //          stayName?, stayCity?, stayAccommodationId?, stayLat?, stayLng?,
-//          travelerType? ("LOCAL" | "VISITOR"),
+//          travelerType? ("LOCAL" | "VISITOR"), currency? ("USD" | "JMD"),
 //          cruisePort?, cruiseDay?, cruiseAllAboardAt? (lib/stage.ts) } → updated user.
 // DELETE { confirm: "DELETE" } → delete the account: personal data is
 //          removed or anonymised (see lib/account.ts) and every session ends.
@@ -82,6 +82,8 @@ const schema = z.object({
   stayLat: z.number().finite().min(-90).max(90).nullable(),
   stayLng: z.number().finite().min(-180).max(180).nullable(),
   travelerType: z.enum(['LOCAL', 'VISITOR']).nullable(),
+  // The currency the app shows (Spec 1). Defaults to JMD for locals.
+  currency: z.enum(['USD', 'JMD']),
   cruisePort: z.enum(['OCHO_RIOS', 'FALMOUTH', 'MONTEGO_BAY']).nullable(),
   cruiseDay: dateOnly.nullable(),
   cruiseAllAboardAt: z.string().datetime().nullable()
@@ -112,8 +114,11 @@ export async function PUT(request: Request) {
       : null
     const sameTime = (a: Date | null | undefined, b: Date | null | undefined) => (a?.getTime() ?? null) === (b?.getTime() ?? null)
     const datesChanged = Boolean(before) && !((start === undefined || sameTime(start, before!.tripStart)) && (end === undefined || sameTime(end, before!.tripEnd)))
+    // Saying where they live sets the default currency, unless they pick one.
+    const currencyDefault = rest.currency === undefined && rest.travelerType ? { currency: rest.travelerType === 'LOCAL' ? 'JMD' : 'USD' } : {}
     const data = {
       ...rest,
+      ...currencyDefault,
       ...(start !== undefined ? { tripStart: start } : {}),
       ...(end !== undefined ? { tripEnd: end } : {}),
       ...(stayCity !== undefined ? { stayCity: stayCity as never } : {}),

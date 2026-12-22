@@ -19,7 +19,7 @@ import { authHeaders as authHeadersFor } from '@/lib/api-client'
 import { getTierForPoints } from '@/lib/rewardTiers'
 import { alertsEnabled, disableAlerts, enableAlerts, pushSupported, refreshAlertLocation, syncAlerts } from '@/lib/alerts-client'
 import { apiJson, authHeaders, uploadPhoto } from '@/lib/api-client'
-import { useCurrency } from '@/lib/currency'
+import { syncCurrencyFromAccount, useCurrency } from '@/lib/currency'
 import { LANGS, LANG_NAMES } from '@/lib/i18n'
 import Price from '@/components/Price'
 import VerifyEmailBanner from '@/components/VerifyEmailBanner'
@@ -87,6 +87,7 @@ export default function ProfilePage() {
           if (data?.user) {
             setCurrentUser(data.user)
             setUser(data.user)
+            syncCurrencyFromAccount((data.user as { currency?: string }).currency)
             setEmergency({ name: data.user.emergencyContactName ?? '', phone: data.user.emergencyContactPhone ?? '' })
             setWhatsapp({ number: data.user.whatsappNumber ?? '', on: Boolean(data.user.notifyWhatsapp) })
           }
