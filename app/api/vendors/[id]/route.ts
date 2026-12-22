@@ -10,6 +10,8 @@ import { popularTimes } from '@/lib/popular-times'
 import { approvedMentionStories } from '@/lib/instagram'
 import { boostEndsIn, boostLive, jamaicaClock } from '@/lib/boosts'
 import { capsLeft } from '@/lib/vouchers'
+import { adultGate } from '@/lib/adult'
+import { maskPeople } from '@/lib/privacy'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,6 +34,8 @@ export async function GET(request: Request, { params }: { params: { id: string }
       }
     })
     if (!vendor) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const gate = await adultGate(request, vendor.adultOnly)
+    if (gate) return gate
 
     const reviewCount = vendor.reviews.length
     const rating = reviewCount > 0
@@ -49,10 +53,10 @@ export async function GET(request: Request, { params }: { params: { id: string }
     const perks = await Promise.all(rewardVendors.map(async ({ reward: r }) => ({ id: r.id, name: r.name, description: r.description, cost: r.cost, icon: r.icon, leftToday: (await capsLeft(r)).today })))
     const experiences = Array.from(new Map(experienceStops.map(s => [s.experience.id, s.experience])).values())
     const igStories = await approvedMentionStories({ vendorId: vendor.id })
-    return NextResponse.json({
+    return NextResponse.json(maskPeople({
       ...rest,
       stories: [...rest.stories, ...igStories],
-      reviews: rest.reviews.map(r => ({ ...r, user: { name: r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl } })),
+      reviews: rest.reviews.map(r => ({ ...r, user: { name: r.user.name, avatarUrl: r.user.avatarUrl } })),
       experiences,
       perks,
       quietHours,
@@ -61,7 +65,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
       popularTimes: await popularTimes(vendor.id),
       // Real QR check-ins in the last two hours, hidden under 3 (lib/here-now.ts).
       whoThere: await hereNowFor(vendor.id)
-    })
+    }))
   } catch (error) {
     console.error('Error fetching vendor:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
@@ -124,7 +128,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (!before.live && vendor.live) {
       await notifyVendorLive(vendor.id).catch(err => console.error('Live alert failed:', err))
     }
-    return NextResponse.json(vendor)
+    return NextResponse.json(maskPeople(vendor))
   } catch (error) {
     console.error('Error updating vendor:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
@@ -136,7 +140,7 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   if (!auth.ok) return auth.response
   try {
     await prisma.vendor.delete({ where: { id: params.id } })
-    return NextResponse.json({ success: true })
+    return NextResponse.json(maskPeople({ success: true }))
   } catch (error) {
     console.error('Error deleting vendor:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })

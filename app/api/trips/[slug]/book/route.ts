@@ -31,7 +31,7 @@ const schema = z.object({
 // split, just the owner's share; the rest of the crew pays theirs through
 // /pay-share.
 export async function POST(request: Request, { params }: { params: { slug: string } }) {
-  const auth = await requireUser(request, { verified: true, message: 'Log in to book this trip' })
+  const auth = await requireUser(request, { verified: true, phone: true, notPaused: true, message: 'Log in to book this trip' })
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response

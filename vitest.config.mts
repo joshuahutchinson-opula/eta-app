@@ -15,6 +15,6 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 20000,
     hookTimeout: 60000,
-    env: { DATABASE_URL: TEST_DB, TEST_DATABASE_URL: TEST_DB, NODE_ENV: 'test', JWT_SECRET: 'test-secret', PAYMENTS_LIVE: 'false' },
+    env: { DATABASE_URL: TEST_DB, TEST_DATABASE_URL: TEST_DB, NODE_ENV: 'test', JWT_SECRET: 'test-secret', PAYMENTS_LIVE: 'false', EMAIL_API_KEY: 'test', NEXT_PUBLIC_SITE_URL: 'https://eta.test' },
   },
 })

@@ -11,7 +11,7 @@ import { parseBody, text, z } from '@/lib/validate'
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request, { params }: { params: { slug: string } }) {
-  const auth = await requireUser(request, { message: 'Log in to join this trip' })
+  const auth = await requireUser(request, { verified: true, message: 'Log in to join this trip' })
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, z.object({ invite: z.string().min(8).max(64), name: text(40).optional() }))
   if (!parsed.ok) return parsed.response

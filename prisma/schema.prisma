@@ -110,6 +110,29 @@ model User {
   avatarUrl      String?
   bio            String?
   homeCountry    String?
+  // ---- Accounts (Spec 6) ----
+  // Phone verified by SMS/WhatsApp code (lib/phone-verify.ts). Needed to top
+  // up, pay, earn or use points and invite friends.
+  phoneVerifiedAt       DateTime?
+  // One-time age check ("Are you 18 or over?" with date of birth), YYYY-MM-DD.
+  dateOfBirth           String?
+  ageConfirmedAt        DateTime?
+  // ID check by the ID provider (lib/id-verify.ts). Only the result is kept:
+  // verified, date of birth and the photo for the Verified 18+ badge.
+  idVerifiedAt          DateTime?
+  idPhotoUrl            String?
+  idCheckRef            String?
+  idPromptSnoozedUntil  DateTime?
+  // Paused by fraud signals (Spec 1) or "This wasn't me": can browse, use
+  // free bookings and scan tickets, but can't top up, pay or redeem.
+  pausedAt              DateTime?
+  pausedReason          String?
+  // Refunds to a new card are held until this time after an email or phone change.
+  contactChangedAt      DateTime?
+  // Close account: hidden and signed out at once; personal details wiped
+  // 30 days later (wipedAt). Signing in before then reopens it.
+  closedAt              DateTime?
+  wipedAt               DateTime?
   // Which currency the app shows (Spec 1): JMD for locals, USD for everyone
   // else, changeable in Profile. Stored amounts are always cents.
   currency       String   @default("USD")
@@ -236,6 +259,12 @@ model User {
   donations          Donation[]
   userBadges         UserBadge[]
   fraudAlerts        FraudAlert[]
+  sessions           Session[]
+  passkeys           Passkey[]
+  phoneChecks        PhoneCheck[]
+  businessRoles      BusinessMember[]    @relation("BusinessMemberUser")
+  supportCases       SupportCase[]
+  dataExports        DataExport[]
 
   @@index([instagramHandle])
 }
@@ -315,6 +344,8 @@ model Vendor {
   // Placeholder listing from the seed, not a real vetted vendor.
   // scripts/remove-mock-data.ts deletes everything flagged this way.
   isMock               Boolean              @default(false)
+  // 18+ (rum bars, adult-only experiences): shown only to adults (Spec 6).
+  adultOnly            Boolean              @default(false)
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
   ownerId              String?
@@ -335,6 +366,7 @@ model Vendor {
   bookings            Booking[]
   discoveries         Discovery[]
   flashDeals          FlashDeal[]
+  members             BusinessMember[]
   tripStops           TripStop[]
   instagramMentions   InstagramMention[]
   taggedStories       Story[]              @relation("StoryPlace")
@@ -1053,6 +1085,8 @@ model Event {
   ticketCapacity Int?
   city           City
   isMock         Boolean   @default(false)
+  // 18+ event: date of birth asked before the first ticket; ID checked at the door.
+  adultOnly      Boolean   @default(false)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -2117,4 +2151,128 @@ model MomentPick {
   createdBy    User?       @relation("MomentPickAuthor", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([city, active])
+}
+
+
+// ---------- Accounts (Spec 6) ----------
+
+// One signed-in phone. The session token names it (sid), so signing a phone
+// out stops it at once. Sessions last 90 days from last use (settings).
+model Session {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Random id the app keeps on the phone, to tell a new phone from a known one.
+  deviceId   String?
+  device     String
+  ip         String?
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  revokedWhy String?
+
+  @@index([userId, revokedAt])
+}
+
+// 6-digit codes sent by email: signing in, changing email, confirming a
+// money action without Face ID. Only the hash is stored.
+model EmailCode {
+  id        String    @id @default(cuid())
+  email     String
+  purpose   String // SIGN_IN | CHANGE_EMAIL | STEP_UP
+  userId    String?
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email, purpose])
+}
+
+// 5 wrong codes lock that email (and purpose) for 15 minutes.
+model AuthLock {
+  key         String   @id
+  failures    Int      @default(0)
+  lockedUntil DateTime?
+  updatedAt   DateTime @updatedAt
+}
+
+// A phone number being verified: which channel was used and when.
+model PhoneCheck {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone      String
+  channel    String // sms | whatsapp | call
+  sentAt     DateTime  @default(now())
+  verifiedAt DateTime?
+
+  @@index([userId, phone])
+}
+
+// Face ID / fingerprint / phone passcode, as a passkey (WebAuthn).
+model Passkey {
+  id         String    @id // credential id, base64url
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey  Bytes
+  counter    Int       @default(0)
+  transports String[]
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+}
+
+// Support conversations that need a person (This wasn't me, ID unlock).
+model SupportCase {
+  id        String    @id @default(cuid())
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  kind      String // NOT_ME | ACCOUNT_UNLOCK | MERGE | OTHER
+  note      String?
+  status    String    @default("OPEN") // OPEN | CLOSED
+  createdAt DateTime  @default(now())
+  closedAt  DateTime?
+
+  @@index([status, createdAt])
+}
+
+// Download my data: built on request, emailed as a link, kept 30 days.
+model DataExport {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  data        Json
+  requestedAt DateTime  @default(now())
+  emailedAt   DateTime?
+}
+
+// ---------- Businesses (Spec 6 / Spec 7) ----------
+// A business profile is a Vendor row; people are linked to it here. One
+// person can be a guest in ETA and staff at a business with the same login.
+enum BusinessRole {
+  OWNER
+  MANAGER
+  STAFF
+  DOOR
+}
+
+model BusinessMember {
+  id               String       @id @default(cuid())
+  vendorId         String
+  vendor           Vendor       @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User         @relation("BusinessMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  role             BusinessRole
+  // Managers: the most they can refund (cents, USD), set by the owner.
+  refundLimitCents Int?
+  // Managers: can they see money and payouts (owner's choice).
+  canSeeMoney      Boolean      @default(false)
+  addedById        String?
+  createdAt        DateTime     @default(now())
+  removedAt        DateTime?
+
+  @@unique([vendorId, userId])
+  @@index([userId])
 }

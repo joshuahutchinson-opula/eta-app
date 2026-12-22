@@ -28,7 +28,7 @@ const schema = z.object({
 
 export async function POST(request: Request) {
   if (!paymentsLive()) return comingSoon()
-  const auth = await requireUser(request, { verified: true, message: 'Log in to book your ride' })
+  const auth = await requireUser(request, { verified: true, phone: true, notPaused: true, message: 'Log in to book your ride' })
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response

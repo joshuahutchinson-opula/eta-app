@@ -26,8 +26,15 @@ function provider(): 'resend' | 'postmark' {
   return process.env.EMAIL_API_KEY?.startsWith('re_') ? 'resend' : 'postmark'
 }
 
+/** Tests read sent emails here instead of sending them. */
+export const testOutbox: EmailMessage[] = []
+
 /** Sends one email. Never throws — a failed email must not fail the request that triggered it. */
 export async function send(msg: EmailMessage): Promise<boolean> {
+  if (process.env.NODE_ENV === 'test') {
+    testOutbox.push(msg)
+    return true
+  }
   if (!emailConfigured()) {
     console.log(`[email not configured] to=${msg.to} subject="${msg.subject}"\n${msg.text}`)
     return false
@@ -188,4 +195,41 @@ export function vendorInviteEmail(to: string, name: string, vendorName: string, 
       footer: 'Not expecting this? You can ignore this email.'
     })
   }
+}
+
+
+// ---------- Accounts (Spec 6) ----------
+
+export function signInCodeEmail(to: string, code: string, minutes: number): EmailMessage {
+  const { html, text } = layout({ heading: `${code} is your ETA code`, lines: [`Enter this code in ETA to continue. It works once, for ${minutes} minutes.`, 'If you didn’t ask for it, you can ignore this email.'] })
+  return { to, subject: `${code} is your ETA code`, html, text }
+}
+
+export function newSignInEmail(to: string, device: string, when: string, notMeUrl: string): EmailMessage {
+  const { html, text } = layout({
+    heading: 'New sign-in to your ETA account',
+    lines: [`Someone signed in on ${device}, ${when}.`, 'If this was you, there’s nothing to do.'],
+    button: { label: 'This wasn’t me', url: notMeUrl },
+  })
+  return { to, subject: `New sign-in on ${device}`, html, text }
+}
+
+export function signedOutOldestEmail(to: string, device: string): EmailMessage {
+  const { html, text } = layout({ heading: 'We signed out an old phone', lines: [`You’re signed in on more phones than ETA allows, so we signed out the one used longest ago (${device}).`] })
+  return { to, subject: 'We signed out an old phone', html, text }
+}
+
+export function contactChangedEmail(to: string, what: 'email' | 'phone', masked: string): EmailMessage {
+  const { html, text } = layout({ heading: `Your ETA ${what} was changed`, lines: [`Your account’s ${what} is now ${masked}.`, 'If you didn’t do this, reply to this email or open ETA → Settings → Sign-in and security.'] })
+  return { to, subject: `Your ETA ${what} was changed`, html, text }
+}
+
+export function dataExportEmail(to: string, url: string): EmailMessage {
+  const { html, text } = layout({ heading: 'Your ETA data is ready', lines: ['Here’s a copy of everything ETA holds about your account: trips, bookings, tickets, payments and points.', 'The link works for 30 days while you’re signed in.'], button: { label: 'Download my data', url } })
+  return { to, subject: 'Your ETA data is ready', html, text }
+}
+
+export function accountClosedEmail(to: string, wipeDate: string): EmailMessage {
+  const { html, text } = layout({ heading: 'Your ETA account is closed', lines: [`Your wallet has been refunded and your bookings cancelled. Your details will be wiped on ${wipeDate}.`, 'Changed your mind? Sign in before then to reopen your account with its points and trips.'] })
+  return { to, subject: 'Your ETA account is closed', html, text }
 }

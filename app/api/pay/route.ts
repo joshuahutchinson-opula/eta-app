@@ -28,7 +28,7 @@ const schema = z.object({
 const cents = (n: number) => Math.round(n * 100) / 100
 
 export async function POST(request: Request) {
-  const auth = await requireUser(request, { message: 'Log in to pay' })
+  const auth = await requireUser(request, { phone: true, notPaused: true, message: 'Log in to pay' })
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response

@@ -16,7 +16,7 @@ class ShareError extends Error {}
 
 export async function POST(request: Request, { params }: { params: { slug: string } }) {
   if (!paymentsLive()) return comingSoon()
-  const auth = await requireUser(request, { verified: true, message: 'Log in to pay your share' })
+  const auth = await requireUser(request, { verified: true, phone: true, notPaused: true, message: 'Log in to pay your share' })
   if (!auth.ok) return auth.response
   try {
     const trip = await prisma.trip.findUnique({ where: { slug: params.slug }, include: { experience: { select: { name: true } } } })

@@ -4,7 +4,8 @@
 import bcrypt from 'bcryptjs'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { publicUser, signSession } from '@/lib/auth-server'
+import { publicUser } from '@/lib/auth-server'
+import { createSession } from '@/lib/sessions'
 import { hashToken } from '@/lib/auth-tokens'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
 import { parseBody, z } from '@/lib/validate'
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
         data: { password: hash, tokenVersion: { increment: 1 }, emailVerifiedAt: u.emailVerifiedAt ?? new Date() }
       })
     })
-    return NextResponse.json({ token: signSession(user), user: publicUser(user) })
+    return NextResponse.json({ token: await createSession(user, request), user: publicUser(user) })
   } catch (error) {
     console.error('Password reset failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })

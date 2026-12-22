@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { userIdFromRequest } from '@/lib/auth-server'
 import { ticketsLeft } from '@/lib/tickets'
+import { adultGate } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,6 +16,8 @@ export async function GET(request: Request, { params }: { params: { id: string }
       include: { vendor: { select: { id: true, name: true, images: true } }, _count: { select: { interests: true } } }
     })
     if (!event) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const gate = await adultGate(request, event.adultOnly)
+    if (gate) return gate
     const mine = userId ? await prisma.eventInterest.findUnique({ where: { eventId_userId: { eventId: event.id, userId } }, select: { id: true } }) : null
     const { _count, ...rest } = event
     return NextResponse.json({

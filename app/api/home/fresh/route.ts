@@ -3,10 +3,11 @@
 import { NextResponse } from 'next/server'
 import { whatsNew } from '@/lib/home'
 import { parseCity } from '@/lib/regions'
+import { withViewer } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const q = new URL(request.url).searchParams
   const since = new Date(q.get('since') ?? '')
   if (isNaN(since.getTime())) return NextResponse.json({ stories: 0, events: 0 })
@@ -16,4 +17,9 @@ export async function GET(request: Request) {
     console.error('Whats new failed:', error)
     return NextResponse.json({ stories: 0, events: 0 })
   }
+}
+
+/** 18+ places and events are listed only to adults (lib/adult.ts). */
+export async function GET(request: Request) {
+  return withViewer(request, () => handleGET(request))
 }

@@ -1,0 +1,117 @@
+// Test helpers: make people and businesses in the test database, sign them
+// in (a real Session row and token), and call route handlers directly.
+import { randomUUID } from 'node:crypto'
+import { prisma } from '@/lib/prisma'
+import { createSession } from '@/lib/sessions'
+import { testOutbox } from '@/lib/email'
+
+export const uid = () => randomUUID().slice(0, 8)
+
+export interface MakeUser {
+  name?: string
+  email?: string
+  emailVerified?: boolean
+  phoneVerified?: boolean
+  role?: 'EXPLORER' | 'ADMIN'
+  wallet?: number
+  dateOfBirth?: string
+  ageConfirmed?: boolean
+  idVerified?: boolean
+  paused?: boolean
+  password?: string
+  travelerType?: 'LOCAL' | 'VISITOR'
+}
+
+export async function makeUser(o: MakeUser = {}) {
+  const id = uid()
+  return prisma.user.create({
+    data: {
+      name: o.name ?? `Test Person${id}`,
+      email: o.email ?? `t-${id}@example.test`,
+      role: o.role ?? 'EXPLORER',
+      emailVerifiedAt: o.emailVerified === false ? null : new Date(),
+      phone: o.phoneVerified ? `+1876${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}` : null,
+      phoneVerifiedAt: o.phoneVerified ? new Date() : null,
+      walletBalance: o.wallet ?? 0,
+      dateOfBirth: o.dateOfBirth ?? null,
+      ageConfirmedAt: o.ageConfirmed || o.idVerified ? new Date() : null,
+      idVerifiedAt: o.idVerified ? new Date() : null,
+      idPhotoUrl: o.idVerified ? 'https://img.example.test/face.jpg' : null,
+      pausedAt: o.paused ? new Date() : null,
+      password: o.password ?? null,
+      travelerType: o.travelerType ?? 'VISITOR',
+    },
+  })
+}
+
+/** Signs the user in on a (new) phone; returns the bearer token. */
+export async function signIn(user: { id: string; role: 'EXPLORER' | 'VENDOR' | 'ADMIN'; tokenVersion: number; email: string }, deviceId: string = uid()) {
+  return createSession(user, null, { deviceId })
+}
+
+export async function makeVendor(o: { name?: string; adultOnly?: boolean; ownerId?: string; category?: string } = {}) {
+  const v = await prisma.vendor.create({
+    data: {
+      name: o.name ?? `Test Vendor ${uid()}`,
+      category: (o.category ?? 'FOOD') as never,
+      city: 'NEGRIL',
+      description: 'A test vendor',
+      neighborhood: 'West End',
+      lat: 18.27,
+      lng: -78.36,
+      priceRange: '$$',
+      adultOnly: o.adultOnly ?? false,
+      visibleInMarketplace: true,
+    },
+  })
+  if (o.ownerId) await prisma.businessMember.create({ data: { vendorId: v.id, userId: o.ownerId, role: 'OWNER', canSeeMoney: true } })
+  return v
+}
+
+export async function makeEvent(o: { title?: string; adultOnly?: boolean; startAt?: Date; vendorId?: string } = {}) {
+  return prisma.event.create({
+    data: {
+      title: o.title ?? `Test Event ${uid()}`,
+      promoterName: 'Test Promoter',
+      description: 'A test event',
+      startAt: o.startAt ?? new Date(Date.now() + 5 * 86_400_000),
+      venueName: 'Test Venue',
+      city: 'NEGRIL',
+      adultOnly: o.adultOnly ?? false,
+      vendorId: o.vendorId ?? null,
+    } as never,
+  })
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Handler = (req: Request, ctx: any) => Promise<Response> | Response
+
+/** Calls a route handler like Next would. */
+export async function call(handler: Handler, opts: { method?: string; url?: string; body?: unknown; token?: string | null; headers?: Record<string, string>; params?: Record<string, string> } = {}) {
+  const headers: Record<string, string> = { ...(opts.headers ?? {}) }
+  if (opts.token) headers.authorization = `Bearer ${opts.token}`
+  if (opts.body !== undefined) headers['content-type'] = 'application/json'
+  const req = new Request(opts.url ?? 'http://localhost/api/test', {
+    method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+  })
+  const res = await handler(req, { params: opts.params ?? {} })
+  const text = await res.text()
+  let json: any = null
+  try { json = JSON.parse(text) } catch { json = text }
+  return { status: res.status, json, headers: res.headers }
+}
+
+/** The last email sent to an address (tests capture email instead of sending). */
+export function lastEmailTo(to: string) {
+  return [...testOutbox].reverse().find(m => m.to.toLowerCase() === to.toLowerCase()) ?? null
+}
+
+/** The 6-digit code in the last email to an address. */
+export function lastCodeTo(to: string): string {
+  const m = lastEmailTo(to)
+  const code = m?.subject.match(/\b(\d{6})\b/)?.[1]
+  if (!code) throw new Error(`No code emailed to ${to}`)
+  return code
+}

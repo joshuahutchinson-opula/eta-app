@@ -314,6 +314,8 @@ export default function ProfilePage() {
     { label: t('m.profile.notifications'), icon: 'bell', href: '/notifications' },
     { label: t('m.profile.saved'), icon: 'heart', href: '/saved' },
     { label: t('m.profile.rewards'), icon: 'gift', href: '/rewards' },
+    { label: 'Sign-in and security', icon: 'lock', href: '/account/security' },
+    { label: 'Privacy', icon: 'shield', href: '/account/privacy' },
     { label: t('m.profile.settings'), icon: 'settings', onClick: openSettings }
   ]
 

@@ -7,12 +7,13 @@
 //          stayName?, stayCity?, stayAccommodationId?, stayLat?, stayLng?,
 //          travelerType? ("LOCAL" | "VISITOR"), currency? ("USD" | "JMD"),
 //          cruisePort?, cruiseDay?, cruiseAllAboardAt? (lib/stage.ts) } → updated user.
-// DELETE { confirm: "DELETE" } → delete the account: personal data is
-//          removed or anonymised (see lib/account.ts) and every session ends.
+// DELETE { confirm: "DELETE" } → close the account (Spec 6, lib/account.ts):
+//          needs X-Step-Up: close_account. Same as POST /api/account/close.
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { publicUser, requireUser } from '@/lib/auth-server'
-import { deleteAccount } from '@/lib/account'
+import { AccountError, closeAccount } from '@/lib/account'
+import { requireStepUp } from '@/lib/step-up'
 import { dateOnly, httpsUrl, parseBody, text, z } from '@/lib/validate'
 import { CITY_CODES } from '@/lib/regions'
 import { normalizeHandle } from '@/lib/instagram'
@@ -145,10 +146,12 @@ export async function DELETE(request: Request) {
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, z.object({ confirm: z.literal('DELETE') }))
   if (!parsed.ok) return NextResponse.json({ error: 'Confirm by sending { confirm: "DELETE" }' }, { status: 400 })
+  const step = requireStepUp(request, auth.user.id, 'close_account')
+  if (step) return step
   try {
-    await deleteAccount(auth.user.id)
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true, ...(await closeAccount(auth.user.id)) })
   } catch (error) {
+    if (error instanceof AccountError) return NextResponse.json({ error: error.message, code: error.code }, { status: 409 })
     console.error('Account deletion failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }

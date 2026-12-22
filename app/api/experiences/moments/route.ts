@@ -4,10 +4,11 @@
 import { NextResponse } from 'next/server'
 import { parseCity } from '@/lib/regions'
 import { momentsFor } from '@/lib/moments'
+import { withViewer } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const q = new URL(request.url).searchParams
   const city = parseCity(q.get('city'))
   const crew = Number(q.get('crew'))
@@ -22,4 +23,9 @@ export async function GET(request: Request) {
     console.error('Error building moments:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
+}
+
+/** 18+ places and events are listed only to adults (lib/adult.ts). */
+export async function GET(request: Request) {
+  return withViewer(request, () => handleGET(request))
 }

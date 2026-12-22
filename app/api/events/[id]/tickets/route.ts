@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic'
 class TicketError extends Error {}
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  const auth = await requireUser(request, { verified: true, message: 'Log in to get tickets' })
+  const auth = await requireUser(request, { verified: true, phone: true, notPaused: true, message: 'Log in to get tickets' })
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, z.object({ quantity: z.number().int().min(1).max(MAX_TICKETS_PER_ORDER) }))
   if (!parsed.ok) return parsed.response

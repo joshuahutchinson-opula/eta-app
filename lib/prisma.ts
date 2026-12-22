@@ -16,10 +16,34 @@ function isRetryable(err: unknown): boolean {
   )
 }
 
+// 18+ rows (Vendor.adultOnly, Event.adultOnly) are left out of list
+// queries made inside withViewer() for anyone not confirmed as an adult
+// (lib/adult.ts). Outside it (jobs, the business app, admin) nothing changes.
+function hideAdult(args: { where?: object } | undefined) {
+  // Loaded lazily: node:async_hooks only exists on the server.
+  const store = (globalThis as { __etaViewerStore?: { getStore(): { access: string } | undefined } }).__etaViewerStore
+  const ctx = store?.getStore()
+  if (!ctx || ctx.access === 'adult') return args
+  return { ...(args ?? {}), where: { AND: [args?.where ?? {}, { adultOnly: false }] } }
+}
+
 function createClient() {
   // The Railway database proxy drops connections intermittently; ride out
   // short blips instead of failing the whole page render.
   return new PrismaClient().$extends({
+    query: {
+      vendor: {
+        findMany: ({ args, query }) => query(hideAdult(args) as typeof args),
+        findFirst: ({ args, query }) => query(hideAdult(args) as typeof args),
+        count: ({ args, query }) => query(hideAdult(args) as typeof args),
+      },
+      event: {
+        findMany: ({ args, query }) => query(hideAdult(args) as typeof args),
+        findFirst: ({ args, query }) => query(hideAdult(args) as typeof args),
+        count: ({ args, query }) => query(hideAdult(args) as typeof args),
+      },
+    },
+  }).$extends({
     query: {
       async $allOperations({ args, query }) {
         for (let attempt = 0; ; attempt++) {

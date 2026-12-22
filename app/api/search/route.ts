@@ -8,12 +8,13 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { isCityCode } from '@/lib/regions'
 import { similarIds } from '@/lib/search'
+import { withViewer } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
 const VENDOR_SELECT = { id: true, name: true, category: true, neighborhood: true, city: true, images: true, isPremium: true, isTransport: true } as const
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const params = new URL(request.url).searchParams
   const q = (params.get('q') ?? '').trim().slice(0, 60)
   const city = params.get('city')
@@ -76,4 +77,9 @@ export async function GET(request: Request) {
     console.error('Search failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
+}
+
+/** 18+ places and events are listed only to adults (lib/adult.ts). */
+export async function GET(request: Request) {
+  return withViewer(request, () => handleGET(request))
 }

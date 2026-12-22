@@ -71,3 +71,28 @@ export async function getReferralSummary(userId: string) {
     friends: referrals.map(r => ({ name: r.referee.name.split(' ')[0], status: r.status, joinedAt: r.createdAt.toISOString() }))
   }
 }
+
+/**
+ * Links a Bring Your Crew code to an account (at sign-up, or added later in
+ * Profile). Spec 2: within referrals.lateCodeWithinDays of sign-up, before
+ * any spending, the first code applied wins, and you can't invite yourself.
+ * Stage 8 adds the remaining abuse checks.
+ */
+export async function applyReferralCode(userId: string, code: string): Promise<{ ok: boolean; reason?: string }> {
+  const { settings } = await import('@/lib/settings')
+  const r = await settings('referrals')
+  const referrer = await findReferrer(code)
+  if (!referrer) return { ok: false, reason: 'We can’t find that code' }
+  if (referrer.id === userId) return { ok: false, reason: 'That’s your own code' }
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true, referredById: true, referralJoin: { select: { id: true } } } })
+  if (!user) return { ok: false, reason: 'Account not found' }
+  if (user.referredById || user.referralJoin) return { ok: false, reason: 'A code is already on your account' }
+  if (Date.now() - user.createdAt.getTime() > r.lateCodeWithinDays * 86_400_000) return { ok: false, reason: `Codes have to be added within ${r.lateCodeWithinDays} days of signing up` }
+  const spent = await prisma.transaction.count({ where: { userId, type: 'PAYMENT', status: 'COMPLETED' } })
+  if (spent) return { ok: false, reason: 'Codes have to be added before your first purchase' }
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { referredById: referrer.id } }),
+    prisma.referral.create({ data: { referrerId: referrer.id, refereeId: userId } }),
+  ])
+  return { ok: true }
+}

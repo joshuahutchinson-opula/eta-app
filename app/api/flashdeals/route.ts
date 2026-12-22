@@ -4,11 +4,12 @@ import { notifyFlashDeal } from '@/lib/alerts'
 import { canActForVendor, requireUser } from '@/lib/auth-server'
 import { id, parseBody, text, z } from '@/lib/validate'
 import { listParams } from '@/lib/list-params'
+import { withViewer } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
 // GET ?city= | ?region=  ?limit= — active deals.
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const { cities, limit } = listParams(request.url)
   try {
     const flashDeals = await prisma.flashDeal.findMany({
@@ -68,4 +69,9 @@ export async function POST(request: Request) {
     console.error('Error creating flash deal:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
+}
+
+/** 18+ places and events are listed only to adults (lib/adult.ts). */
+export async function GET(request: Request) {
+  return withViewer(request, () => handleGET(request))
 }

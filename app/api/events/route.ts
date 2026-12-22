@@ -11,10 +11,11 @@ import { prisma } from '@/lib/prisma'
 import { isCityCode } from '@/lib/regions'
 import { EVENT_WINDOWS, windowRange, type EventWindow } from '@/lib/event-windows'
 import { jamaicaDayStart } from '@/lib/trip-dates'
+import { withViewer } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const params = new URL(request.url).searchParams
   const city = params.get('city')
   const ids = (params.get('ids') ?? '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 100)
@@ -52,4 +53,9 @@ export async function GET(request: Request) {
     console.error('Error fetching events:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
+}
+
+/** 18+ places and events are listed only to adults (lib/adult.ts). */
+export async function GET(request: Request) {
+  return withViewer(request, () => handleGET(request))
 }

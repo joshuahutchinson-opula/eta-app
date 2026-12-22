@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireUser(request, { message: 'Log in to join the trip' })
+  const auth = await requireUser(request, { verified: true, message: 'Log in to join the trip' })
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, z.object({ code: z.string().trim().min(6).max(16) }))
   if (!parsed.ok) return parsed.response

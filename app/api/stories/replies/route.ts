@@ -3,6 +3,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
+import { maskPeople } from '@/lib/privacy'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,5 +16,5 @@ export async function GET(request: Request) {
     take: 100,
     include: { user: { select: { name: true, avatarUrl: true } }, story: { select: { id: true, imageUrl: true } } }
   })
-  return NextResponse.json(replies.map(r => ({ id: r.id, text: r.text, emoji: r.emoji, createdAt: r.createdAt, story: r.story, from: { name: r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl } })))
+  return NextResponse.json(maskPeople(replies.map(r => ({ id: r.id, text: r.text, emoji: r.emoji, createdAt: r.createdAt, story: r.story, from: { name: r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl } }))))
 }

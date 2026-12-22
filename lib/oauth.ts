@@ -6,7 +6,8 @@
 // which must be registered with each provider as NEXT_PUBLIC_SITE_URL + that path.
 import jwt from 'jsonwebtoken'
 import { prisma } from '@/lib/prisma'
-import { signSession } from '@/lib/auth-server'
+import { createSession } from '@/lib/sessions'
+import { reopenIfClosed } from '@/lib/account'
 import { siteUrl } from '@/lib/site-url'
 import { TERMS_VERSION } from '@/lib/legal'
 
@@ -84,9 +85,10 @@ export function appleName(raw: string | null | undefined): string | null {
  * token. Signing in with the provider counts as accepting the terms (the
  * login screen says so next to the buttons).
  */
-export async function sessionFor(identity: OAuthIdentity): Promise<string> {
-  const existing = await prisma.user.findFirst({ where: { email: { equals: identity.email, mode: 'insensitive' } } })
-  if (existing?.deletedAt) throw new Error('This account was deleted')
+export async function sessionFor(identity: OAuthIdentity, request: Request | null = null): Promise<string> {
+  // One account per email: Apple, Google and email codes all land on it.
+  const existing = await prisma.user.findFirst({ where: { email: { equals: identity.email, mode: 'insensitive' }, wipedAt: null } })
+  if (existing && !(await reopenIfClosed(existing))) throw new Error('This account was closed')
   const user = existing
     ? (identity.emailVerified && !existing.emailVerifiedAt
         ? await prisma.user.update({ where: { id: existing.id }, data: { emailVerifiedAt: new Date() } })
@@ -101,5 +103,5 @@ export async function sessionFor(identity: OAuthIdentity): Promise<string> {
           termsAcceptedAt: new Date()
         }
       })
-  return signSession(user)
+  return createSession(user, request)
 }

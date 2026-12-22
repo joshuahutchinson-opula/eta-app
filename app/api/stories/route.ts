@@ -19,6 +19,7 @@ import { approvedMentionStories } from '@/lib/instagram'
 import { storyAction } from '@/lib/story-action'
 import { httpsUrl, id, parseBody, text, z } from '@/lib/validate'
 import { overlaysSchema, parseOverlays } from '@/lib/story-overlays'
+import { maskPeople } from '@/lib/privacy'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,7 +55,7 @@ export async function GET(request: Request) {
       return { ...rest, overlays: parseOverlays(rest.overlays), source: 'eta' as const, user: user ? { name: user.name.split(' ')[0], avatarUrl: user.avatarUrl } : null, seen: Boolean(views?.length), action: storyAction(s) }
     })
     const ig = mentions.map(m => ({ ...m, action: { kind: 'vendor' as const, id: m.vendorId, name: m.vendor.name } }))
-    return NextResponse.json([...own, ...ig].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()))
+    return NextResponse.json(maskPeople([...own, ...ig].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())))
   } catch (error) {
     console.error('Error fetching stories:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
@@ -109,7 +110,7 @@ export async function POST(request: Request) {
         expiresAt: new Date(Date.now() + 24 * 3600000)
       }
     })
-    return NextResponse.json(story, { status: 201 })
+    return NextResponse.json(maskPeople(story), { status: 201 })
   } catch (error) {
     console.error('Error creating story:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
