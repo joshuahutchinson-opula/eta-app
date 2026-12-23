@@ -114,6 +114,7 @@ export default function TripsPage() {
             </div>
           )}
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <Link className="chip" href={`/trips/${trip.id}/plan`}><Icon name="calendar" size={13} /> Plan</Link>
             <button className="chip" onClick={() => openPlanTrip({ tripId: trip.id })}><Icon name="settings" size={13} /> {t('m.trips.edit')}</button>
             {trip.inviteCode && <button className="chip" onClick={() => invite(trip)}><Icon name="users" size={13} /> {t('m.trips.invite')}</button>}
             <button className="chip" style={{ color: 'var(--error)' }} onClick={() => setConfirmDelete(trip)}><Icon name="trash" size={13} /> {trip.isOwner === false ? t('m.trips.leave') : t('m.trips.delete')}</button>

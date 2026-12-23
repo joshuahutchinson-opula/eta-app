@@ -599,7 +599,7 @@ export async function likeIdea(userId: string, stopId: string) {
 // ── The plan ─────────────────────────────────────────────────────────────
 
 export interface PlanItem {
-  type: 'booking' | 'ticket' | 'idea' | 'travel'
+  type: 'booking' | 'ticket' | 'idea' | 'travel' | 'package'
   id: string
   day: string
   time: string | null
@@ -614,6 +614,8 @@ export interface PlanItem {
   status?: string
   likes?: number
   likedBy?: string
+  /** A smart package: its stops in order (bookings, and walk-ins paid there). */
+  stops?: PlanItem[]
 }
 
 const first = (n: string | null | undefined) => shortName(n ?? '').split(' ')[0]
@@ -629,22 +631,40 @@ export async function plan(userId: string, tripId: string, now = new Date()) {
   const { trip } = await tripForMember(userId, tripId)
   const memberIds = trip.members.map(m => m.userId!).filter(Boolean)
   const nameOf = new Map(trip.members.map(m => [m.userId, first(m.user?.name ?? m.name)]))
-  const [bookings, guestOf, tickets, stops] = await Promise.all([
+  const [bookings, guestOf, tickets, stops, packages] = await Promise.all([
     prisma.booking.findMany({ where: { tripId, status: { in: ['PENDING', 'REQUESTED', 'CONFIRMED', 'COMPLETED'] } }, include: { bookable: { select: { name: true } }, vendor: { select: { name: true } }, guests: { select: { userId: true } } } }),
     prisma.booking.findMany({ where: { tripId: { not: tripId }, guests: { some: { userId } }, status: { in: ['PENDING', 'REQUESTED', 'CONFIRMED', 'COMPLETED'] }, date: { gte: new Date(`${trip.startDay}T05:00:00Z`), lt: new Date(`${addJmDays(trip.endDay!, 1)}T05:00:00Z`) } }, include: { bookable: { select: { name: true } }, vendor: { select: { name: true } }, guests: { select: { userId: true } } } }),
     prisma.ticket.findMany({ where: { status: { not: 'CANCELLED' }, OR: [{ tripId }, { userId: { in: memberIds }, tripId: null, event: { startAt: { gte: new Date(`${trip.startDay}T05:00:00Z`), lt: new Date(`${addJmDays(trip.endDay!, 1)}T05:00:00Z`) } } }] }, include: { event: { select: { title: true, startAt: true } } } }),
     prisma.tripStop.findMany({ where: { tripId }, include: { votes: { include: { member: { select: { userId: true, name: true } } } }, vendor: { select: { name: true } }, experience: { select: { name: true } } } }),
+    prisma.tripPackage.findMany({ where: { tripId } }),
   ])
   const items: PlanItem[] = []
+  const inPackage = new Map<string, PlanItem[]>()
   for (const b of [...bookings, ...guestOf]) {
     const people = [b.userId, ...b.guests.map(g => g.userId)]
     const mine = people.includes(userId)
     const name = b.bookable?.name ?? b.vendor?.name ?? 'Booking'
-    items.push({
+    const item: PlanItem = {
       type: 'booking', id: b.id, day: jmDay(b.date), time: b.time ?? jmTime(b.date), status: b.status,
       title: mine ? name : `${nameOf.get(b.userId) ?? 'Someone'}: ${name}`,
       people: people.map(p => nameOf.get(p) ?? '').filter(Boolean), mine,
       ...(mine ? { priceCents: b.priceCents, code: b.code, qr: b.code ? `ETA-BK:${b.code}` : null } : {}),
+    }
+    if (b.packageId && packages.some(p => p.id === b.packageId)) inPackage.set(b.packageId, [...(inPackage.get(b.packageId) ?? []), item])
+    else items.push(item)
+  }
+  // A smart package is one group on the plan: its bookings and walk-in stops in order.
+  const { packageStops } = await import('@/lib/packages')
+  for (const p of packages) {
+    const mine = p.userId === userId
+    const booked = inPackage.get(p.id) ?? []
+    const stopsInOrder: PlanItem[] = packageStops(p).map(s => booked.find(b => b.id === s.bookingId)
+      ?? { type: 'booking' as const, id: `${p.id}:${s.id}`, day: p.day, time: s.time, title: mine ? `${s.name} · walk in, pay there` : s.name, people: [], mine, status: 'WALK_IN' })
+    items.push({
+      type: 'package', id: p.id, day: p.day, time: stopsInOrder[0]?.time ?? null,
+      title: mine ? p.title : `${nameOf.get(p.userId) ?? 'Someone'}: ${p.title}`,
+      people: Array.from(new Set(booked.flatMap(b => b.people))), mine, stops: stopsInOrder,
+      ...(mine ? { priceCents: booked.reduce((n, b) => n + (b.priceCents ?? 0), 0) } : {}),
     })
   }
   for (const t of tickets) {

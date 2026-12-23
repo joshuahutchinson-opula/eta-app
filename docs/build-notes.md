@@ -121,3 +121,23 @@ Choices made where a spec was unclear, or where the build had to do something th
 - **The guest list** gives free tickets by name or phone, with no account needed. They scan like any ticket and earn no points.
 - **A promoter removed from ETA** has every future event cancelled with full refunds.
 - **Trip cancelled** (Spec 4): each ticket follows its event's refund rule, shown in the cancel preview.
+
+## Stage 6: Smart packages (replacing Plan My Day)
+
+Smart packages have no spec of their own ("they get their own spec later", Spec 3). They follow only what Specs 1, 3, 4 and 7 say about them.
+
+- **Labels drive them** (Spec 7).
+  - Only LIVE businesses with labels are put in packages. A business fills a stop through whichever of its labels the guest's moods want most, and appears once per package.
+  - Its best times of day (morning 5 am–12, afternoon 12–5 pm, evening 5–9 pm, late 9 pm–5 am) and its visit length are respected.
+  - Labels map to stop kinds (`street_food`/`sit_down` → food, `nightlife` → drinks, `activity`/`tour` → activity, `craft` → shopping and culture, `beach`, `wellness`). Unknown labels fall back to the business's category.
+  - "The guest's preferences" are the planner answers (mood, time, crew, budget, occasion).
+- **Booking a package** (Specs 1 and 3).
+  - Every stop with availability is its own booking through the Spec 3 engine, at its own price, rule and confirm mode, so each vendor is paid their own part when booking. On-request stops charge nothing until accepted.
+  - Walk-in places and photo spots stay in the package as stops paid there with Scan & Pay.
+  - A stop is booked at the nearest free time from 15 minutes before to 45 minutes after the package gets there.
+  - **All or nothing:** if one stop fails, the ones already booked are cancelled in full and the package is removed.
+  - Cancelling a package cancels each booking under its own rule.
+- **On the plan** (Spec 4): the package is one group on its day, with its bookings and walk-in stops in order.
+- **The plan screen** (`/trips/[id]/plan`) is new. Stage 4 built the plan's API but no screen. It refreshes every 15 seconds and keeps a copy on the phone for offline use.
+- **Plan My Day** is renamed Smart packages in the app's text. Booking a generated option no longer charges one estimated price for the whole day; it books the package.
+- **Tests:** `tests/packages/` covers these rules. They aren't a spec checklist, so `spec:status` doesn't count them. In those tests the routing server is pointed at an unreachable local address, so no coordinates leave the machine.

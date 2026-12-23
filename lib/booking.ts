@@ -172,6 +172,8 @@ export interface BookInput {
   dropoff?: string | null
   /** Server-side only: a price worked out for this booking (a ride's fare). */
   priceCents?: number
+  /** Server-side only: the smart package this stop belongs to. */
+  packageId?: string | null
 }
 
 async function overlapping(userId: string, start: Date, end: Date, exceptId?: string) {
@@ -235,7 +237,7 @@ export async function book(userId: string, input: BookInput, now = new Date()): 
           kind: b.kind, status: instant ? 'CONFIRMED' : 'REQUESTED', date: startAt, endAt, time: input.time, partySize: input.partySize, places: need,
           payment: price.payment, priceCents: price.priceCents, depositCents: price.depositCents, totalPrice: price.priceCents / 100,
           unitPrice: b.perPerson ? b.priceCents / 100 : null, rule: b.rule, note: input.note?.trim() || null, respondBy, code: newBookingCode(),
-          requestKey: input.requestKey ?? null, tripId, pickup: input.pickup ?? null, dropoff: input.dropoff ?? null,
+          requestKey: input.requestKey ?? null, tripId, pickup: input.pickup ?? null, dropoff: input.dropoff ?? null, packageId: input.packageId ?? null,
           acceptedAt: instant ? now : null, priority: atLeast(user.lifetimePoints, 'INSIDER'),
           guests: crew.length ? { create: crew.map(id => ({ userId: id })) } : undefined,
         },

@@ -18,7 +18,7 @@
 //   4. Paid "Featured" placement (Experience.featuredUntil, always labelled).
 //   5. Ranking signals: reviews, QR check-ins at the host around that hour
 //      of day, bookings made today.
-//   6. The traveler's Plan My Day answers (vibe, time budget, group size).
+//   6. The traveler's smart package answers (vibe, time budget, group size).
 import { prisma } from '@/lib/prisma'
 import { sunInfo, type Daypart } from '@/lib/daypart'
 import { rainChance } from '@/lib/weather'
@@ -33,7 +33,7 @@ export type MomentMode = Daypart | 'rain'
 export const MOMENT_MODES: MomentMode[] = ['morning', 'afternoon', 'golden', 'night', 'rain']
 
 export interface MomentPrefs {
-  /** The Plan My Day vibe (a mood name). */
+  /** The smart package vibe (a mood name). */
   mood?: string | null
   /** The time budget: 2hr | half | full | night. */
   time?: string | null

@@ -1,4 +1,4 @@
-// components/experiences/QuickPlanner.tsx — "Plan my day" on one screen:
+// components/experiences/QuickPlanner.tsx — smart packages on one screen:
 // one vibe, how long, who's coming, getting around. Inviting real crew comes
 // later, from the trip (Crew vote).
 'use client'

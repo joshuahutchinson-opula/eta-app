@@ -704,6 +704,9 @@ model Booking {
   requestKey    String?        @unique
   tripId        String?
   inTrip        Trip?          @relation("TripBookings", fields: [tripId], references: [id], onDelete: SetNull)
+  // A smart package: one booking per stop, grouped (Specs 3 and 4).
+  packageId     String?
+  package       TripPackage?   @relation(fields: [packageId], references: [id], onDelete: SetNull)
   guests        BookingGuest[]
 
   // Airport transfers (arrival flow): the service and the ride.
@@ -893,8 +896,8 @@ model Trip {
 
   // -- Spec 4: the one trip (was TravelTrip + group Trip + CrewGroup) --
   // VISIT | GETAWAY | CRUISE
-  kind                    String       @default("VISIT")
-  state                   TripState    @default(UPCOMING)
+  kind                    String        @default("VISIT")
+  state                   TripState     @default(UPCOMING)
   // Jamaica days, YYYY-MM-DD; the last day ends 11:59 pm Jamaica time.
   startDay                String?
   endDay                  String?
@@ -915,13 +918,14 @@ model Trip {
   // When "Still here? Extend your trip" was asked (6 pm on the last day).
   stillHereAskedAt        DateTime?
   // The trip link eta.app/t/CODE; the organiser can turn it off or renew it.
-  linkCode                String?      @unique
-  linkEnabled             Boolean      @default(true)
+  linkCode                String?       @unique
+  linkEnabled             Boolean       @default(true)
   welcomeBackRedemptionId String?
   // Where a migrated trip came from ("travel:<id>", "group:<id>", "crew:<id>").
-  legacyKey               String?      @unique
-  bookings                Booking[]    @relation("TripBookings")
+  legacyKey               String?       @unique
+  bookings                Booking[]     @relation("TripBookings")
   tickets                 Ticket[]
+  packages                TripPackage[]
 
   stops    TripStop[]
   members  TripMember[]
@@ -2656,4 +2660,28 @@ model Bookable {
   bookings          Booking[]
 
   @@index([vendorId])
+}
+
+// A smart package booked as one: ETA bundles nearby places by their labels,
+// the guest's preferences and the time of day (Spec 7). Every stop that can
+// be booked is its own booking through the Spec 3 engine (each vendor paid
+// their own part, Spec 1); the rest are walk-in stops paid there. It sits on
+// the trip's plan as one group (Spec 4).
+model TripPackage {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  city      City
+  // Jamaica date, YYYY-MM-DD.
+  day       String
+  partySize Int
+  // Every stop in order: { type, id, name, time, bookingId? }.
+  stops     Json
+  createdAt DateTime @default(now())
+
+  tripId   String?
+  trip     Trip?     @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  bookings Booking[]
+
+  @@index([userId])
 }

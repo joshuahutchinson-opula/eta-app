@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 // Captured from the current app (November 2026).
 const SCREENS = [
   { src: '/web/screens/home.png', caption: 'Home — featured places open now, in your town' },
-  { src: '/web/screens/experiences.png', caption: 'Experiences — what’s on next, and Plan My Day' },
+  { src: '/web/screens/experiences.png', caption: 'Experiences — what’s on next, and smart packages' },
   { src: '/web/screens/marketplace.png', caption: 'Market — B.O.N members, dishes of the day, deals right now' },
   { src: '/web/screens/vendor.png', caption: 'Vendor — open now, directions, Scan & Pay, reviews' }
 ]

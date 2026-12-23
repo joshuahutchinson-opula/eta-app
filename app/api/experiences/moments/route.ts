@@ -1,6 +1,6 @@
 // GET ?city=NEGRIL&mood=&time=&crew= — the Experiences tab's moments for
 // the town right now (lib/moments.ts): the big card, Up Next and Parties &
-// Happenings. mood/time/crew are the traveler's Plan My Day answers.
+// Happenings. mood/time/crew are the traveler's smart package answers.
 import { NextResponse } from 'next/server'
 import { parseCity } from '@/lib/regions'
 import { momentsFor } from '@/lib/moments'

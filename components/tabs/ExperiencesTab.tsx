@@ -1,6 +1,6 @@
 // components/tabs/ExperiencesTab.tsx — the Experiences tab (route
 // /experiences, kept alive by components/TabKeeper). Moments (the big
-// swipeable card for right now, Plan My Day, Up Next, Parties & Happenings;
+// swipeable card for right now, smart packages, Up Next, Parties & Happenings;
 // components/experiences/MomentsHome) → Quick planner → Results (three options) →
 // (Home's mood tiles open /experiences?mood=<id>, straight to its results) →
 // route detail; plus the Discover map, crew trip planning and the active trip.
@@ -35,6 +35,7 @@ import type { DictKey } from '@/lib/i18n'
 import { useRegion } from '@/components/RegionProvider'
 import { vibeMoodNames } from '@/lib/vibes'
 import type { GeneratedBundle } from '@/lib/experience-generator'
+import { apiJson } from '@/lib/api-client'
 import { cacheTripForOffline, clearTripCache, getActiveCachedTrip, getCachedTrip, updateCachedTrip, useOnline } from '@/lib/trip-offline'
 import { defaultPlan, generateBody, localShare, optionBadges, shortDuration, TIMES, whyItFits, type MoodItem, type PlanAnchor, type PlanInput } from '@/lib/plan'
 import MomentsHome, { rememberMomentPrefs, type YourTripRow } from '@/components/experiences/MomentsHome'
@@ -197,6 +198,8 @@ export default function ExperiencesPage() {
   // Results: generated routes, or curated experiences when generating fails.
   const [options, setOptions] = useState<Experience[]>([])
   const [generateError, setGenerateError] = useState<string | null>(null)
+  // Where to go after booking a smart package (its trip plan, or My Bookings).
+  const [packageBooked, setPackageBooked] = useState<string | null>(null)
   const [activeStops, setActiveStops] = useState<BundleStop[]>([])
   const [currentStopIndex, setCurrentStopIndex] = useState(0)
   const [points, setPoints] = useState(0)
@@ -463,6 +466,17 @@ export default function ExperiencesPage() {
   const confirmBooking = async (details: BookingDetails): Promise<BookingResult> => {
     const target = bookingFor
     if (!target) throw new Error(t('m.err.generic'))
+    // A smart package: one booking per bookable stop (each vendor paid their
+    // own part), all or nothing; it lands on the trip's plan as one group.
+    if (target === 'selected' && selectedExperience?.generated) {
+      const g = selectedExperience.generated
+      const r = await apiJson<{ packageId: string; tripId: string | null; bookings: { id: string }[] }>('/api/packages', {
+        method: 'POST',
+        body: { title: g.title, city: g.city, day: details.date, partySize: details.partySize, stops: g.stops.map(st => ({ type: st.type, id: st.id, time: st.time })), requestKey: `pkg-${g.id}-${details.date}` },
+      })
+      setPackageBooked(r.tripId ? '/trips' : '/bookings')
+      return { bookingId: r.bookings[0]?.id ?? null }
+    }
     const trip = target === 'selected' ? await createTrip(tripInputFor(selectedExperience!)) : target
     const estimate = trip.experience ? undefined : selectedExperience?.generated?.price
     const booked = await bookTripPaid(trip.slug, details, estimate, splitOn && trip.members.length > 1)
@@ -476,6 +490,7 @@ export default function ExperiencesPage() {
 
   const finishBookingFlow = () => {
     setBookingFor(null)
+    if (packageBooked) { const to = packageBooked; setPackageBooked(null); router.push(to); return }
     if (activeTrip) enterActiveFromTrip(activeTrip)
     setScreen('active')
   }
