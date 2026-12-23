@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const user = await prisma.user.findUnique({ where: { id: auth.user.id } })
     return NextResponse.json({ user: user ? publicUser(user) : null })
   } catch (e) {
-    if (e instanceof PhoneError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.code === 'TAKEN' ? 409 : 400 })
+    if (e instanceof PhoneError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.code === 'TAKEN' ? 409 : e.code === 'UNAVAILABLE' ? 503 : 400 })
     throw e
   }
 }

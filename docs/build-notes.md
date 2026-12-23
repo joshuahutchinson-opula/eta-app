@@ -23,7 +23,7 @@ Choices made where a spec was unclear, or where the build had to do something th
 - **Over 10 phones** signs out the oldest one and emails the person.
 - **"This wasn't me"** signs out everywhere, pauses the account (`pausedAt`, reason `not_me`) and opens a `SupportCase`. A paused account can't top up, pay, redeem or book, but its tickets still scan. An admin unpauses it in the Stage 3 queue.
 - **Face ID** is a WebAuthn passkey (Face ID, fingerprint or the phone's passcode). On a phone with no passkey, a 6-digit email code is the fallback. A confirmation lasts 5 minutes and covers one purpose. It's asked only for balance refunds, sending tickets, email/phone changes, closing the account and bank details (Spec 7).
-- **Phone.** Twilio Verify with Lookup to refuse virtual numbers. A code goes by SMS; after 30 s the person can ask for WhatsApp, then a call. One account per number. Tests and any environment without Twilio keys use a fake verifier whose code is 123456. **Without the keys, any number verifies with 123456, so set them on Railway before launch.**
+- **Phone.** Twilio Verify with Lookup to refuse virtual numbers. A code goes by SMS; after 30 s the person can ask for WhatsApp, then a call. One account per number. Tests and local development without Twilio keys use a fake verifier whose code is 123456. The fake never runs in production: there, without the keys, phone checks are unavailable. Sending and checking a code both fail with "Phone checks aren't available yet" (503), and no phone is marked verified (`tests/launch/phone-verify-production.test.ts`). **Set the keys on Railway before launch, or nobody can verify a phone.**
 - **ID check provider not chosen.** `lib/id-verify.ts` has the provider interface and a fake. The fake's screen (`/account/id-check`) leaves checks "pending" outside tests. Only the result is stored (verified time, date of birth, photo for the door), never the ID image.
 - **18+.** Vendors and events gained `adultOnly`. People without a confirmed age don't see them in lists. A signed-in adult does. Opening one directly asks for an age check (403 `AGE_CHECK_REQUIRED`), or returns 404 for a known minor. The towns and moments list routes take no request, so they aren't filtered. They don't list vendors or events directly.
 - **"City from IP"** isn't shown on the new-sign-in email: there's no IP-to-city service. The email shows the device and time.
@@ -81,6 +81,8 @@ Choices made where a spec was unclear, or where the build had to do something th
 - **Money is in US cents**, like the wallet. The spec's J$ prices are examples.
 - **Events already selling in the app** each got one "General" ticket type at their price, with the tickets already sold counted as taken. Older multi-ticket orders stay as they are.
 - **One ticket per account per event** is backed by a partial unique index (`Ticket_one_per_account`) in its own migration. Prisma can't express it, so a future `prisma migrate diff` will offer to drop it: keep it.
+  - A comment above `model Ticket` in `schema.prisma` names it and says to keep it.
+  - `tests/launch/ticket-index.test.ts` checks it exists after migrations run, so a migration that drops it fails the test run.
 - **Holding.**
   - A place is taken with one conditional update on the type's counter (`taken`, `reserved`). In the test, 500 buyers for the last 20 places got exactly 20 holds.
   - The hold transaction waits up to 30 seconds for a database connection, so a rush queues instead of failing.

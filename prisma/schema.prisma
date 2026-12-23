@@ -1694,6 +1694,14 @@ model EarlyPayout {
 }
 
 // In-app event tickets. The code is what the QR encodes at the door.
+//
+// KEEP THE INDEX "Ticket_one_per_account". It enforces one ticket per account
+// per event (Spec 5): a partial unique index on ("eventId", "userId") WHERE
+// "typeId" and "userId" are set and status is HELD, CONFIRMED or USED. It's
+// created in migration 20261224000100_one_ticket_per_account, because Prisma
+// can't express a partial index. `prisma migrate diff` / `migrate dev` will
+// offer to drop it: remove that DROP INDEX from any generated migration.
+// tests/launch/ticket-index.test.ts fails if it goes missing.
 model Ticket {
   id            String       @id @default(cuid())
   // Spec 5: one ticket per person. Older orders could hold several.

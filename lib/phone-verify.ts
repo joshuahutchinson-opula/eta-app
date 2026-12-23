@@ -4,8 +4,10 @@
 // virtual and throwaway numbers where it can tell.
 //
 // Env: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_VERIFY_SERVICE_SID.
-// Without them (and always in tests) the fake verifier is used: it accepts
-// 123456 and logs the "sent" code.
+// Without them, in tests and local development, the fake verifier is used:
+// it accepts 123456 and logs the "sent" code. The fake never runs in
+// production: there, without the keys, phone checks are unavailable.
+// Sending and checking a code both fail, and no phone is marked verified.
 import { prisma } from '@/lib/prisma'
 import { settings } from '@/lib/settings'
 import { normalizePhone } from '@/lib/whatsapp'
@@ -55,18 +57,41 @@ function twilio(): PhoneVerifier | null {
   }
 }
 
-export function verifier(): PhoneVerifier {
-  return (process.env.NODE_ENV !== 'test' && twilio()) || fakeVerifier
+export class PhoneError extends Error {
+  constructor(message: string, readonly code: 'INVALID' | 'TAKEN' | 'VIRTUAL' | 'TOO_SOON' | 'WRONG_CODE' | 'NOT_SENT' | 'UNAVAILABLE') { super(message) }
 }
 
-export class PhoneError extends Error {
-  constructor(message: string, readonly code: 'INVALID' | 'TAKEN' | 'VIRTUAL' | 'TOO_SOON' | 'WRONG_CODE' | 'NOT_SENT') { super(message) }
+export const UNAVAILABLE_MESSAGE = "Phone checks aren't available yet"
+const unavailable = () => new PhoneError(UNAVAILABLE_MESSAGE, 'UNAVAILABLE')
+
+/** Production without Twilio keys: every step fails, nothing is accepted. */
+const unavailableVerifier: PhoneVerifier = {
+  async acceptable() { throw unavailable() },
+  async send() { throw unavailable() },
+  async check() { throw unavailable() },
+}
+
+/** The verifier for this environment. Tests always get the fake; production
+ *  gets Twilio or nothing; local development gets Twilio if keys are set,
+ *  else the fake. */
+export function verifier(): PhoneVerifier {
+  if (process.env.NODE_ENV === 'test') return fakeVerifier
+  const real = twilio()
+  if (real) return real
+  if (process.env.NODE_ENV === 'production') return unavailableVerifier
+  return fakeVerifier
+}
+
+/** False in production when the Twilio keys are missing. */
+export function phoneChecksAvailable(): boolean {
+  return verifier() !== unavailableVerifier
 }
 
 const ORDER: Channel[] = ['sms', 'whatsapp', 'call']
 
 /** Sends a code. WhatsApp and call are allowed once SMS has had 30 seconds. */
 export async function startPhoneCheck(userId: string, raw: string, channel: Channel = 'sms'): Promise<{ phone: string; channel: Channel }> {
+  if (!phoneChecksAvailable()) throw unavailable()
   const phone = normalizePhone(raw)
   if (!phone) throw new PhoneError('Use a phone number with country code', 'INVALID')
   const other = await prisma.user.findFirst({ where: { phone, id: { not: userId }, wipedAt: null }, select: { id: true } })
@@ -88,6 +113,7 @@ export async function startPhoneCheck(userId: string, raw: string, channel: Chan
 
 /** Checks the code; on success the phone is set and verified. */
 export async function confirmPhone(userId: string, raw: string, code: string): Promise<string> {
+  if (!phoneChecksAvailable()) throw unavailable()
   const phone = normalizePhone(raw)
   if (!phone) throw new PhoneError('Use a phone number with country code', 'INVALID')
   const pending = await prisma.phoneCheck.findFirst({ where: { userId, phone, verifiedAt: null }, orderBy: { sentAt: 'desc' } })

@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const r = await startPhoneCheck(auth.user.id, parsed.data.phone, parsed.data.channel)
     return NextResponse.json({ sent: true, ...r })
   } catch (e) {
-    if (e instanceof PhoneError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.code === 'TAKEN' ? 409 : 400 })
+    if (e instanceof PhoneError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.code === 'TAKEN' ? 409 : e.code === 'UNAVAILABLE' ? 503 : 400 })
     console.error('Phone code failed:', e)
     return NextResponse.json({ error: 'We couldn’t send the code — try again' }, { status: 502 })
   }
