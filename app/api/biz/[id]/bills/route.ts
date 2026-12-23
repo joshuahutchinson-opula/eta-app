@@ -1,4 +1,4 @@
-// POST   { amountCents } or { items: [{ menuItemId, qty }] } — Make a bill:
+// POST   { amountCents } or { items: [{ menuItemId, qty }], taxCents?, serviceCents? } — Make a bill:
 //        set before showing the QR; the guest sees it and only confirms.
 // DELETE { billId } — cancel an unpaid bill.
 import { NextResponse } from 'next/server'
@@ -15,6 +15,9 @@ const schema = z.object({
   amountCents: z.number().int().positive().optional(),
   items: z.array(z.object({ menuItemId: z.string().min(1), qty: z.number().int().min(1).max(99) })).max(50).optional(),
   note: z.string().trim().max(120).optional(),
+  // Tax and service charge on an itemised bill (shared in proportion when the table splits it).
+  taxCents: z.number().int().min(0).max(1_000_000).optional(),
+  serviceCents: z.number().int().min(0).max(1_000_000).optional(),
 }).refine(b => b.amountCents || b.items?.length, 'Enter an amount or pick items')
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
@@ -25,7 +28,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!parsed.ok) return parsed.response
   try {
     const bill = await makeBill(params.id, a.user.id, parsed.data)
-    return NextResponse.json({ bill: { id: bill.id, amountCents: bill.amountCents, items: bill.items, note: bill.note } }, { status: 201 })
+    return NextResponse.json({ bill: { id: bill.id, amountCents: bill.amountCents, items: bill.items, taxCents: bill.taxCents, serviceCents: bill.serviceCents, note: bill.note } }, { status: 201 })
   } catch (e) {
     return bizError(e)
   }

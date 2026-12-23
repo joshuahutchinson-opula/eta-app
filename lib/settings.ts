@@ -78,6 +78,11 @@ export const DEFAULTS = {
   bookings: {
     vendorReplyHours: 2,
     vendorReplyMinBeforeStartHours: 1,
+    // Split with crew (Spec 4): shares due within 2 hours, or 1 hour before the start if sooner.
+    splitShareHours: 2,
+    splitShareMinBeforeStartHours: 1,
+    // Splitting at the table: after this, the person who started pays what's left.
+    tableSplitMinutes: 20,
     vendorReplyReminderMinutes: 30,
     minAheadHours: 2,
     // How far ahead is set per vendor (Vendor.bookAheadDays); null = no limit.

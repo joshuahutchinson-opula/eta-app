@@ -180,7 +180,9 @@ export async function notifyVendorPaid(transactionId: string) {
 
 export interface BillItem { menuItemId?: string; name: string; priceCents: number; qty: number }
 
-export async function makeBill(vendorId: string, staffId: string, input: { amountCents?: number; items?: Array<{ menuItemId: string; qty: number }>; note?: string }) {
+export async function makeBill(vendorId: string, staffId: string, input: { amountCents?: number; items?: Array<{ menuItemId: string; qty: number }>; note?: string; taxCents?: number; serviceCents?: number }) {
+  const taxCents = input.items?.length ? Math.max(0, Math.round(input.taxCents ?? 0)) : 0
+  const serviceCents = input.items?.length ? Math.max(0, Math.round(input.serviceCents ?? 0)) : 0
   let amountCents = input.amountCents ?? 0
   let items: BillItem[] | null = null
   if (input.items?.length) {
@@ -190,11 +192,11 @@ export async function makeBill(vendorId: string, staffId: string, input: { amoun
       if (!m) throw new BizError('An item isn’t on this menu', 'BAD_ITEM', 400)
       return { menuItemId: m.id, name: m.name, priceCents: Math.round(Number(m.price) * 100), qty: i.qty }
     })
-    amountCents = items.reduce((s, i) => s + i.priceCents * i.qty, 0)
+    amountCents = items.reduce((s, i) => s + i.priceCents * i.qty, 0) + taxCents + serviceCents
   }
   const w = await settings('wallet')
   if (amountCents < w.minPaymentCents || amountCents > w.maxPaymentCents) throw new BizError(`A bill is between US$${w.minPaymentCents / 100} and US$${w.maxPaymentCents / 100}`, 'BAD_AMOUNT', 400)
-  return prisma.bill.create({ data: { vendorId, createdById: staffId, amountCents, items: items ?? undefined, note: input.note ?? null } })
+  return prisma.bill.create({ data: { vendorId, createdById: staffId, amountCents, items: items ?? undefined, taxCents, serviceCents, note: input.note ?? null } })
 }
 
 // ── Today's payments ─────────────────────────────────────────────────────

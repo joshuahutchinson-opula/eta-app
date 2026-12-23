@@ -294,6 +294,8 @@ export async function leaveTrip(userId: string, tripId: string, now = new Date()
   const { trip } = await tripForMember(userId, tripId)
   const movedTo = isLive(trip) && trip.members.length > 1 ? await moveOwnBookings(trip, userId, now) : null
   await prisma.$transaction(db => leaveRow(db, tripId, userId, 'left', now))
+  // Shares still due on crew bookings are cancelled; the booker chooses Cover the rest or Cancel (Spec 4).
+  await (await import('@/lib/splits')).sharesOnLeaving(userId, tripId, now)
   await syncUserTrip(userId)
   return { movedTo }
 }
@@ -305,6 +307,7 @@ export async function removeMember(organiserId: string, tripId: string, memberUs
   if (!trip.members.some(m => m.userId === memberUserId)) throw new TripError('Not on this trip', 'NOT_FOUND', 404)
   const movedTo = isLive(trip) ? await moveOwnBookings(trip, memberUserId, now) : null
   await prisma.$transaction(db => leaveRow(db, tripId, memberUserId, 'removed', now))
+  await (await import('@/lib/splits')).sharesOnLeaving(memberUserId, tripId, now)
   await syncUserTrip(memberUserId)
   return { movedTo }
 }
@@ -539,6 +542,8 @@ export async function stayLonger(userId: string, tripId: string, newEnd: string,
   if (trip.members.length === 1 && organiser) return changeTrip(userId, tripId, { end: newEnd, legs: trip.legs.map((l, i, a) => ({ city: l.city, start: l.startDay, end: i === a.length - 1 ? newEnd : l.endDay })) }, { confirm: true }, now)
   const movedTo = await moveOwnBookings(trip, userId, now, newEnd)
   await prisma.$transaction(db => leaveRow(db, tripId, userId, 'left', now))
+  // Shares still due on crew bookings are cancelled; the booker chooses Cover the rest or Cancel (Spec 4).
+  await (await import('@/lib/splits')).sharesOnLeaving(userId, tripId, now)
   await syncUserTrip(userId)
   return { movedTo }
 }

@@ -721,6 +721,12 @@ model Booking {
   packageId     String?
   package       TripPackage?   @relation(fields: [packageId], references: [id], onDelete: SetNull)
   guests        BookingGuest[]
+  // Split with crew (Spec 4): each person's share, paid from their own wallet.
+  shares        BookingShare[]
+  // When the unpaid shares are due; then the booker chooses Cover the rest or Cancel.
+  splitDueAt    DateTime?
+  // OPEN, DECIDE (time's up, shares unpaid), DONE, COVERED, CANCELLED
+  splitState    String?
 
   // Airport transfers (arrival flow): the service and the ride.
   transferServiceId String?
@@ -2586,6 +2592,9 @@ model Bill {
   items         Json?
   note          String?
   status        String    @default("OPEN") // OPEN, PAID, CANCELLED
+  // Tax and service charge, included in amountCents (Spec 4 table splits share them in proportion).
+  taxCents      Int       @default(0)
+  serviceCents  Int       @default(0)
   createdById   String
   paidById      String?
   transactionId String?
@@ -2870,4 +2879,88 @@ model PaymentProblem {
 
   @@index([userId, status])
   @@index([vendorId, status])
+}
+
+// Split with crew (Spec 4): one person's share of a pay-now booking. Each
+// share is paid from its payer's own wallet straight to the vendor.
+model BookingShare {
+  id            String    @id @default(cuid())
+  bookingId     String
+  booking       Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  userId        String
+  cents         Int
+  // DUE, PAID, CANCELLED (unpaid and no longer owed), REFUNDED
+  status        String    @default("DUE")
+  // COVER = the booker covering the shares nobody paid.
+  kind          String    @default("SHARE")
+  transactionId String?   @unique
+  paidAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([bookingId, userId, kind])
+  @@index([userId, status])
+}
+
+// Splitting at the table (Spec 4): one bill paid in parts, each from its
+// payer's own wallet. After 20 minutes the person who started it pays
+// what's left, once.
+model TableSplit {
+  id          String    @id @default(cuid())
+  vendorId    String
+  billId      String?   @unique
+  startedById String
+  // ITEMS (pay for what I had), AMOUNT (enter my amount), EVEN (split evenly)
+  mode        String
+  totalCents  Int
+  // EVEN: the people chosen (user ids).
+  people      String[]  @default([])
+  status      String    @default("OPEN") // OPEN, CLOSED
+  expiresAt   DateTime
+  closedAt    DateTime?
+  createdAt   DateTime  @default(now())
+
+  parts  TableSplitPart[]
+  claims TableSplitClaim[]
+
+  @@index([status, expiresAt])
+}
+
+model TableSplitPart {
+  id            String     @id @default(cuid())
+  splitId       String
+  split         TableSplit @relation(fields: [splitId], references: [id], onDelete: Cascade)
+  userId        String
+  cents         Int
+  tipCents      Int        @default(0)
+  // PART, or COVER (the starter paying what's left)
+  kind          String     @default("PART")
+  transactionId String     @unique
+  createdAt     DateTime   @default(now())
+
+  @@unique([splitId, userId, kind])
+}
+
+// "Pay for what I had": who tapped which line of the bill.
+model TableSplitClaim {
+  splitId   String
+  split     TableSplit @relation(fields: [splitId], references: [id], onDelete: Cascade)
+  line      Int
+  userId    String
+  createdAt DateTime   @default(now())
+
+  @@id([splitId, line, userId])
+}
+
+// The monthly statement (Spec 7): sales, fees, refunds and payouts, kept in
+// the app and emailed on the 1st.
+model VendorStatement {
+  id        String    @id @default(cuid())
+  vendorId  String
+  month     String
+  data      Json
+  csv       String
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([vendorId, month])
 }

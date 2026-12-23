@@ -22,6 +22,8 @@ import { runPayoutJobs } from '@/lib/payouts'
 import { expireInactivePoints, syncMaturedPoints } from '@/lib/points-ledger'
 import { expireVouchers } from '@/lib/vouchers'
 import { runReferralJobs } from '@/lib/referrals'
+import { runSplitJobs } from '@/lib/splits'
+import { runTableSplitJobs } from '@/lib/table-split'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,11 +35,13 @@ export async function POST(request: Request) {
     const bookingJobs = await runBookingJobs()
     const tripJobs = await runTripJobs()
     const ticketJobs = await runTicketJobs()
+    // Splitting (Spec 4): shares past their time go to the booker's choice; table splits past 20 minutes are covered.
+    const splits = { ...(await runSplitJobs()), ...(await runTableSplitJobs()) }
     const money = { leftovers: await runLeftoverJobs(), escalated: await escalateProblems(), ...(await runPayoutJobs()) }
     // Points (Spec 1) and Bring Your Crew (Spec 2): pending points mature, unused vouchers give points back, 12-month expiry, referral states.
     const points = { matured: await syncMaturedPoints(), vouchersExpired: await expireVouchers(), expired: await expireInactivePoints(), referrals: await runReferralJobs() }
     const [bookings, events, planB, homeNudges, rate, wiped] = await Promise.all([runBookingReminders(), runEventReminders(), runPlanBAlerts(), runHomeNudges(), getUsdToJmd(), wipeClosedAccounts()])
-    return NextResponse.json({ bookingJobs, tripJobs, ticketJobs, money, points, bookings, events, planB, homeNudges, usdToJmd: rate.rate, wipedAccounts: wiped })
+    return NextResponse.json({ bookingJobs, tripJobs, ticketJobs, splits, money, points, bookings, events, planB, homeNudges, usdToJmd: rate.rate, wipedAccounts: wiped })
   } catch (error) {
     console.error('Reminder job failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })

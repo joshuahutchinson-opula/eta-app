@@ -20,6 +20,7 @@ import { cantBookReason, pauseBusiness } from '@/lib/biz'
 import { shortName } from '@/lib/privacy'
 import { atLeast } from '@/lib/rewardTiers'
 import { bookingNotice } from '@/lib/booking-notices'
+import { allocate } from '@/lib/money'
 
 export class BookingError extends Error {
   constructor(message: string, public code: string, public status = 409, public extra: Record<string, unknown> = {}) { super(message) }
@@ -174,6 +175,8 @@ export interface BookInput {
   priceCents?: number
   /** Server-side only: the smart package this stop belongs to. */
   packageId?: string | null
+  /** Server-side only (lib/splits.ts): split with crew; the booker's share is paid now. */
+  split?: { shares: Array<{ userId: string; cents: number }>; dueAt: Date }
 }
 
 async function overlapping(userId: string, start: Date, end: Date, exceptId?: string) {
@@ -209,6 +212,12 @@ export async function book(userId: string, input: BookInput, now = new Date()): 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { pausedAt: true, walletBalance: true, name: true, lifetimePoints: true } })
   const price = await priceFor(b, input.partySize, userId, input.priceCents)
   if (price.dueNowCents > 0 && !paymentsLive()) throw new BookingError('Coming soon', 'COMING_SOON', 403)
+  // Split with crew (Spec 4): pay-now bookings that confirm at once; the shares add up exactly to the price.
+  const bookerShare = input.split?.shares.find(x => x.userId === userId)?.cents ?? 0
+  if (input.split) {
+    if (price.payment !== 'PAY_NOW' || b.confirmMode !== 'INSTANT') throw new BookingError('Only pay-now bookings that confirm straight away can be split', 'CANT_SPLIT', 400)
+    if (input.split.shares.reduce((n, x) => n + x.cents, 0) !== price.priceCents || bookerShare <= 0 || input.split.shares.some(x => !Number.isInteger(x.cents) || x.cents <= 0)) throw new BookingError('The shares have to add up exactly to the price', 'SHARES_DONT_ADD_UP', 400, { priceCents: price.priceCents })
+  }
   if (price.dueNowCents > 0 && user.pausedAt) throw new BookingError('Your account is paused while ETA checks it.', 'ACCOUNT_PAUSED', 403)
 
   if (!input.allowOverlap) {
@@ -242,7 +251,12 @@ export async function book(userId: string, input: BookInput, now = new Date()): 
           guests: crew.length ? { create: crew.map(id => ({ userId: id })) } : undefined,
         },
       })
-      if (price.dueNowCents > 0) {
+      if (input.split) {
+        // The booker's share is paid at once and holds the places; everyone else pays their own.
+        const paid = await chargeBooking(db, made, bookerShare, b.vendor?.name ?? b.name)
+        await db.bookingShare.createMany({ data: input.split.shares.map(x => ({ bookingId: made.id, userId: x.userId, cents: x.cents, status: x.userId === userId ? 'PAID' : 'DUE', transactionId: x.userId === userId ? paid.id : null, paidAt: x.userId === userId ? now : null })) })
+        await db.booking.update({ where: { id: made.id }, data: { splitDueAt: input.split.dueAt, splitState: 'OPEN' } })
+      } else if (price.dueNowCents > 0) {
         if (instant) {
           await chargeBooking(db, made, price.dueNowCents, b.vendor?.name ?? b.name)
         } else if (user.walletBalance * 100 < price.dueNowCents - 0.5) {
@@ -254,7 +268,7 @@ export async function book(userId: string, input: BookInput, now = new Date()): 
     })
   } catch (e) {
     if (e instanceof BookingError && e.code === 'JUST_TAKEN') throw new BookingError('Just taken', 'JUST_TAKEN', 409, { next: await nextFree(b.id, input.day, input.partySize) })
-    if (e instanceof WalletError) throw new BookingError('Top up your wallet to book this', 'WALLET_SHORT', 402, { dueNowCents: price.dueNowCents })
+    if (e instanceof WalletError) throw new BookingError('Top up your wallet to book this', 'WALLET_SHORT', 402, { dueNowCents: input.split ? bookerShare : price.dueNowCents })
     if ((e as { code?: string }).code === 'P2002' && input.requestKey) return prisma.booking.findUniqueOrThrow({ where: { requestKey: input.requestKey } })
     throw e
   }
@@ -364,6 +378,19 @@ async function releaseHeldFor(userId: string) {
 
 async function refundToWallet(db: TxClient, b: Booking, cents: number, why: string) {
   if (cents <= 0) return
+  // A split booking: each paid share gets the same part back, to the wallet it came from (Spec 4).
+  const shares = await db.bookingShare.findMany({ where: { bookingId: b.id, status: 'PAID', transactionId: { not: null } }, orderBy: { createdAt: 'asc' } })
+  if (shares.length) {
+    const parts = allocate(Math.min(cents, shares.reduce((n, x) => n + x.cents, 0)), shares.map(x => x.cents))
+    for (let i = 0; i < shares.length; i++) {
+      const sh = shares[i]
+      if (parts[i] > 0) await refundWallet(db, { userId: sh.userId, cents: parts[i], paymentId: sh.transactionId, bookingId: b.id, vendorId: b.vendorId, description: `Refund · ${why}` })
+      if (parts[i] >= sh.cents) await db.bookingShare.update({ where: { id: sh.id }, data: { status: 'REFUNDED' } })
+    }
+    await db.bookingShare.updateMany({ where: { bookingId: b.id, status: 'DUE' }, data: { status: 'CANCELLED' } })
+    await db.booking.update({ where: { id: b.id }, data: { refundAmount: cents / 100 } })
+    return
+  }
   await refundWallet(db, { userId: b.userId, cents, bookingId: b.id, vendorId: b.vendorId, description: `Refund · ${why}` })
   await db.booking.update({ where: { id: b.id }, data: { refundAmount: cents / 100 } })
   // Points come back in proportion through refundWallet (Spec 1).
