@@ -342,3 +342,24 @@ Pay-now and deposit bookings, paid tickets and promoter payouts already landed w
   - The home screen's Share invite button now sends the `/r/CODE` link with the message that leads with the friend's benefit, the same as Profile.
   - A duplicate explainer line on the Profile crew card was removed.
 - **Not checked by eye:** the Reserve sheet's crew chips. In the local data, the only moment on Experiences was a "Coming soon" event, so the sheet couldn't open. The crew API and the split tests cover that flow.
+
+## Going live (2026-12-22)
+
+- **Backup** before the deploy: `Documents/eta-backups/railway-prod-2026-12-22-pre-launch.dump` (pg_dump, custom format), on the machine that ran the launch.
+- **Set on Railway** (eta-app, production):
+  - `BANK_DETAILS_KEY` and a new `CRON_SECRET`, both random.
+  - `PAYMENTS_LIVE=false`.
+  - `NEXT_PUBLIC_SITE_URL=https://eta-app-production.up.railway.app`.
+- **Cron:**
+  - `eta-cron-reminders` now runs every 5 minutes and POSTs to `/api/cron/reminders` with `x-cron-secret`.
+  - It and `eta-cron-sweep` read `${{eta-app.CRON_SECRET}}`.
+- **Skipped at launch, still to set:**
+  - `EMAIL_API_KEY`: unset, so no email goes out, including sign-in codes.
+  - `EMAIL_PROVIDER` and `EMAIL_FROM`: they keep their earlier values.
+  - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: unset, so Google sign-in is off.
+  - Still missing:
+    - `MAPBOX_GEOCODING_TOKEN`;
+    - the Twilio keys (phone checks are unavailable in production without them);
+    - the Apple sign-in keys;
+    - the WiPay keys;
+    - `EXCHANGE_RATE_URL`, which is optional because a built-in source is used.
