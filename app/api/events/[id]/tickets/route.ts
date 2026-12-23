@@ -2,7 +2,9 @@
 // nothing added), what's left, the refund rule, my ticket or hold, the
 // waitlist and which of my crew are going.
 // POST { typeId, source? } — hold one ticket for 10 minutes (free tickets
-// are confirmed at once). One ticket per account per event.
+// are confirmed at once). One ticket per account per event. Every ticket
+// needs a verified email and an unpaused account; a verified phone only when
+// the type's stored price is above zero (Spec 6, checked in holdTicket).
 import { NextResponse } from 'next/server'
 import { requireUser, userIdFromRequest } from '@/lib/auth-server'
 import { holdTicket, ticketsView } from '@/lib/event-tickets'
@@ -18,7 +20,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
 }
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  const auth = await requireUser(request, { verified: true, phone: true, notPaused: true, message: 'Log in to get tickets' })
+  const auth = await requireUser(request, { verified: true, notPaused: true, message: 'Log in to get tickets' })
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, z.object({ typeId: z.string().min(1), source: z.enum(['link', 'crew', 'eta']).optional() }))
   if (!parsed.ok) return parsed.response

@@ -9,10 +9,12 @@ import { parseBody, z } from '@/lib/validate'
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  const auth = await requireUser(request, { phone: true })
+  const auth = await requireUser(request)
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, z.object({ choice: z.enum(['COVER', 'CANCEL']) }))
   if (!parsed.ok) return parsed.response
+  // Covering pays from the wallet, so it needs a verified phone; cancelling is free (Spec 6).
+  if (parsed.data.choice === 'COVER' && !auth.user.phoneVerified) return NextResponse.json({ error: 'Add and verify your phone number first', code: 'PHONE_UNVERIFIED' }, { status: 403 })
   try {
     await decideSplit(auth.user.id, params.id, parsed.data.choice)
     return NextResponse.json(await sharesView(params.id, auth.user.id))

@@ -209,8 +209,10 @@ export async function book(userId: string, input: BookInput, now = new Date()): 
   const startAt = jmAt(input.day, input.time)
   const endAt = new Date(startAt.getTime() + b.durationMinutes * 60_000)
 
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { pausedAt: true, walletBalance: true, name: true, lifetimePoints: true } })
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { pausedAt: true, walletBalance: true, name: true, lifetimePoints: true, phoneVerifiedAt: true } })
   const price = await priceFor(b, input.partySize, userId, input.priceCents)
+  // Spec 6: free bookings need only a verified email; paying needs a phone.
+  if (price.dueNowCents > 0 && !user.phoneVerifiedAt) throw new BookingError('Add and verify your phone number first', 'PHONE_UNVERIFIED', 403)
   if (price.dueNowCents > 0 && !paymentsLive()) throw new BookingError('Coming soon', 'COMING_SOON', 403)
   // Split with crew (Spec 4): pay-now bookings that confirm at once; the shares add up exactly to the price.
   const bookerShare = input.split?.shares.find(x => x.userId === userId)?.cents ?? 0

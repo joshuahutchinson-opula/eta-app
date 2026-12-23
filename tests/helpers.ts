@@ -11,6 +11,7 @@ export interface MakeUser {
   name?: string
   email?: string
   emailVerified?: boolean
+  /** Defaults to true: a guest who pays has a verified phone (Spec 6). Pass false for the email-only step. */
   phoneVerified?: boolean
   role?: 'EXPLORER' | 'ADMIN'
   wallet?: number
@@ -30,8 +31,8 @@ export async function makeUser(o: MakeUser = {}) {
       email: o.email ?? `t-${id}@example.test`,
       role: o.role ?? 'EXPLORER',
       emailVerifiedAt: o.emailVerified === false ? null : new Date(),
-      phone: o.phoneVerified ? `+1876${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}` : null,
-      phoneVerifiedAt: o.phoneVerified ? new Date() : null,
+      phone: o.phoneVerified !== false ? `+1876${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}` : null,
+      phoneVerifiedAt: o.phoneVerified !== false ? new Date() : null,
       dateOfBirth: o.dateOfBirth ?? null,
       ageConfirmedAt: o.ageConfirmed || o.idVerified ? new Date() : null,
       idVerifiedAt: o.idVerified ? new Date() : null,

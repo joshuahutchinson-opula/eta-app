@@ -181,10 +181,17 @@ export async function leaveWaitlist(userId: string, eventId: string, now = new D
 export interface HoldInput { typeId: string; source?: string | null }
 
 /** Can this person buy tickets for this event at all? (18+, early access) */
-async function checkBuyer(userId: string, ev: Event, now: Date) {
-  const me = await prisma.user.findUnique({ where: { id: userId }, select: { lifetimePoints: true, dateOfBirth: true, ageConfirmedAt: true, idVerifiedAt: true, emailVerifiedAt: true } })
+/**
+ * Who may take a ticket (Spec 6): a verified email and an account that isn't
+ * paused, for every ticket. A verified phone only when the ticket type costs
+ * something; `priceCents` is the stored type's price, never the app's.
+ */
+async function checkBuyer(userId: string, ev: Event, now: Date, priceCents: number) {
+  const me = await prisma.user.findUnique({ where: { id: userId }, select: { lifetimePoints: true, dateOfBirth: true, ageConfirmedAt: true, idVerifiedAt: true, emailVerifiedAt: true, phoneVerifiedAt: true, pausedAt: true } })
   if (!me) throw new TicketError('Log in to get tickets', 'AUTH', 401)
   if (!me.emailVerifiedAt) throw new TicketError('Confirm your email to get tickets', 'EMAIL_UNVERIFIED', 403)
+  if (me.pausedAt) throw new TicketError('Your account is paused while ETA checks it.', 'ACCOUNT_PAUSED', 403)
+  if (priceCents > 0 && !me.phoneVerifiedAt) throw new TicketError('Add and verify your phone number first', 'PHONE_UNVERIFIED', 403)
   if (ev.adultOnly && !me.idVerifiedAt && !me.dateOfBirth && !me.ageConfirmedAt) throw new TicketError('This event is 18+. Add your date of birth first.', 'DOB_NEEDED', 403)
   if (ev.earlyAccessUntil && ev.earlyAccessUntil > now && !atLeast(me.lifetimePoints, 'INSIDER')) {
     throw new TicketError('Insider early access: tickets open to everyone soon', 'EARLY_ACCESS', 403, { opensAt: ev.earlyAccessUntil })
@@ -205,7 +212,7 @@ export async function holdTicket(userId: string, eventId: string, input: HoldInp
   }
   const type = await prisma.ticketType.findUnique({ where: { id: input.typeId } })
   if (!type || type.eventId !== eventId || type.kind === 'TABLE') throw new TicketError('Not found', 'NOT_FOUND', 404)
-  await checkBuyer(userId, ev, now)
+  await checkBuyer(userId, ev, now, type.priceCents)
   if (type.priceCents > 0 && !paymentsLive()) throw new TicketError('Coming soon', 'COMING_SOON', 403)
 
   // My own hold that ran out shouldn't block me.
@@ -455,7 +462,7 @@ export async function reserveTable(userId: string, eventId: string, typeId: stri
   if (!ev || ev.status !== 'LIVE' || !type || type.eventId !== eventId || type.kind !== 'TABLE') throw new TicketError('Not found', 'NOT_FOUND', 404)
   if (ev.startAt <= now) throw new TicketError('This event has started', 'OVER', 410)
   if (!onSale(type, now)) throw new TicketError(`${type.name} isn’t on sale`, 'NOT_ON_SALE')
-  await checkBuyer(userId, ev, now)
+  await checkBuyer(userId, ev, now, type.priceCents)
   if (type.priceCents > 0 && !paymentsLive()) throw new TicketError('Coming soon', 'COMING_SOON', 403)
   try {
     return await prisma.$transaction(async tx => {

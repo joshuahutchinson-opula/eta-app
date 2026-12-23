@@ -1,5 +1,6 @@
 // POST { typeId } — reserve and pay for a table (one person). Then add the
 // crew with POST /api/event-tables/:id/members; each still buys their own entry.
+// A verified phone only when the table costs something (Spec 6, reserveTable).
 import { NextResponse } from 'next/server'
 import { requireUser } from '@/lib/auth-server'
 import { reserveTable } from '@/lib/event-tickets'
@@ -9,7 +10,7 @@ import { parseBody, z } from '@/lib/validate'
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  const auth = await requireUser(request, { verified: true, phone: true, notPaused: true })
+  const auth = await requireUser(request, { verified: true, notPaused: true })
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, z.object({ typeId: z.string().min(1) }))
   if (!parsed.ok) return parsed.response

@@ -28,14 +28,14 @@ describe('Phone checks in production without Twilio keys', () => {
   })
 
   it('refuses to send a code', async () => {
-    const u = await makeUser()
+    const u = await makeUser({ phoneVerified: false })
     production()
     await expect(startPhoneCheck(u.id, phone())).rejects.toMatchObject({ message: MESSAGE, code: 'UNAVAILABLE' })
     expect(await prisma.phoneCheck.count({ where: { userId: u.id } })).toBe(0)
   })
 
   it('refuses 123456 and marks no phone verified, even with a code already sent', async () => {
-    const u = await makeUser()
+    const u = await makeUser({ phoneVerified: false })
     const p = phone()
     await prisma.phoneCheck.create({ data: { userId: u.id, phone: p, channel: 'sms' } })
     production()
@@ -49,7 +49,7 @@ describe('Phone checks in production without Twilio keys', () => {
   })
 
   it('the phone routes answer with the message and verify nothing', async () => {
-    const u = await makeUser()
+    const u = await makeUser({ phoneVerified: false })
     const token = await signIn(u)
     const p = phone()
     await prisma.phoneCheck.create({ data: { userId: u.id, phone: p, channel: 'sms' } })
@@ -78,7 +78,7 @@ describe('Phone checks elsewhere', () => {
   })
 
   it('tests keep the fake, and 123456 verifies', async () => {
-    const u = await makeUser()
+    const u = await makeUser({ phoneVerified: false })
     const p = phone()
     await startPhoneCheck(u.id, p)
     await confirmPhone(u.id, p, '123456')

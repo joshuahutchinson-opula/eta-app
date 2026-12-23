@@ -21,7 +21,7 @@ describe("Spec 5 · Selling", () => {
     const ev = await makeEvent()
     const type = await makeTicketType(ev.id, { quantity: 1000, taken: 980, priceCents: 3000 })
     const tag = uid()
-    await prisma.user.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ name: `Rush ${tag} ${i}`, email: `rush-${tag}-${i}@example.test`, emailVerifiedAt: new Date(), walletBalance: 100 })) })
+    await prisma.user.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ name: `Rush ${tag} ${i}`, email: `rush-${tag}-${i}@example.test`, emailVerifiedAt: new Date(), phoneVerifiedAt: new Date(), walletBalance: 100 })) })
     const buyers = await prisma.user.findMany({ where: { email: { startsWith: `rush-${tag}-` } }, select: { id: true } })
     expect(buyers).toHaveLength(500)
     // Their $100 each, as ledger lines (Spec 1: a balance is the sum of its lines).

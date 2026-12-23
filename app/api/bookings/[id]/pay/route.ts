@@ -9,7 +9,7 @@ import { BookingError, payAcceptedBooking } from '@/lib/booking'
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  const auth = await requireUser(request, { verified: true })
+  const auth = await requireUser(request, { verified: true, phone: true, notPaused: true })
   if (!auth.ok) return auth.response
   if (!paymentsLive()) return NextResponse.json({ error: 'Coming soon', code: 'COMING_SOON' }, { status: 403 })
   try {

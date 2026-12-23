@@ -32,7 +32,7 @@ const schema = z.object({
 // split, just the owner's share; the rest of the crew pays theirs through
 // /pay-share.
 export async function POST(request: Request, { params }: { params: { slug: string } }) {
-  const auth = await requireUser(request, { verified: true, phone: true, notPaused: true, message: 'Log in to book this trip' })
+  const auth = await requireUser(request, { verified: true, notPaused: true, message: 'Log in to book this trip' })
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response
@@ -61,6 +61,8 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     // Curated experiences have a set price; a generated route sends its per-person estimate.
     const unit = trip.experience?.price ?? Math.round(body.estimatedPrice ?? 0)
     const price = priceBreakdown(unit, partySize)
+    // Spec 6: a free trip needs only a verified email; paying needs a phone.
+    if (price.total > 0 && !auth.user.phoneVerified) return NextResponse.json({ error: 'Add and verify your phone number first', code: 'PHONE_UNVERIFIED' }, { status: 403 })
     if (price.total > 0 && !paymentsLive()) return comingSoon()
     const perPerson = priceBreakdown(unit, 1)
     const firstVendor = trip.stops.find(s => s.vendorId)?.vendorId ?? null

@@ -26,7 +26,8 @@ import { GET as myTickets } from '@/app/api/tickets/route'
 import { POST as snooze } from '@/app/api/account/id/snooze/route'
 import { POST as idStart } from '@/app/api/account/id/start/route'
 import { POST as idComplete } from '@/app/api/account/id/complete/route'
-import { call, makeEvent, makeUser, makeVendor, signIn, uid } from '../helpers'
+import { POST as getTicket } from '@/app/api/events/[id]/tickets/route'
+import { call, makeEvent, makeTicketType, makeUser, makeVendor, signIn, uid, withPaymentsLive } from '../helpers'
 
 const ADULT_DOB = '1990-04-02'
 const MINOR_DOB = '2012-04-02'
@@ -64,6 +65,16 @@ describe('Spec 6 · Verifying and access', () => {
       expect(r.status).toBe(403)
       expect(r.json.code).toBe('PHONE_UNVERIFIED')
     }
+    // Free things need only the email: a free RSVP works without a phone; a
+    // paid ticket (priced by the stored ticket type) doesn't.
+    const ev = await makeEvent()
+    const freeType = await makeTicketType(ev.id, { kind: 'FREE' })
+    const paidType = await makeTicketType(ev.id, { kind: 'PAID', priceCents: 2500 })
+    const rsvp = await call(getTicket, { token: t1, params: { id: ev.id }, body: { typeId: freeType.id } })
+    expect(rsvp.status).toBe(201)
+    const paidNoPhone = await withPaymentsLive(() => call(getTicket, { token: t1, params: { id: ev.id }, body: { typeId: paidType.id } }))
+    expect(paidNoPhone.status).toBe(403)
+    expect(paidNoPhone.json.code).toBe('PHONE_UNVERIFIED')
     // Once the phone is verified, the gate opens (the request gets past it).
     await call(phoneStart, { token: t1, body: { phone: '+1 876 555 0101' } })
     expect((await call(phoneConfirm, { token: t1, body: { phone: '+1 876 555 0101', code: '123456' } })).status).toBe(200)
@@ -73,11 +84,11 @@ describe('Spec 6 · Verifying and access', () => {
 
   it('A phone number can be on only one account.', async () => {
     const phone = `+1876${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`
-    const a = await makeUser()
+    const a = await makeUser({ phoneVerified: false })
     const ta = await signIn(a)
     await call(phoneStart, { token: ta, body: { phone } })
     expect((await call(phoneConfirm, { token: ta, body: { phone, code: '123456' } })).status).toBe(200)
-    const b = await makeUser()
+    const b = await makeUser({ phoneVerified: false })
     const tb = await signIn(b)
     const r = await call(phoneStart, { token: tb, body: { phone } })
     expect(r.status).toBe(409)
