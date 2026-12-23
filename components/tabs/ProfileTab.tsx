@@ -497,9 +497,6 @@ export default function ProfilePage() {
                 <Icon name="share" size={16} /> {inviteCopied ? '✓' : t('m.invite.share')}
               </button>
             </div>
-            <p style={{ fontSize: '13px', color: 'var(--label-secondary)', marginTop: '10px' }}>
-              They get {referral.friendBonus} bonus points, you get {referral.inviterBonus}, when they spend their first $10.
-            </p>
             {referral.invited > 0 && (
               <p className="num-font" style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '10px' }}>
                 {t('m.invite.stats', { invited: referral.invited, rewarded: referral.rewarded, earned: referral.pointsEarned })} · {referral.invitesLeftThisYear} invites left this year

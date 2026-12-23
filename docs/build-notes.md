@@ -324,3 +324,16 @@ Pay-now and deposit bookings, paid tickets and promoter payouts already landed w
   - The PDF is written by `lib/pdf.ts`: a plain-text PDF with no new dependency.
   - Email attachments are sent through both Resend and Postmark.
 - **Bank changes** now also notify the owners in the app, along with the existing email. SMS still waits for a sender: Twilio Verify can't send free text.
+
+## Stage 10: Final check
+
+- **Checks:** all 7 specs pass in `npm run spec:status` (157 tests, 0 failing, 0 todo). `tsc --noEmit` is clean and `next build` succeeds.
+- **Mobile walkthrough:** I ran the production build locally at 390×844 in headless Chrome (DevTools protocol), against the local `eta_dev` database only, with walkthrough users, a business, a split booking and a table split.
+  - PAYMENTS_LIVE was turned on for that local server process only. It stays off everywhere else.
+  - Pages walked: login, the invite page `/r/CODE`, home, explore, the vendor page, Experiences (Reserve), wallet, Scan & Pay, rewards (inviter and friend), profile (Bring Your Crew), the trip plan, trips, events, bookings, the crew share page, the table split (starter and guest), the business home and Money.
+  - No page scrolled sideways, threw an error or had a failed request. The crew list for "Split with crew" came back from `/api/bookings/split`.
+- **Fixed during the walkthrough:**
+  - The Bring Your Crew text (Profile, home and reward history, in 4 languages) still described the old "friend's first visit" rule. It now follows Spec 2: the friend spends their first $10 and gets 200 points, the inviter gets 300.
+  - The home screen's Share invite button now sends the `/r/CODE` link with the message that leads with the friend's benefit, the same as Profile.
+  - A duplicate explainer line on the Profile crew card was removed.
+- **Not checked by eye:** the Reserve sheet's crew chips. In the local data, the only moment on Experiences was a "Coming soon" event, so the sheet couldn't open. The crew API and the split tests cover that flow.
