@@ -64,10 +64,18 @@ enum AccommodationType {
 }
 
 enum BookingStatus {
+  // Legacy name for REQUESTED (kept so old rows and code still read).
   PENDING
+  REQUESTED
   CONFIRMED
   COMPLETED
   CANCELLED
+  DECLINED
+  NO_SHOW
+  // A free booking nobody marked, closed at midnight (no penalty).
+  UNCONFIRMED
+  // Accepted but the wallet was never topped up in time; nothing charged.
+  LAPSED
 }
 
 enum TransactionType {
@@ -202,7 +210,6 @@ model User {
 
   redemptions             Redemption[]
   dealClaims              FlashDealClaim[]
-  reservationRequests     ReservationRequest[]
   passwordResetTokens     PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
   reports                 Report[]
@@ -212,6 +219,10 @@ model User {
   eventInterests          EventInterest[]
   tickets                 Ticket[]
   tripMemberships         TripMember[]
+  bookingGuestOf          BookingGuest[]
+  tripChanges             TripChange[]
+  // Spec 1 Keep my balance: the wallet isn't refunded when a trip ends.
+  keepWalletBalance       Boolean                 @default(false)
   challengeCompletions    ChallengeCompletion[]
   notifications           NotificationLog[]
   safetyShares            SafetyShare[]
@@ -224,8 +235,6 @@ model User {
   transactions    Transaction[]
   stories         Story[]
   moments         UserMoment[]
-  crewGroups      CrewGroup[]
-  crewMemberships CrewMember[]
 
   // Referral program: each user gets a shareable code lazily on first
   // request; referredById is set at registration when a valid code is used.
@@ -246,9 +255,6 @@ model User {
   questsCreated      Quest[]             @relation("QuestCreator")
   townMedia          TownMedia[]         @relation("TownMediaAuthor")
   momentPicks        MomentPick[]        @relation("MomentPickAuthor")
-  travelTrips        TravelTrip[]        @relation("TravelTripOwner")
-  travelTripMembers  TravelTripMember[]
-  travelTripChanges  TravelTripChange[]
   reviewPrompts      ReviewPrompt[]
   eventInvites       EventInvite[]
   claimedVisits      PendingVisit[]
@@ -382,6 +388,7 @@ model Vendor {
   // Name and location changes wait for ETA: { name?, lat?, lng?, neighborhood? }.
   pendingChanges       Json?
   bills                Bill[]
+  bookables            Bookable[]
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
   ownerId              String?
@@ -391,7 +398,6 @@ model Vendor {
   rewardVendors        RewardVendor[]
   agreementAcceptances VendorAgreementAcceptance[]
 
-  reservationRequests ReservationRequest[]
   redemptions         Redemption[]
   hostedEvents        Event[]
   stories             Story[]
@@ -513,6 +519,7 @@ model Experience {
   updatedAt          DateTime     @updatedAt
 
   slots ExperienceSlot[]
+  bookable Bookable?
 
   reviews   Review[]
   // An experience is an ordered route of vendor and photo-spot stops.
@@ -661,7 +668,47 @@ model Booking {
   vendor          Vendor?        @relation(fields: [vendorId], references: [id])
   accommodationId String?
   accommodation   Accommodation? @relation(fields: [accommodationId], references: [id])
-  trip            Trip?
+  trip            Trip?          @relation("TripMainBooking")
+
+  // -- Spec 3: one booking system for tables, experiences and rides --
+  // TABLE | EXPERIENCE | RIDE
+  kind          String        @default("EXPERIENCE")
+  bookableId    String?
+  bookable      Bookable?     @relation(fields: [bookableId], references: [id], onDelete: SetNull)
+  // 6-letter booking code (also in the QR).
+  code          String?       @unique
+  // FREE | PAY_NOW | DEPOSIT | AT_PLACE
+  payment       String        @default("AT_PLACE")
+  priceCents    Int           @default(0)
+  depositCents  Int           @default(0)
+  paidCents     Int           @default(0)
+  // Places taken: tables for TABLE bookables counted by table, else people.
+  places        Int           @default(1)
+  // FLEXIBLE | STANDARD | STRICT
+  rule          String        @default("STANDARD")
+  note          String?
+  endAt         DateTime?
+  respondBy     DateTime?
+  payBy         DateTime?
+  acceptedAt    DateTime?
+  declinedAt    DateTime?
+  // VENDOR | NO_REPLY | LAPSED
+  declineReason String?
+  suggestedTime DateTime?
+  arrivedAt     DateTime?
+  completedAt   DateTime?
+  noShowAt      DateTime?
+  // GUEST | VENDOR | ETA | TRIP
+  cancelledBy   String?
+  // Client key so a double tap makes one booking.
+  requestKey    String?       @unique
+  tripId        String?
+  inTrip        Trip?         @relation("TripBookings", fields: [tripId], references: [id], onDelete: SetNull)
+  guests        BookingGuest[]
+
+  @@index([bookableId, date])
+  @@index([vendorId, date])
+  @@index([tripId])
 
   // Airport transfers (arrival flow): the service and the ride.
   transferServiceId String?
@@ -769,28 +816,7 @@ model UserMoment {
   photoSpot   PhotoSpot? @relation(fields: [photoSpotId], references: [id])
 }
 
-model CrewGroup {
-  id        String   @id @default(cuid())
-  name      String
-  code      String   @unique
-  createdAt DateTime @default(now())
 
-  creatorId String
-  creator   User         @relation(fields: [creatorId], references: [id])
-  members   CrewMember[]
-}
-
-model CrewMember {
-  id           String   @id @default(cuid())
-  isActive     Boolean  @default(true)
-  lastLocation Json?
-  joinedAt     DateTime @default(now())
-
-  groupId String
-  group   CrewGroup @relation(fields: [groupId], references: [id])
-  userId  String
-  user    User      @relation(fields: [userId], references: [id])
-}
 
 model FlashDeal {
   id        String   @id @default(cuid())
@@ -865,7 +891,39 @@ model Trip {
   experienceId String?
   experience   Experience? @relation(fields: [experienceId], references: [id])
   bookingId    String?     @unique
-  booking      Booking?    @relation(fields: [bookingId], references: [id])
+  booking      Booking?    @relation("TripMainBooking", fields: [bookingId], references: [id])
+
+  // -- Spec 4: the one trip (was TravelTrip + group Trip + CrewGroup) --
+  // VISIT | GETAWAY | CRUISE
+  kind          String     @default("VISIT")
+  state         TripState  @default(UPCOMING)
+  // Jamaica days, YYYY-MM-DD; the last day ends 11:59 pm Jamaica time.
+  startDay      String?
+  endDay        String?
+  legs          TripLeg[]
+  changes       TripChange[]
+  stayName      String?
+  stayCity      City?
+  stayAccommodationId String?
+  stayLat       Float?
+  stayLng       Float?
+  partnerPropertyId String?
+  arrivalFlight String?
+  arrivalAirport String?
+  arrivalAt     DateTime?
+  activatedAt   DateTime?
+  endedAt       DateTime?
+  cancelledAt   DateTime?
+  // When "Still here? Extend your trip" was asked (6 pm on the last day).
+  stillHereAskedAt DateTime?
+  // The trip link eta.app/t/CODE; the organiser can turn it off or renew it.
+  linkCode      String?    @unique
+  linkEnabled   Boolean    @default(true)
+  welcomeBackRedemptionId String?
+  // Where a migrated trip came from ("travel:<id>", "group:<id>", "crew:<id>").
+  legacyKey     String?    @unique
+  bookings      Booking[]  @relation("TripBookings")
+  tickets       Ticket[]
 
   stops    TripStop[]
   members  TripMember[]
@@ -889,6 +947,9 @@ model TripStop {
   experience   Experience? @relation(fields: [experienceId], references: [id])
   photoSpotId  String?
   photoSpot    PhotoSpot?  @relation(fields: [photoSpotId], references: [id])
+  eventId      String?
+  // The day the idea is for (YYYY-MM-DD), if any.
+  day          String?
   votes        TripVote[]
 }
 
@@ -1194,32 +1255,8 @@ model Redemption {
   @@index([rewardId, createdAt])
 }
 
-enum ReservationStatus {
-  REQUESTED
-  CONFIRMED
-  DECLINED
-  // The guest came (marked by the vendor app).
-  COMPLETED
-}
 
 // A table/slot request sent to a vendor; the vendor confirms it themselves.
-model ReservationRequest {
-  id          String            @id @default(cuid())
-  date        DateTime
-  time        String
-  partySize   Int
-  note        String?
-  status      ReservationStatus @default(REQUESTED)
-  // When the vendor accepted or declined, and anything they said.
-  respondedAt DateTime?
-  vendorNote  String?
-  createdAt   DateTime          @default(now())
-
-  vendorId String
-  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
-  userId   String
-  user     User   @relation(fields: [userId], references: [id])
-}
 
 model PasswordResetToken {
   id        String    @id @default(cuid())
@@ -1432,6 +1469,8 @@ model Ticket {
   event   Event  @relation(fields: [eventId], references: [id])
   userId  String
   user    User   @relation(fields: [userId], references: [id])
+  tripId  String?
+  trip    Trip?  @relation(fields: [tripId], references: [id], onDelete: SetNull)
 }
 
 // Per-slot overrides for an experience (the vendor app will write these):
@@ -1687,6 +1726,7 @@ model TransferService {
   vendorId String
   vendor   Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   bookings Booking[]
+  bookable Bookable?
 
   @@index([airport, active])
 }
@@ -1876,86 +1916,13 @@ model TownMedia {
 // "GETAWAY" is a local's trip to another town (countdown and trip
 // features, no airport or arrival screens). Status moves on only with a
 // tap: UPCOMING -> ACTIVE (arrived) -> ENDED, or CANCELLED (deleted).
-model TravelTrip {
-  id                      String    @id @default(cuid())
-  kind                    String    @default("VISIT")
-  status                  String    @default("UPCOMING")
-  city                    City
-  startDate               DateTime
-  endDate                 DateTime
-  stayName                String?
-  stayCity                City?
-  stayAccommodationId     String?
-  stayLat                 Float?
-  stayLng                 Float?
-  partnerPropertyId       String?
-  // The airport they fly into (MBJ, KIN, OCJ, NEG), for the pre-booked ride.
-  arrivalAirport          String?
-  arrivedAt               DateTime?
-  endedAt                 DateTime?
-  // The welcome-back gift claimed for this trip (one per trip).
-  welcomeBackRedemptionId String?
-  // Friends join with this (the trip's invite link copies its dates and town).
-  inviteCode              String    @unique
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
-
-  ownerId String
-  owner   User   @relation("TravelTripOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-
-  legs    TravelTripLeg[]
-  members TravelTripMember[]
-  changes TravelTripChange[]
-
-  @@index([ownerId, startDate])
-}
 
 // Multi-town trips: each leg is a town and its dates; the location pill
 // follows the current leg.
-model TravelTripLeg {
-  id        String   @id @default(cuid())
-  city      City
-  startDate DateTime
-  endDate   DateTime
-  order     Int      @default(0)
-
-  tripId String
-  trip   TravelTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
-
-  @@index([tripId])
-}
 
 // Group trips: members share the dates and the stage.
-model TravelTripMember {
-  id       String   @id @default(cuid())
-  joinedAt DateTime @default(now())
-
-  tripId String
-  trip   TravelTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  userId String
-  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([tripId, userId])
-}
 
 // A date change on a group trip waits until every other member confirms it.
-model TravelTripChange {
-  id         String    @id @default(cuid())
-  startDate  DateTime
-  endDate    DateTime
-  // pending | applied | declined
-  status     String    @default("pending")
-  approvedBy String[]  @default([])
-  createdAt  DateTime  @default(now())
-  resolvedAt DateTime?
-
-  tripId       String
-  trip         TravelTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  proposedById String
-  proposedBy   User       @relation(fields: [proposedById], references: [id], onDelete: Cascade)
-
-  @@index([tripId, status])
-}
 
 // ---------- Review at the right moment ----------
 
@@ -2370,4 +2337,104 @@ model AdminAction {
 
   @@index([status, createdAt])
   @@index([targetType, targetId])
+}
+
+enum TripState {
+  UPCOMING
+  ACTIVE
+  ENDED
+  CANCELLED
+}
+
+model TripLeg {
+  id       String @id @default(cuid())
+  city     City
+  startDay String
+  endDay   String
+  order    Int    @default(0)
+
+  tripId String
+  trip   Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+}
+
+// A crew member's suggested change to towns, dates or stay; the organiser approves.
+model TripChange {
+  id         String    @id @default(cuid())
+  startDay   String?
+  endDay     String?
+  legs       Json?
+  stay       Json?
+  // pending | approved | declined
+  status     String    @default("pending")
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  tripId       String
+  trip         Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  proposedById String
+  proposedBy   User   @relation(fields: [proposedById], references: [id], onDelete: Cascade)
+
+  @@index([tripId, status])
+}
+
+// Crew members added to someone's booking ("book for the crew").
+model BookingGuest {
+  id        String  @id @default(cuid())
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, userId])
+  @@index([userId])
+}
+
+// Something bookable (Spec 3 Availability): a table type, an experience or a
+// ride, with its weekly times, places, party size, confirm mode, payment and
+// cancellation rule. Set once by the vendor.
+model Bookable {
+  id              String   @id @default(cuid())
+  // TABLE | EXPERIENCE | RIDE
+  kind            String
+  name            String
+  // Weekly bookable times, Jamaica time: { mon: ["18:00","18:30"], ... }.
+  times           Json
+  // Places per time: tables (countBy TABLES) or people (countBy PEOPLE).
+  placesPerTime   Int
+  countBy         String   @default("PEOPLE")
+  // Seats per table when counting tables.
+  tableSize       Int?
+  partyMin        Int      @default(1)
+  partyMax        Int      @default(8)
+  // Null = the bookings.minAheadHours setting.
+  minAheadHours   Int?
+  maxAheadDays    Int      @default(180)
+  durationMinutes Int      @default(120)
+  // INSTANT | REQUEST
+  confirmMode     String   @default("INSTANT")
+  // FREE | PAY_NOW | DEPOSIT | AT_PLACE
+  payment         String   @default("FREE")
+  depositBps      Int      @default(0)
+  // Per person (experiences) or per booking (rides); 0 for free tables.
+  priceCents      Int      @default(0)
+  perPerson       Boolean  @default(true)
+  // FLEXIBLE | STANDARD | STRICT
+  rule            String   @default("STANDARD")
+  // Jamaica days with no bookings (Christmas Day...).
+  closedDays      String[] @default([])
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  vendorId          String?
+  vendor            Vendor?          @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  experienceId      String?          @unique
+  experience        Experience?      @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  transferServiceId String?          @unique
+  transferService   TransferService? @relation(fields: [transferServiceId], references: [id], onDelete: Cascade)
+  bookings          Booking[]
+
+  @@index([vendorId])
 }

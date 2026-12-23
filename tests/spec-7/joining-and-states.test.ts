@@ -16,7 +16,7 @@ import { POST as adminAct } from '@/app/api/biz/admin/actions/route'
 import { POST as decide } from '@/app/api/biz/admin/actions/[id]/route'
 import { POST as stepUpOptions } from '@/app/api/auth/step-up/options/route'
 import { POST as stepUpVerify } from '@/app/api/auth/step-up/verify/route'
-import { call, lastCodeTo, makeEvent, makeUser, makeVendor, signIn, withPaymentsLive } from '../helpers'
+import { call, lastCodeTo, makeBookable, makeEvent, makeUser, makeVendor, signIn, withPaymentsLive } from '../helpers'
 
 const inDays = (n: number) => jmDay(new Date(Date.now() + n * 86_400_000))
 const HOURS = { mon: [['09:00', '22:00']], tue: [['09:00', '22:00']], wed: [['09:00', '22:00']], thu: [['09:00', '22:00']], fri: [['09:00', '23:00']], sat: [['09:00', '23:00']], sun: [['10:00', '20:00']] }
@@ -41,6 +41,7 @@ describe('Spec 7 · Joining and states', () => {
     const owner = await makeUser({ idVerified: true })
     const ownerT = await signIn(owner)
     const id = await applyAs(ownerT)
+    await makeBookable(id, { kind: 'TABLE' })
     const guest = await makeUser({ phoneVerified: true, wallet: 100 })
     const guestT = await signIn(guest)
 
@@ -48,7 +49,7 @@ describe('Spec 7 · Joining and states', () => {
     expect(await listed(guestT, id)).toBe(false)
     expect((await call(vendorDetail, { token: guestT, params: { id } })).status).toBe(404)
     expect((await call(vendorDetail, { token: ownerT, params: { id } })).status).toBe(200)
-    expect((await call(book, { token: guestT, body: { vendorId: id, date: inDays(3), partySize: 2 } })).json.code).toBe('BUSINESS_NOT_AVAILABLE')
+    expect((await call(book, { token: guestT, body: { vendorId: id, date: inDays(3), time: '19:00', partySize: 2 } })).json.code).toBe('BUSINESS_NOT_AVAILABLE')
     await withPaymentsLive(async () => {
       await expect(issuePayCode(id, owner.id)).rejects.toThrow()
     })
@@ -58,7 +59,7 @@ describe('Spec 7 · Joining and states', () => {
     const code = await issuePayCode(id, owner.id)
     expect(await listed(guestT, id)).toBe(true)
     expect((await call(vendorDetail, { token: guestT, params: { id } })).status).toBe(200)
-    expect((await call(book, { token: guestT, body: { vendorId: id, date: inDays(3), partySize: 2 } })).status).toBe(201)
+    expect((await call(book, { token: guestT, body: { vendorId: id, date: inDays(3), time: '19:00', partySize: 2 } })).status).toBe(201)
     await withPaymentsLive(async () => {
       expect((await call(scan, { token: guestT, body: { code: code.code } })).status).toBe(200)
       // Back out of Live (a code already on screen stops working too).
@@ -100,6 +101,7 @@ describe('Spec 7 · Joining and states', () => {
     const admin = await makeUser({ role: 'ADMIN' })
     const adminT = await signIn(admin)
     const v = await makeVendor()
+    await makeBookable(v.id, { kind: 'TABLE' })
     const guest = await makeUser()
     const guestT = await signIn(guest)
     const existing = await prisma.booking.create({ data: { userId: guest.id, vendorId: v.id, date: new Date(Date.now() + 4 * 86_400_000), totalPrice: 0, status: 'CONFIRMED' } })
@@ -108,7 +110,7 @@ describe('Spec 7 · Joining and states', () => {
     expect(paused.json.status).toBe('DONE')
     expect(await listed(guestT, v.id)).toBe(false)
     expect((await call(vendorDetail, { token: guestT, params: { id: v.id } })).status).toBe(404)
-    expect((await call(book, { token: guestT, body: { vendorId: v.id, date: inDays(5), partySize: 2 } })).json.code).toBe('BUSINESS_NOT_AVAILABLE')
+    expect((await call(book, { token: guestT, body: { vendorId: v.id, date: inDays(5), time: '19:00', partySize: 2 } })).json.code).toBe('BUSINESS_NOT_AVAILABLE')
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: existing.id } })).status).toBe('CONFIRMED')
     expect(payoutHeld(await prisma.vendor.findUniqueOrThrow({ where: { id: v.id } }))).toBe(false)
 

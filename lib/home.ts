@@ -126,6 +126,8 @@ export interface DayItem {
   status: 'ticket' | 'booked' | 'planned'
   /** Group trips: who's coming. */
   crew: Array<{ name: string; avatarUrl: string | null }>
+  /** Bookings (Spec 3): the 6-letter code the vendor can type. */
+  code?: string | null
 }
 
 export interface DayRecap {
@@ -158,9 +160,11 @@ export async function yourDay(userId: string, now = new Date()): Promise<{ items
   const end = new Date(start.getTime() + 86400000)
   const [bookings, tickets, trips, checkIns] = await Promise.all([
     prisma.booking.findMany({
-      where: { userId, status: 'CONFIRMED', date: { gte: start, lt: end } },
+      // Bookings the person made, and crew bookings they're on (Spec 4).
+      where: { status: { in: ['CONFIRMED', 'COMPLETED'] }, date: { gte: start, lt: end }, OR: [{ userId }, { guests: { some: { userId } } }] },
       select: {
-        id: true, date: true, time: true, pickup: true, dropoff: true,
+        id: true, date: true, time: true, pickup: true, dropoff: true, code: true,
+        bookable: { select: { name: true, durationMinutes: true } },
         experience: { select: { name: true, meetingPoint: true, meetingLat: true, meetingLng: true, startLocation: true, imageUrl: true, stops: { select: { plannedDuration: true } } } },
         vendor: { select: { name: true, neighborhood: true, lat: true, lng: true, images: true } },
         accommodation: { select: { name: true, lat: true, lng: true } },
@@ -194,6 +198,8 @@ export async function yourDay(userId: string, now = new Date()): Promise<{ items
   const items: DayItem[] = []
   for (const b of bookings) {
     const at = atLocal(day, b.time) ?? b.date
+    const qr = b.code ? `ETA-BK:${b.code}` : b.id
+    const before = items.length
     const crew = b.trip ? crewOf(b.trip.members) : []
     if (b.transferService) {
       items.push({ kind: 'ride', id: b.id, title: b.dropoff ? `${b.pickup ?? ''} → ${b.dropoff}`.trim() : b.transferService.vehicle, place: b.pickup, at, endsAt: new Date(at.getTime() + HOUR), lat: null, lng: null, href: '/bookings', image: b.vendor?.images[0] ?? null, qr: b.id, status: 'booked', crew })
@@ -204,7 +210,11 @@ export async function yourDay(userId: string, now = new Date()): Promise<{ items
       items.push({ kind: 'booking', id: b.id, title: b.vendor.name, place: b.vendor.neighborhood, at, endsAt: new Date(at.getTime() + 2 * HOUR), lat: b.vendor.lat, lng: b.vendor.lng, href: '/bookings', image: b.vendor.images[0] ?? null, qr: b.id, status: 'booked', crew })
     } else if (b.accommodation) {
       items.push({ kind: 'booking', id: b.id, title: b.accommodation.name, place: null, at, endsAt: new Date(at.getTime() + HOUR), lat: b.accommodation.lat, lng: b.accommodation.lng, href: "/bookings", image: null, qr: b.id, status: 'booked', crew })
+    } else if (b.bookable) {
+      items.push({ kind: 'booking', id: b.id, title: b.bookable.name, place: null, at, endsAt: new Date(at.getTime() + b.bookable.durationMinutes * 60000), lat: null, lng: null, href: '/bookings', image: null, qr, status: 'booked', crew })
     }
+    // The booking code and its QR (ETA-BK:<code>) for the vendor to scan.
+    for (const it of items.slice(before)) { it.qr = qr; it.code = b.code }
   }
   for (const tk of tickets) {
     items.push({ kind: 'ticket', id: tk.id, title: tk.event.title, place: tk.event.venueName, at: tk.event.startAt, endsAt: tk.event.endAt ?? new Date(tk.event.startAt.getTime() + 4 * HOUR), lat: tk.event.lat, lng: tk.event.lng, href: `/events/${tk.event.id}`, image: tk.event.imageUrl, qr: tk.code, status: 'ticket', crew: [] })

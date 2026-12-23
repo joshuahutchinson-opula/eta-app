@@ -18,6 +18,8 @@ import { signOutEverywhere } from '@/lib/sessions'
 import { accountClosedEmail, dataExportEmail, send } from '@/lib/email'
 import { formatJm } from '@/lib/jm-time'
 import { siteUrl } from '@/lib/site-url'
+import { cancelBooking, cancelRefundCents } from '@/lib/booking'
+import { leaveAllTrips } from '@/lib/trip'
 
 export class AccountError extends Error {
   constructor(message: string, readonly code = 'ACCOUNT') { super(message) }
@@ -37,17 +39,19 @@ export interface ClosePreview {
 async function futureItems(userId: string, now = new Date()) {
   const [bookings, tickets] = await Promise.all([
     prisma.booking.findMany({
-      where: { userId, status: { in: ['CONFIRMED', 'PENDING'] }, date: { gt: now } },
-      include: { experience: { select: { name: true, cancellationTier: true } }, accommodation: { select: { name: true, cancellationTier: true } }, vendor: { select: { name: true } } },
+      where: { userId, status: { in: ['CONFIRMED', 'PENDING', 'REQUESTED'] }, date: { gt: now } },
+      include: { bookable: { select: { name: true } }, experience: { select: { name: true, cancellationTier: true } }, accommodation: { select: { name: true, cancellationTier: true } }, vendor: { select: { name: true } } },
     }),
     prisma.ticket.findMany({ where: { userId, status: 'CONFIRMED', event: { startAt: { gt: now } } }, include: { event: { select: { title: true, startAt: true } } } }),
   ])
   return {
     bookings: bookings.map(b => ({
       id: b.id,
-      title: b.experience?.name ?? b.accommodation?.name ?? b.vendor?.name ?? 'Booking',
+      title: b.bookable?.name ?? b.experience?.name ?? b.accommodation?.name ?? b.vendor?.name ?? 'Booking',
       date: b.date,
-      refundCents: Math.round(refundAmount(parseTier(b.experience?.cancellationTier ?? b.accommodation?.cancellationTier), b.totalPrice, b.date, now) * 100),
+      // Bookings on the one system refund under their own rule (Spec 3); older stays by their tier.
+      refundCents: b.bookableId ? cancelRefundCents(b, 'GUEST', now) : Math.round(refundAmount(parseTier(b.experience?.cancellationTier ?? b.accommodation?.cancellationTier), b.totalPrice, b.date, now) * 100),
+      engine: Boolean(b.bookableId),
     })),
     tickets: tickets.map(t => ({ id: t.id, title: t.event.title, startAt: t.event.startAt, refundCents: Math.round(refundAmount('standard', t.totalPrice, t.event.startAt, now) * 100) })),
   }
@@ -80,8 +84,9 @@ export async function closeAccount(userId: string): Promise<{ refundedCents: num
   const items = await futureItems(userId, now)
 
   // 1. Cancel future bookings and tickets under their rules; refunds to the wallet.
+  for (const b of items.bookings) if (b.engine) await cancelBooking(b.id, 'GUEST', { userId }, now)
   await prisma.$transaction(async tx => {
-    for (const b of items.bookings) {
+    for (const b of items.bookings.filter(x => !x.engine)) {
       const done = await tx.booking.updateMany({ where: { id: b.id, status: { in: ['CONFIRMED', 'PENDING'] } }, data: { status: 'CANCELLED', cancelledAt: now, refundAmount: b.refundCents / 100 } })
       if (done.count && b.refundCents > 0) {
         await tx.user.update({ where: { id: userId }, data: { walletBalance: { increment: b.refundCents / 100 } } })
@@ -96,6 +101,9 @@ export async function closeAccount(userId: string): Promise<{ refundedCents: num
       }
     }
   })
+
+  // Off every trip: the organiser role passes to the longest-standing member (Spec 4).
+  await leaveAllTrips(userId, now)
 
   // 2. The wallet goes back to the card (waits if the account is paused).
   const refund = await refundWalletBalance(userId, 'account_closed')
@@ -146,7 +154,7 @@ export async function wipePersonalDetails(userId: string): Promise<void> {
     await tx.phoneCheck.deleteMany({ where: { userId } })
     await tx.dataExport.deleteMany({ where: { userId } })
     await tx.closeFriend.deleteMany({ where: { OR: [{ ownerId: userId }, { friendId: userId }] } })
-    await tx.reservationRequest.updateMany({ where: { userId }, data: { note: null } })
+    await tx.booking.updateMany({ where: { userId }, data: { note: null } })
     await tx.tripMember.updateMany({ where: { userId }, data: { userId: null, name: 'Former member', sharingLocation: false, lat: null, lng: null, locationAt: null } })
     await tx.checkIn.updateMany({ where: { userId }, data: { lat: null, lng: null } }).catch(() => undefined)
     await tx.user.update({
@@ -171,11 +179,10 @@ export async function wipePersonalDetails(userId: string): Promise<void> {
 
 /** Everything ETA holds about the person, as plain JSON. */
 export async function exportAccount(userId: string) {
-  const [user, bookings, tickets, reservations, transactions, pointsLedger, redemptions, donations, reviews, checkIns, saved, savedLists, stories, moments, groupTrips, travelTrips, sessions, businesses, notifications] = await Promise.all([
+  const [user, bookings, tickets, transactions, pointsLedger, redemptions, donations, reviews, checkIns, saved, savedLists, stories, moments, trips, sessions, businesses, notifications] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId } }),
     prisma.booking.findMany({ where: { userId }, include: { experience: { select: { name: true } }, accommodation: { select: { name: true } }, vendor: { select: { name: true } } } }),
     prisma.ticket.findMany({ where: { userId }, include: { event: { select: { title: true, startAt: true, venueName: true } } } }),
-    prisma.reservationRequest.findMany({ where: { userId }, include: { vendor: { select: { name: true } } } }),
     prisma.transaction.findMany({ where: { userId } }),
     prisma.pointsLedger.findMany({ where: { userId } }),
     prisma.redemption.findMany({ where: { userId } }),
@@ -186,8 +193,7 @@ export async function exportAccount(userId: string) {
     prisma.savedList.findMany({ where: { userId }, include: { items: true } }),
     prisma.story.findMany({ where: { userId } }),
     prisma.userMoment.findMany({ where: { userId } }),
-    prisma.tripMember.findMany({ where: { userId }, include: { trip: { select: { name: true, slug: true, date: true, status: true } } } }),
-    prisma.travelTrip.findMany({ where: { OR: [{ ownerId: userId }, { members: { some: { userId } } }] }, include: { legs: true } }),
+    prisma.tripMember.findMany({ where: { userId }, include: { trip: { select: { name: true, kind: true, state: true, startDay: true, endDay: true, stayName: true, legs: { select: { city: true, startDay: true, endDay: true } } } } } }),
     prisma.session.findMany({ where: { userId }, select: { device: true, createdAt: true, lastUsedAt: true, revokedAt: true } }),
     prisma.businessMember.findMany({ where: { userId }, select: { role: true, createdAt: true, removedAt: true, vendor: { select: { name: true } } } }),
     prisma.notificationLog.findMany({ where: { OR: [{ userId }, { subscription: { userId } }] }, select: { title: true, body: true, createdAt: true, readAt: true } }),
@@ -197,8 +203,8 @@ export async function exportAccount(userId: string) {
   return {
     exportedAt: new Date().toISOString(),
     account: profile,
-    trips: { travel: travelTrips, group: groupTrips.map(m => ({ trip: m.trip, memberName: m.name, paid: m.paid })) },
-    bookings, reservations, tickets,
+    trips: trips.map(m => ({ trip: m.trip, organiser: m.isOwner, status: m.status, joinedAt: m.joinedAt })),
+    bookings, tickets,
     payments: transactions,
     points: { ledger: pointsLedger, redemptions, donations },
     reviews, checkIns, saved, savedLists, stories, moments,
@@ -239,6 +245,11 @@ export async function claimGuestData(userId: string, c: GuestClaim) {
     const r = await prisma.saved.upsert({ where: { userId_kind_refId: { userId, kind: s.kind, refId: s.refId } }, create: { userId, kind: s.kind, refId: s.refId }, update: {} }).catch(() => null)
     if (r) out.saved++
   }
+  // A Bring Your Crew code first, so a trip link doesn't take its place.
+  if (c.referralCode) {
+    const { applyReferralCode } = await import('@/lib/referrals')
+    out.referral = await applyReferralCode(userId, c.referralCode).then(r => r.ok).catch(() => false)
+  }
   const { createTrip, joinTrip } = await import('@/lib/travel-trips')
   if (c.trip) {
     try { await createTrip(userId, { city: c.trip.city, start: c.trip.start, end: c.trip.end, stayName: c.trip.stayName ?? null }); out.trip = true }
@@ -251,10 +262,6 @@ export async function claimGuestData(userId: string, c: GuestClaim) {
   if (c.partnerCode) {
     const { joinPartner } = await import('@/lib/partners')
     out.partner = Boolean(await joinPartner(userId, c.partnerCode).catch(() => null))
-  }
-  if (c.referralCode) {
-    const { applyReferralCode } = await import('@/lib/referrals')
-    out.referral = await applyReferralCode(userId, c.referralCode).then(r => r.ok).catch(() => false)
   }
   return out
 }

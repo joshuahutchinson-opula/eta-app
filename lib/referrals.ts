@@ -96,3 +96,24 @@ export async function applyReferralCode(userId: string, code: string): Promise<{
   ])
   return { ok: true }
 }
+
+/**
+ * A new account made from someone's trip link counts as a Bring Your Crew
+ * invite from that person (Spec 4 / Spec 2), under the same rules as a code:
+ * a new account, no code already, before their first purchase.
+ */
+export async function recordTripInvite(userId: string, inviterId: string): Promise<boolean> {
+  if (userId === inviterId) return false
+  const { settings } = await import('@/lib/settings')
+  const r = await settings('referrals')
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true, referredById: true, referralJoin: { select: { id: true } } } })
+  if (!user || user.referredById || user.referralJoin) return false
+  if (Date.now() - user.createdAt.getTime() > r.lateCodeWithinDays * 86_400_000) return false
+  const spent = await prisma.transaction.count({ where: { userId, type: 'PAYMENT', status: 'COMPLETED' } })
+  if (spent) return false
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { referredById: inviterId } }),
+    prisma.referral.create({ data: { referrerId: inviterId, refereeId: userId } }),
+  ])
+  return true
+}

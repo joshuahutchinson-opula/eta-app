@@ -1,9 +1,13 @@
-// POST /api/vendor-app/vendors/:id/bookings/:bookingId { action, note? }
-// (vendor app) — confirm, decline or complete one of the vendor's bookings.
-//   confirm  PENDING → CONFIRMED
-//   decline  PENDING/CONFIRMED → CANCELLED (note is passed on to the guest)
-//   complete PENDING/CONFIRMED → COMPLETED, and the booking's points are paid
-// The guest gets an inbox/push notification each time.
+// POST /api/vendor-app/vendors/:id/bookings/:bookingId { action, note?, suggestedTime? }
+// (vendor app and Business App) — the vendor's answer, through the one
+// booking system (Spec 3, lib/booking.ts):
+//   confirm   Accept a request (takes what's due from the guest's wallet)
+//   decline   Decline (anything paid comes back in full)
+//   suggest   Suggest another time (declined, with the time offered)
+//   arrived   Arrived (completes it), until midnight
+//   no_show   No-show, after the start time and until midnight
+//   cancel    The vendor cancels (always a full refund)
+// The guest is told each time.
 import { NextResponse } from 'next/server'
 import { requireVendorAccess } from '@/lib/vendor-app'
 import { moveBooking, VendorBookingError } from '@/lib/vendor-bookings'
@@ -11,7 +15,11 @@ import { parseBody, text, z } from '@/lib/validate'
 
 export const dynamic = 'force-dynamic'
 
-const schema = z.object({ action: z.enum(['confirm', 'decline', 'complete']), note: text(280).optional() })
+const schema = z.object({
+  action: z.enum(['confirm', 'decline', 'suggest', 'arrived', 'no_show', 'cancel', 'complete']),
+  note: text(280).optional(),
+  suggestedTime: z.string().datetime().optional(),
+})
 
 export async function POST(request: Request, { params }: { params: { id: string; bookingId: string } }) {
   const access = await requireVendorAccess(request, params.id, 'bookings')
@@ -19,7 +27,8 @@ export async function POST(request: Request, { params }: { params: { id: string;
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response
   try {
-    return NextResponse.json(await moveBooking(access.vendor.id, params.bookingId, parsed.data.action, parsed.data.note ?? null))
+    const b = await moveBooking(access.vendor.id, params.bookingId, parsed.data.action, { note: parsed.data.note ?? null, suggestedTime: parsed.data.suggestedTime ? new Date(parsed.data.suggestedTime) : null })
+    return NextResponse.json(b)
   } catch (error) {
     if (error instanceof VendorBookingError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error('Error updating vendor booking:', error)

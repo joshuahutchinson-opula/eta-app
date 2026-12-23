@@ -23,7 +23,7 @@ import { createTrip, updateTrip } from '@/lib/travel-trips'
 
 /** The current (upcoming or on) trip gets the new dates; without one, a new trip. */
 async function bridgeTrip(userId: string, t: { start: string; end: string; city: string; stayName?: string | null }) {
-  const current = await prisma.travelTrip.findFirst({ where: { ownerId: userId, status: { in: ['UPCOMING', 'ACTIVE'] } }, orderBy: { startDate: 'asc' }, select: { id: true } })
+  const current = await prisma.trip.findFirst({ where: { state: { in: ['UPCOMING', 'ACTIVE'] }, members: { some: { userId, isOwner: true } } }, orderBy: { startDay: 'asc' }, select: { id: true } })
   if (current) await updateTrip(userId, current.id, { start: t.start, end: t.end, ...(t.stayName !== undefined ? { stayName: t.stayName } : {}) })
   else await createTrip(userId, { city: t.city, start: t.start, end: t.end, stayName: t.stayName ?? null })
 }

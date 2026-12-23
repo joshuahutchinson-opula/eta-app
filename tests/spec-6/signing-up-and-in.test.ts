@@ -98,8 +98,8 @@ describe('Spec 6 · Signing up and in', () => {
     expect(res.status).toBe(200)
     const id = userIdOf(token)
     expect(await prisma.saved.count({ where: { userId: id, refId: vendor.id } })).toBe(1)
-    expect(await prisma.travelTrip.count({ where: { ownerId: id, city: 'OCHO_RIOS' } })).toBe(1)
-    expect(await prisma.travelTripMember.count({ where: { userId: id, tripId: invited.id } })).toBe(1)
+    expect(await prisma.trip.count({ where: { ownerId: id, city: 'OCHO_RIOS' } })).toBe(1)
+    expect(await prisma.tripMember.count({ where: { userId: id, tripId: invited.id } })).toBe(1)
   })
 
   it('Bring Your Crew, trip and partner links used before sign-up are linked to the account.', async () => {
@@ -117,7 +117,7 @@ describe('Spec 6 · Signing up and in', () => {
     expect(u.referredById).toBe(inviter.id)
     expect(u.partnerPropertyId).toBe(partner.id)
     expect(await prisma.referral.count({ where: { refereeId: id, referrerId: inviter.id } })).toBe(1)
-    expect(await prisma.travelTripMember.count({ where: { userId: id, tripId: trip.id } })).toBe(1)
+    expect(await prisma.tripMember.count({ where: { userId: id, tripId: trip.id } })).toBe(1)
   })
 
   it('Existing password accounts still sign in.', async () => {

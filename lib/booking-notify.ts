@@ -85,7 +85,7 @@ export async function sendReceipt(transactionId: string): Promise<void> {
 export async function runBookingReminders(now = new Date()): Promise<{ dayBefore: number; hourBefore: number }> {
   const t = now.getTime()
   const upcoming = await prisma.booking.findMany({
-    where: { status: 'CONFIRMED', date: { gt: now, lte: new Date(t + 26 * HOUR) }, accommodationId: null },
+    where: { status: 'CONFIRMED', date: { gt: now, lte: new Date(t + 26 * HOUR) }, accommodationId: null, bookableId: null },
     include: BOOKING_INCLUDE
   })
   let dayBefore = 0

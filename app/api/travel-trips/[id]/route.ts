@@ -6,7 +6,8 @@
 //          On a group trip a date change waits for the others (pending).
 //          ACTIVE = "I've arrived", ENDED = "the trip's over" — only ever
 //          sent from a tap, never on a timer.
-// DELETE → cancels it (owner) or leaves it (member). Home falls back to
+// DELETE [?confirm=1] → the organiser cancels it (409 CONFIRM with the refunds
+//          first when it has bookings) or anyone else leaves it. Home falls back to
 //          Browsing / Between trips when the last upcoming trip goes.
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
@@ -31,11 +32,13 @@ const patchSchema = z.object({
   partnerPropertyId: z.string().max(64).nullable(),
   arrivalAirport: z.enum(['MBJ', 'KIN', 'OCJ', 'NEG']).nullable(),
   legs: z.array(z.object({ city, start: dateOnly, end: dateOnly })).max(8),
-  status: z.enum(['UPCOMING', 'ACTIVE', 'ENDED'])
+  status: z.enum(['UPCOMING', 'ACTIVE', 'ENDED']),
+  arrivalFlight: text(20).nullable(),
+  confirm: z.boolean()
 }).partial()
 
 function fail(error: unknown) {
-  if (error instanceof TripError) return NextResponse.json({ error: error.message, code: error.status === 404 ? 'NOT_FOUND' : 'INVALID_BODY' }, { status: error.status })
+  if (error instanceof TripError) return NextResponse.json({ error: error.message, code: error.code, ...error.extra }, { status: error.status })
   console.error('Trip failed:', error)
   return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
 }
@@ -45,7 +48,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
   if (!auth.ok) return auth.response
   try {
     const t = await tripFor(auth.user.id, params.id)
-    const past = t.status === 'ENDED' || t.endDate.getTime() + 86400000 < Date.now()
+    const past = t.state === 'ENDED'
     return NextResponse.json({ trip: shape(t, auth.user.id), stats: past ? await pastTripStats(auth.user.id, t) : null })
   } catch (error) {
     return fail(error)
@@ -70,8 +73,8 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   const auth = await requireUser(request)
   if (!auth.ok) return auth.response
   try {
-    await deleteTrip(auth.user.id, params.id)
-    return NextResponse.json({ ok: true })
+    const confirm = new URL(request.url).searchParams.get('confirm') === '1'
+    return NextResponse.json({ ok: true, ...(await deleteTrip(auth.user.id, params.id, confirm)) })
   } catch (error) {
     return fail(error)
   }

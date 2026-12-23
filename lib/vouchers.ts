@@ -13,6 +13,7 @@ import { atLeast, type TierKey } from '@/lib/rewardTiers'
 import { spend, SpendError } from '@/lib/points-ledger'
 import { startOfJamaicaDay } from '@/lib/booking-counts'
 import { jamaicaDayKey } from '@/lib/trip-dates'
+import { addJmDays, jmAt, jmDay } from '@/lib/jm-time'
 
 const STEP_MS = 30000
 
@@ -55,15 +56,16 @@ export async function capsLeft(reward: { id: string; dailyCap: number; monthlyBu
 }
 
 /** Since when one person's redemptions count against the reward's per-person limit. */
-async function perPersonSince(tx: Pick<typeof prisma, 'travelTrip'>, userId: string, limit: string): Promise<Date> {
+async function perPersonSince(tx: Pick<typeof prisma, 'trip'>, userId: string, limit: string): Promise<Date> {
   if (limit !== 'trip') return startOfJamaicaDay()
   const now = new Date()
-  const trip = await tx.travelTrip.findFirst({
-    where: { OR: [{ ownerId: userId }, { members: { some: { userId } } }], status: { not: 'CANCELLED' }, startDate: { lte: now }, endDate: { gte: new Date(now.getTime() - 86400000) } },
-    orderBy: { startDate: 'desc' },
-    select: { startDate: true }
+  const today = jmDay(now)
+  const trip = await tx.trip.findFirst({
+    where: { members: { some: { userId, status: { notIn: ['left', 'removed'] } } }, state: { not: 'CANCELLED' }, startDay: { lte: today }, endDay: { gte: addJmDays(today, -1) } },
+    orderBy: { startDay: 'desc' },
+    select: { startDay: true }
   })
-  return trip?.startDate ?? new Date(now.getTime() - 30 * 86400000)
+  return trip?.startDay ? jmAt(trip.startDay, '00:00') : new Date(now.getTime() - 30 * 86400000)
 }
 
 /** Spend points on a catalog reward. Returns the voucher and the new balance. */

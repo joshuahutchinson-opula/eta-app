@@ -12,6 +12,7 @@ import { notifyUser } from '@/lib/notify'
 import { vendorNewBookingEmail } from '@/lib/email'
 import { onBookingCompleted } from '@/lib/booking-events'
 import { formatMoney } from '@/lib/money'
+import { acceptBooking, BookingError, cancelBooking, declineBooking, markBooking } from '@/lib/booking'
 
 const TZ = 'America/Jamaica'
 
@@ -52,23 +53,6 @@ export async function notifyVendorOfBooking(bookingId: string): Promise<void> {
   }
 }
 
-/** A new reservation request: the vendor's owner hears about it. Never throws. */
-export async function notifyVendorOfReservation(reservationId: string): Promise<void> {
-  try {
-    const r = await prisma.reservationRequest.findUnique({ where: { id: reservationId }, include: { user: { select: { name: true } } } })
-    if (!r) return
-    const vendor = await ownerOf(r.vendorId)
-    if (!vendor?.ownerId || !vendor.owner || vendor.owner.deletedAt) return
-    const line = `${when(r.date)} · ${r.partySize} ${r.partySize === 1 ? 'person' : 'people'} · ${r.user.name}${r.note ? ` · “${r.note}”` : ''}`
-    await notifyUser(vendor.ownerId, 'bookings', `vendor-reservation:${r.id}`, { title: `Reservation request at ${vendor.name}`, body: line, url: '/' }, {
-      whatsapp: false,
-      email: vendorNewBookingEmail(vendor.owner.email, { vendorName: vendor.name, kind: 'reservation', title: vendor.name, when: when(r.date), partySize: r.partySize, guest: r.user.name, total: null, note: r.note, priority: false })
-    })
-  } catch (error) {
-    console.error('Vendor reservation notification failed:', error)
-  }
-}
-
 /** A vendor's bookings (theirs directly, or experiences they run), newest date first. */
 export async function bookingsForVendor(vendorId: string, opts: { status?: BookingStatus; from?: Date; to?: Date; take?: number } = {}) {
   const rows = await prisma.booking.findMany({
@@ -95,32 +79,32 @@ export class VendorBookingError extends Error {
   constructor(message: string, public status = 409) { super(message) }
 }
 
-const MOVES: Record<'confirm' | 'decline' | 'complete', { from: BookingStatus[]; to: BookingStatus }> = {
-  confirm: { from: ['PENDING'], to: 'CONFIRMED' },
-  decline: { from: ['PENDING', 'CONFIRMED'], to: 'CANCELLED' },
-  complete: { from: ['PENDING', 'CONFIRMED'], to: 'COMPLETED' }
-}
+export type VendorMove = 'confirm' | 'decline' | 'suggest' | 'arrived' | 'no_show' | 'cancel' | 'complete'
 
-/** Confirm, decline or complete one of the vendor's bookings; the guest is told. */
-export async function moveBooking(vendorId: string, bookingId: string, action: keyof typeof MOVES, note?: string | null) {
-  const b = await prisma.booking.findUnique({ where: { id: bookingId }, include: { experience: { select: { name: true, ...FIRST_STOP } }, vendor: { select: { name: true } } } })
+/**
+ * The vendor's answer, through the one booking system (lib/booking.ts):
+ * Accept, Decline, Suggest another time, Arrived, No-show, Cancel. Each
+ * moves the booking once and tells the guest.
+ */
+export async function moveBooking(vendorId: string, bookingId: string, action: VendorMove, opts: { note?: string | null; suggestedTime?: Date | null } = {}) {
+  const b = await prisma.booking.findUnique({ where: { id: bookingId }, include: { experience: { select: { name: true, ...FIRST_STOP } } } })
   if (!b || bookingVendorId(b) !== vendorId) throw new VendorBookingError('Not found', 404)
-  const move = MOVES[action]
-  if (b.status === move.to) return b
-  if (!move.from.includes(b.status)) throw new VendorBookingError('That booking is already finished')
-  // Conditional update, so a double tap (or a QR scan racing it) can't apply twice.
-  const changed = await prisma.booking.updateMany({
-    where: { id: b.id, status: { in: move.from } },
-    data: { status: move.to, ...(move.to === 'CANCELLED' ? { cancelledAt: new Date() } : {}) }
-  })
-  if (changed.count === 0) throw new VendorBookingError('That booking is already finished')
-  if (move.to === 'COMPLETED') await onBookingCompleted(b.id)
-  const title = b.experience?.name ?? b.vendor?.name ?? 'Your booking'
-  const msg = action === 'confirm' ? { title: `Confirmed: ${title}`, body: when(b.date) }
-    : action === 'decline' ? { title: `${title} can’t take your booking`, body: `${when(b.date)}${note ? ` · “${note}”` : ''}` }
-    : { title: `Thanks for visiting ${title}`, body: b.pointsEarned > 0 ? `+${b.pointsEarned} points added` : when(b.date) }
-  await notifyUser(b.userId, 'bookings', `booking:${b.id}:${move.to.toLowerCase()}`, { ...msg, url: '/bookings' }).catch(() => {})
-  return prisma.booking.findUnique({ where: { id: b.id } })
+  // Older experience bookings without a vendor on the row: put it there so the engine can check.
+  if (!b.vendorId) await prisma.booking.update({ where: { id: b.id }, data: { vendorId } })
+  try {
+    switch (action) {
+      case 'confirm': return await acceptBooking(vendorId, b.id)
+      case 'decline': return await declineBooking(b.id, 'VENDOR', { vendorId })
+      case 'suggest': return await declineBooking(b.id, 'SUGGESTED', { vendorId, suggestedTime: opts.suggestedTime ?? null })
+      case 'arrived':
+      case 'complete': return await markBooking(vendorId, b.id, 'ARRIVED')
+      case 'no_show': return await markBooking(vendorId, b.id, 'NO_SHOW')
+      case 'cancel': return (await cancelBooking(b.id, 'VENDOR', { vendorId })).booking
+    }
+  } catch (e) {
+    if (e instanceof BookingError) throw new VendorBookingError(e.message, e.status)
+    throw e
+  }
 }
 
 /**
@@ -134,13 +118,13 @@ export async function completeBookingsOnScan(userId: string, vendorId: string, n
     const from = new Date(now.getTime() - 36 * 3600000)
     const to = new Date(now.getTime() + 36 * 3600000)
     const candidates = await prisma.booking.findMany({
-      where: { userId, status: { in: ['PENDING', 'CONFIRMED'] }, date: { gte: from, lte: to }, OR: [{ vendorId }, { vendorId: null, experience: { stops: { some: { vendorId } } } }] },
+      where: { userId, status: 'CONFIRMED', date: { gte: from, lte: to }, OR: [{ vendorId }, { vendorId: null, experience: { stops: { some: { vendorId } } } }] },
       include: { experience: { select: { ...FIRST_STOP } } }
     })
     const done: string[] = []
     for (const b of candidates) {
       if (bookingVendorId(b) !== vendorId || dayKey(b.date) !== today) continue
-      const changed = await prisma.booking.updateMany({ where: { id: b.id, status: { in: ['PENDING', 'CONFIRMED'] } }, data: { status: 'COMPLETED' } })
+      const changed = await prisma.booking.updateMany({ where: { id: b.id, status: 'CONFIRMED' }, data: { status: 'COMPLETED', arrivedAt: now, completedAt: now } })
       if (changed.count === 1) { await onBookingCompleted(b.id); done.push(b.id) }
     }
     return done
@@ -148,31 +132,4 @@ export async function completeBookingsOnScan(userId: string, vendorId: string, n
     console.error('Completing bookings on scan failed:', error)
     return []
   }
-}
-
-const RES_MOVES: Record<'confirm' | 'decline' | 'complete', { from: Array<'REQUESTED' | 'CONFIRMED'>; to: 'CONFIRMED' | 'DECLINED' | 'COMPLETED' }> = {
-  confirm: { from: ['REQUESTED'], to: 'CONFIRMED' },
-  decline: { from: ['REQUESTED', 'CONFIRMED'], to: 'DECLINED' },
-  complete: { from: ['REQUESTED', 'CONFIRMED'], to: 'COMPLETED' }
-}
-
-/** Confirm, decline or complete one of the vendor's reservation requests; the guest is told (not on complete). */
-export async function moveReservation(vendorId: string, reservationId: string, action: keyof typeof RES_MOVES, note?: string | null) {
-  const r = await prisma.reservationRequest.findUnique({ where: { id: reservationId }, include: { vendor: { select: { name: true } } } })
-  if (!r || r.vendorId !== vendorId) throw new VendorBookingError('Not found', 404)
-  const move = RES_MOVES[action]
-  if (r.status === move.to) return r
-  const changed = await prisma.reservationRequest.updateMany({
-    where: { id: r.id, status: { in: move.from } },
-    data: { status: move.to, respondedAt: new Date(), ...(note !== undefined ? { vendorNote: note || null } : {}) }
-  })
-  if (changed.count === 0) throw new VendorBookingError('That reservation is already answered')
-  if (action !== 'complete') {
-    await notifyUser(r.userId, 'bookings', `reservation:${r.id}:${move.to}`, {
-      title: move.to === 'CONFIRMED' ? `${r.vendor.name} accepted your reservation` : `${r.vendor.name} can’t take your reservation`,
-      body: `${when(r.date)} · ${r.partySize} people${note ? ` · “${note}”` : ''}`,
-      url: '/bookings'
-    }).catch(err => console.error('Reservation notification failed:', err))
-  }
-  return prisma.reservationRequest.findUnique({ where: { id: r.id } })
 }

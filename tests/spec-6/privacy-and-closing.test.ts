@@ -38,7 +38,7 @@ describe('Spec 6 · Privacy and closing', () => {
     // Account, trips, bookings, tickets, payments and points.
     expect(file.account.email).toBe(u.email)
     expect(file.account.password).toBeUndefined()
-    expect(file.trips.travel).toHaveLength(1)
+    expect(file.trips).toHaveLength(1)
     expect(file.bookings).toHaveLength(1)
     expect(file.tickets).toHaveLength(1)
     expect(file.payments).toHaveLength(1)

@@ -8,6 +8,10 @@ import { paymentsSince } from '@/lib/biz-pay'
 import { jmDay, jmDayEnd, jmDayStart } from '@/lib/jm-time'
 import { paymentsLive } from '@/lib/flags'
 import { shortName } from '@/lib/privacy'
+import { proofOf } from '@/lib/booking'
+import { getTierForPoints } from '@/lib/rewardTiers'
+
+const usd = (cents: number) => `US$${(cents / 100).toFixed(2)}`
 
 export const dynamic = 'force-dynamic'
 
@@ -23,16 +27,21 @@ export async function GET(request: Request, { params }: { params: { id: string }
   if (sinceRaw) return NextResponse.json({ payments, at: now.toISOString() })
 
   const v = await prisma.vendor.findUniqueOrThrow({ where: { id: params.id }, select: { state: true, closedOn: true, businessTypes: true } })
-  const [requests, bookings, reservations, events] = await Promise.all([
-    prisma.booking.findMany({ where: { vendorId: params.id, status: 'PENDING' }, orderBy: { date: 'asc' }, take: 50, include: { user: { select: { name: true } } } }),
-    prisma.booking.findMany({ where: { vendorId: params.id, status: { in: ['CONFIRMED', 'COMPLETED'] }, date: { gte: start, lte: end } }, orderBy: [{ date: 'asc' }, { time: 'asc' }], include: { user: { select: { name: true } } } }),
-    prisma.reservationRequest.findMany({ where: { vendorId: params.id, date: { gte: start, lte: end } }, orderBy: { date: 'asc' }, include: { user: { select: { name: true } } } }),
+  const who = { user: { select: { name: true, lifetimePoints: true } } } as const
+  const [requests, bookings, events] = await Promise.all([
+    prisma.booking.findMany({ where: { vendorId: params.id, status: { in: ['PENDING', 'REQUESTED'] }, acceptedAt: null }, orderBy: { date: 'asc' }, take: 50, include: who }),
+    prisma.booking.findMany({ where: { vendorId: params.id, status: { in: ['CONFIRMED', 'COMPLETED', 'NO_SHOW'] }, date: { gte: start, lte: end } }, orderBy: [{ date: 'asc' }, { time: 'asc' }], include: who }),
     v.businessTypes.includes('PROMOTER')
       ? prisma.event.findMany({ where: { vendorId: params.id, startAt: { gte: start, lte: end } }, select: { id: true, title: true, startAt: true, _count: { select: { tickets: true } } } })
       : Promise.resolve([]),
   ])
   const checkedIn = events.length ? await prisma.ticket.groupBy({ by: ['eventId'], where: { eventId: { in: events.map(e => e.id) }, status: 'USED' }, _count: true }) : []
-  const booking = (b: (typeof bookings)[number]) => ({ id: b.id, name: shortName(b.user.name), partySize: b.partySize, date: b.date, time: b.time, status: b.status, priority: b.priority, paid: b.totalPrice > 0 ? 'Paid' : 'Pay at the place' })
+  // Proof of payment (Spec 3): the vendor's own list says what's paid and what's due.
+  const booking = (b: (typeof bookings)[number]) => {
+    const p = proofOf(b)
+    const paid = p.status === 'PAID_IN_FULL' ? 'Paid in full' : p.status === 'DEPOSIT' ? `Deposit paid · ${usd(p.dueCents)} due` : p.status === 'PAY_AT_PLACE' ? `Pay at the place · ${usd(p.dueCents)}` : 'Free'
+    return { id: b.id, code: b.code, name: shortName(b.user.name), partySize: b.partySize, date: b.date, time: b.time, status: b.status, priority: b.priority, note: b.note, tier: getTierForPoints(b.user.lifetimePoints).key, proof: p.status, dueCents: p.dueCents, paidCents: b.paidCents, paid, respondBy: b.respondBy }
+  }
   return NextResponse.json({
     at: now.toISOString(),
     state: v.state,
@@ -41,7 +50,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
     payments,
     requests: requests.map(booking),
     bookings: bookings.map(booking),
-    reservations: reservations.map(r => ({ id: r.id, name: shortName(r.user.name), partySize: r.partySize, date: r.date, time: r.time, status: r.status, note: r.note })),
+    reservations: [],
     events: events.map(e => ({ id: e.id, title: e.title, startAt: e.startAt, sold: e._count.tickets, checkedIn: checkedIn.find(c => c.eventId === e.id)?._count ?? 0 })),
   })
 }

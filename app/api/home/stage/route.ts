@@ -31,8 +31,8 @@ async function handleGET(request: Request) {
     let returning = false
     let visitedTown = false
     if (userId) {
-      const past = await prisma.travelTrip.findMany({
-        where: { status: { not: 'CANCELLED' }, endDate: { lt: new Date(Date.parse(`${start}T00:00:00-05:00`)) }, OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
+      const past = await prisma.trip.findMany({
+        where: { state: { not: 'CANCELLED' }, endDay: { lt: start }, members: { some: { userId, status: { notIn: ['left', 'removed'] } } } },
         select: { city: true, legs: { select: { city: true } } }
       })
       returning = past.length > 0

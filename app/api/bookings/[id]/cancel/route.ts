@@ -9,6 +9,7 @@ import { requireUser } from '@/lib/auth-server'
 import { parseTier, refundAmount, refundShare } from '@/lib/cancellation'
 import { notifyUser } from '@/lib/notify'
 import { formatMoney } from '@/lib/money'
+import { asRule, cancelBooking, cancelRefundCents, refundShare as refundShare3, RULE_LINE } from '@/lib/booking'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,6 +42,11 @@ export async function GET(request: Request, { params }: { params: { id: string }
   if (!auth.ok) return auth.response
   const b = await load(params.id, auth.user.id)
   if (!b) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  if (b.bookableId) {
+    // The one booking system (Spec 3): the booking's own rule, in one line.
+    const rule = asRule(b.rule)
+    return NextResponse.json({ rule, ruleLine: RULE_LINE[rule], paidCents: b.paidCents, refundCents: cancelRefundCents(b, 'GUEST'), share: b.paidCents ? refundShare3(rule, b.date) : 1, cancellable: ['PENDING', 'REQUESTED', 'CONFIRMED'].includes(b.status) })
+  }
   const tier = parseTier(b.experience?.cancellationTier ?? b.accommodation?.cancellationTier)
   const paid = await paidFor(b.id, auth.user.id)
   return NextResponse.json({ tier, paid, share: refundShare(tier, b.date), refund: refundAmount(tier, paid, b.date), cancellable: b.status === 'CONFIRMED' || b.status === 'PENDING' })
@@ -52,6 +58,12 @@ export async function POST(request: Request, { params }: { params: { id: string 
   try {
     const b = await load(params.id, auth.user.id)
     if (!b) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (b.bookableId) {
+      const r = await cancelBooking(b.id, 'GUEST', { userId: auth.user.id })
+      if (r.already) return NextResponse.json({ error: 'This booking can’t be cancelled' }, { status: 409 })
+      const user = await prisma.user.findUnique({ where: { id: auth.user.id }, select: { walletBalance: true } })
+      return NextResponse.json({ refund: r.refundCents / 100, refundCents: r.refundCents, walletBalance: user?.walletBalance ?? null })
+    }
     if (b.status !== 'CONFIRMED' && b.status !== 'PENDING') return NextResponse.json({ error: 'This booking can’t be cancelled' }, { status: 409 })
     const tier = parseTier(b.experience?.cancellationTier ?? b.accommodation?.cancellationTier)
     const paidMap = await paidByUser(b.id)

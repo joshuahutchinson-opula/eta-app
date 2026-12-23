@@ -9,6 +9,7 @@
 import jwt from 'jsonwebtoken'
 import crypto from 'node:crypto'
 import { prisma } from '@/lib/prisma'
+import { applyVendorPayment, assertNotPaidTwice } from '@/lib/booking'
 import { settings } from '@/lib/settings'
 import { shortName } from '@/lib/privacy'
 import { BizError, cantPayReason } from '@/lib/biz'
@@ -88,6 +89,8 @@ export async function payWithCode(input: { userId: string; code: string; amount?
   if (cents < w.minPaymentCents || cents > w.maxPaymentCents) {
     throw new WalletError(`Payments are between US$${w.minPaymentCents / 100} and US$${w.maxPaymentCents / 100}`)
   }
+  // Paying twice is blocked: today's booking here is already paid in full (Spec 3).
+  await assertNotPaidTwice(input.userId, scan.vendor.id)
   const tx = await prisma.$transaction(async db => {
     if (scan.bill) {
       // Claim the bill so it can't be paid twice.
@@ -96,6 +99,9 @@ export async function payWithCode(input: { userId: string; code: string; amount?
     }
     const row = await payFromWallet(db, { userId: input.userId, amount: Math.round((amount + tip) * 100) / 100, tip, description: scan.vendor.name, vendorId: scan.vendor.id, staffId: c.s, billId: scan.bill?.id ?? null })
     if (scan.bill) await db.bill.update({ where: { id: scan.bill.id }, data: { transactionId: row.id } })
+    // Paying this vendor that day completes the guest's booking here and counts toward its balance.
+    const bookingId = await applyVendorPayment(db, input.userId, scan.vendor.id, cents)
+    if (bookingId) await db.transaction.update({ where: { id: row.id }, data: { bookingId } })
     return row
   })
   return { tx, vendor: scan.vendor, amount, tip }

@@ -131,3 +131,21 @@ export async function withPaymentsLive<T>(fn: () => Promise<T>): Promise<T> {
 
 /** The X-Admin-Reason header an admin sends with every change. */
 export const reason = (text = 'Checked by phone with the owner') => ({ 'x-admin-reason': encodeURIComponent(text) })
+
+/** Something bookable at a vendor (Spec 3): times every day, places, payment, rule. */
+export async function makeBookable(vendorId: string, o: {
+  kind?: 'TABLE' | 'EXPERIENCE' | 'RIDE'; times?: string[]; places?: number; countBy?: 'PEOPLE' | 'TABLES'; tableSize?: number
+  confirmMode?: 'INSTANT' | 'REQUEST'; payment?: 'FREE' | 'PAY_NOW' | 'DEPOSIT' | 'AT_PLACE'; priceCents?: number; depositBps?: number
+  perPerson?: boolean; rule?: 'FLEXIBLE' | 'STANDARD' | 'STRICT'; partyMax?: number; minAheadHours?: number
+} = {}) {
+  const t = o.times ?? ['12:00', '19:00', '19:30']
+  const times = Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map(d => [d, t]))
+  return prisma.bookable.create({
+    data: {
+      vendorId, kind: o.kind ?? 'EXPERIENCE', name: `Test bookable ${uid()}`, times, placesPerTime: o.places ?? 10,
+      countBy: o.countBy ?? 'PEOPLE', tableSize: o.tableSize ?? null, confirmMode: o.confirmMode ?? 'INSTANT',
+      payment: o.payment ?? 'FREE', priceCents: o.priceCents ?? 0, depositBps: o.depositBps ?? 0, perPerson: o.perPerson ?? true,
+      rule: o.rule ?? 'STANDARD', partyMax: o.partyMax ?? 8, minAheadHours: o.minAheadHours ?? null,
+    },
+  })
+}

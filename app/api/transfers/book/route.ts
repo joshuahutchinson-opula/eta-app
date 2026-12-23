@@ -10,12 +10,21 @@ import { prisma } from '@/lib/prisma'
 import { cantBookReason, notAvailable } from '@/lib/biz'
 import { requireUser } from '@/lib/auth-server'
 import { airportByCode, fareFor, roadTrip } from '@/lib/transfers'
-import { payFromWallet, WalletError } from '@/lib/wallet-pay'
+import { book, BookingError } from '@/lib/booking'
+import { addJmDays, jmDay, jmTime } from '@/lib/jm-time'
 import { comingSoon, paymentsLive } from '@/lib/flags'
-import { onBookingCreated } from '@/lib/booking-notify'
+import { sendReceipt } from '@/lib/booking-notify'
 import { id, lat, lng, parseBody, text, z } from '@/lib/validate'
 
 export const dynamic = 'force-dynamic'
+
+/** The half-hour at or after hh:mm, or null past 23:30. */
+function nextHalfHour(hhmm: string): string | null {
+  const [h, m] = hhmm.split(':').map(Number)
+  const mins = Math.ceil((h * 60 + m) / 30) * 30
+  if (mins >= 24 * 60) return null
+  return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`
+}
 
 const schema = z.object({
   serviceId: id,
@@ -23,7 +32,9 @@ const schema = z.object({
   lng,
   dropoff: text(160).min(1),
   partySize: z.number().int().min(1).max(30).default(1),
-  payWith: z.enum(['wallet', 'driver']).default('driver'),
+  // Rides are paid in full now (Spec 3); payWith is accepted for older apps and ignored.
+  payWith: z.enum(['wallet', 'driver']).default('wallet'),
+  requestKey: z.string().max(80).optional(),
   pickupAt: z.string().datetime().optional()
 })
 
@@ -46,32 +57,22 @@ export async function POST(request: Request) {
     const pickup = b.pickupAt ? new Date(b.pickupAt) : null
     if (pickup && (pickup.getTime() < Date.now() - 600000 || pickup.getTime() > Date.now() + 365 * 86400000)) return NextResponse.json({ error: 'Pick a landing time in the next year', code: 'INVALID_BODY' }, { status: 400 })
 
-    const result = await prisma.$transaction(async tx => {
-      const booking = await tx.booking.create({
-        data: {
-          userId: auth.user.id,
-          vendorId: service.vendor.id,
-          transferServiceId: service.id,
-          status: 'CONFIRMED',
-          date: pickup && pickup.getTime() > soonest ? pickup : new Date(soonest),
-          partySize: b.partySize,
-          unitPrice: price,
-          fees: 0,
-          totalPrice: price,
-          pickup: airport.name,
-          dropoff: b.dropoff
-        }
-      })
-      const payment = b.payWith === 'wallet'
-        ? await payFromWallet(tx, { userId: auth.user.id, amount: price, description: `Transfer: ${airport.code} → ${b.dropoff}`, bookingId: booking.id, vendorId: service.vendor.id })
-        : null
-      const user = await tx.user.findUnique({ where: { id: auth.user.id }, select: { walletBalance: true } })
-      return { booking, transactionId: payment?.id ?? null, walletBalance: user?.walletBalance ?? null }
-    })
-    await onBookingCreated(result.booking.id, result.transactionId)
-    return NextResponse.json({ ...result, paid: Boolean(result.transactionId), vendor: service.vendor }, { status: 201 })
+    // Through the one booking system (Spec 3): a ride is paid in full now and confirms instantly.
+    const bookable = await prisma.bookable.findUnique({ where: { transferServiceId: service.id } })
+    if (!bookable) return NextResponse.json({ error: 'That ride isn’t available any more' }, { status: 404 })
+    const minAhead = (bookable.minAheadHours ?? 1) * 3600000
+    const at = new Date(Math.max(pickup?.getTime() ?? 0, soonest, Date.now() + minAhead))
+    // The next bookable time (rides run every half hour).
+    let day = jmDay(at)
+    let time = nextHalfHour(jmTime(at))
+    if (!time) { day = addJmDays(day, 1); time = '00:00' }
+    const booking = await book(auth.user.id, { bookableId: bookable.id, day, time, partySize: b.partySize, pickup: airport.name, dropoff: b.dropoff, priceCents: Math.round(price * 100), requestKey: b.requestKey, allowOverlap: true })
+    const paidTx = await prisma.transaction.findFirst({ where: { bookingId: booking.id, type: 'PAYMENT' }, select: { id: true } })
+    if (paidTx) await sendReceipt(paidTx.id).catch(() => {})
+    const user = await prisma.user.findUnique({ where: { id: auth.user.id }, select: { walletBalance: true } })
+    return NextResponse.json({ booking, transactionId: paidTx?.id ?? null, walletBalance: user?.walletBalance ?? null, paid: booking.paidCents > 0, vendor: service.vendor }, { status: 201 })
   } catch (error) {
-    if (error instanceof WalletError) return NextResponse.json({ error: error.message, code: 'WALLET' }, { status: 402 })
+    if (error instanceof BookingError) return NextResponse.json({ error: error.message, code: error.code, ...error.extra }, { status: error.status })
     console.error('Transfer booking failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }

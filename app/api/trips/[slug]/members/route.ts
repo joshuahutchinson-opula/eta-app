@@ -1,3 +1,4 @@
+import { settings } from '@/lib/settings'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { canCollaborate, isCrew, loadTrip, recalcShares, toTripDTO, tripAccess } from '@/lib/trips'
@@ -18,7 +19,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     const name = parsed.data.name.trim()
     let member = trip.members.find(m => m.name.toLowerCase() === name.toLowerCase())
     if (!member) {
-      if (trip.members.length >= 16) return NextResponse.json({ error: 'That crew is full' }, { status: 409 })
+      if (trip.members.filter(m => m.status !== 'left' && m.status !== 'removed').length >= (await settings('trips')).crewMax) return NextResponse.json({ error: 'That crew is full' }, { status: 409 })
       member = await prisma.tripMember.create({ data: { tripId: trip.id, name } })
       await recalcShares(trip.id)
     }

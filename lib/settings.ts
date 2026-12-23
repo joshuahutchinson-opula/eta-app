@@ -91,6 +91,10 @@ export const DEFAULTS = {
     problemReportDays: 7,
     reminderBeforeHours: [24, 2],
     defaultPartyMax: 8,
+    // After depositAfterNoShows no-shows: free tables need this deposit per
+    // person, and pay-at-the-place experiences this share of the price.
+    noShowDepositCentsPerPerson: 1000,
+    noShowDepositBps: 2500,
   },
   trips: {
     crewMax: 20,

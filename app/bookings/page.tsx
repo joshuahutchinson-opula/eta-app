@@ -290,6 +290,9 @@ export default function MyBookingsPage() {
               <Icon name="receipt" size={14} /> {list.length > 1 ? `${t('m.bookings.receipt')} ${i + 1}` : t('m.bookings.receipt')}
             </Link>
           ))}
+          {active && (
+            <Link href={`/bookings/${b.id}/show`} className="chip" style={small}><Icon name="qr" size={14} /> Show vendor</Link>
+          )}
           {active && future && (
             <AddToCalendar compact uid={`booking-${b.id}`} item={{ title, start: new Date(b.date), end: b.endDate ? new Date(b.endDate) : null, location: meeting?.name ?? null, description: `${t('m.bookings.ticket')}: ${bookingCode(b.id)}`, url: absoluteUrl('/bookings') }} />
           )}
@@ -365,6 +368,7 @@ export default function MyBookingsPage() {
       </div>
       {r.vendorNote && <p style={{ fontSize: '13px', color: 'var(--label-primary)', marginTop: '6px' }}>{t('m.bookings.vendorSaid', { note: r.vendorNote })}</p>}
       <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
+        {r.status === 'CONFIRMED' && <Link href={`/bookings/${r.id}/show`} className="chip" style={small}><Icon name="qr" size={14} /> Show vendor</Link>}
         {r.status === 'CONFIRMED' && <AddToCalendar compact uid={`reservation-${r.id}`} item={{ title: r.vendor.name, start: new Date(r.date), location: r.vendor.neighborhood }} />}
         {r.status !== 'DECLINED' && directionsUrl(r.vendor) && <a href={directionsUrl(r.vendor)!} target="_blank" rel="noopener noreferrer" className="chip" style={small}><Icon name="navigate" size={14} /> {t('m.nav.directions')}</a>}
         {r.status === 'REQUESTED' && <button className="chip" onClick={() => withdraw(r)} style={{ ...small, color: 'var(--error)' }}><Icon name="close" size={14} /> {t('m.bookings.withdraw')}</button>}

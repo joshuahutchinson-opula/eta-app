@@ -13,9 +13,11 @@ import QRCode from '@/components/QRCode'
 import { getCurrentUser } from '@/lib/auth-client'
 import { errorText } from '@/lib/errors'
 import { apiJson, clock, field, money, STATE_TEXT, type Business } from '../biz-client'
+import { offlineCheck, type TodayRow } from '@/lib/booking-offline'
 
 interface Payment { id: string; type: 'PAYMENT' | 'REFUND'; amountCents: number; tipCents: number; guest: string; at: string; staff: string; refundOfId: string | null }
-interface Row { id: string; name: string; partySize: number; date: string; time: string | null; status: string; priority?: boolean; paid?: string; note?: string | null }
+interface Row { id: string; code?: string | null; name: string; partySize: number; date: string; time: string | null; status: string; priority?: boolean; paid?: string; note?: string | null; tier?: string; proof?: TodayRow['proof']; dueCents?: number; paidCents?: number }
+type Check = { valid: true; status: TodayRow['proof']; paidCents: number; dueCents: number; name: string; offline?: boolean } | { valid: false; message: string; offline?: boolean }
 interface Today { at: string; state: string; closedToday: boolean; paymentsLive: boolean; payments: Payment[]; requests: Row[]; bookings: Row[]; reservations: Row[]; events: Array<{ id: string; title: string; startAt: string; sold: number; checkedIn: number }> }
 
 function chime() {
@@ -41,12 +43,16 @@ export default function TodayScreen({ params }: { params: { id: string } }) {
   const [bill, setBill] = useState<{ id: string; amountCents: number } | null>(null)
   const [billAmount, setBillAmount] = useState('')
   const [flash, setFlash] = useState<Payment | null>(null)
+  const [check, setCheck] = useState<Check | null>(null)
+  const [codeInput, setCodeInput] = useState('')
   const since = useRef<string | null>(null)
   const seen = useRef<Set<string>>(new Set())
 
   const load = useCallback(async () => {
     const [b, t] = await Promise.all([apiJson<{ business: Business }>(`/api/biz/${params.id}`), apiJson<Today>(`/api/biz/${params.id}/today`)])
     setBiz(b.business); setToday(t)
+    // Kept on the phone for the door check with no signal (Spec 3).
+    try { localStorage.setItem(`eta_biz_today_${params.id}`, JSON.stringify(t)) } catch { /* full */ }
     since.current = t.at
     t.payments.forEach(p => seen.current.add(p.id))
   }, [params.id])
@@ -104,8 +110,24 @@ export default function TodayScreen({ params }: { params: { id: string } }) {
       setBill(r.bill); setBillAmount(''); setShowQr(true)
     } catch (e) { setError(errorText(e, 'en')) }
   }
-  const answer = async (row: Row, action: 'confirm' | 'decline') => {
-    try { await apiJson(`/api/vendor-app/vendors/${params.id}/bookings/${row.id}`, { body: { action } }); await load() } catch (e) { setError(errorText(e, 'en')) }
+  const answer = async (row: Row, action: 'confirm' | 'decline' | 'suggest' | 'arrived' | 'no_show', suggestedTime?: string) => {
+    try { await apiJson(`/api/vendor-app/vendors/${params.id}/bookings/${row.id}`, { body: { action, ...(suggestedTime ? { suggestedTime } : {}) } }); await load() } catch (e) { setError(errorText(e, 'en')) }
+  }
+  const suggest = (row: Row) => {
+    const t = window.prompt('Suggest another time (Jamaica time, HH:MM)', row.time ?? '19:00')
+    if (!t || !/^\d{1,2}:\d{2}$/.test(t)) return
+    const day = new Date(row.date).toLocaleDateString('en-CA', { timeZone: 'America/Jamaica' })
+    void answer(row, 'suggest', new Date(`${day}T${t.padStart(5, '0')}:00-05:00`).toISOString())
+  }
+  // Proof of payment: scan / type the code / tap the name. Live from ETA; from the phone's copy with no signal.
+  const checkBooking = async (input: { code?: string; bookingId?: string }) => {
+    try {
+      setCheck(await apiJson<Check>(`/api/biz/${params.id}/bookings/check`, { body: input }))
+      await load().catch(() => {})
+    } catch {
+      const cached = (() => { try { return JSON.parse(localStorage.getItem(`eta_biz_today_${params.id}`) || 'null') as Today | null } catch { return null } })()
+      setCheck(offlineCheck((cached?.bookings ?? []) as unknown as TodayRow[], input) as Check)
+    }
   }
   const toggleClosed = async () => {
     if (!today) return
@@ -182,6 +204,7 @@ export default function TodayScreen({ params }: { params: { id: string } }) {
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 <button className="btn btn-primary" onClick={() => answer(r, 'confirm')}>Accept</button>
                 <button className="btn" onClick={() => answer(r, 'decline')}>Decline</button>
+                <button className="btn" onClick={() => suggest(r)}>Suggest another time</button>
               </div>
             </div>
           ))}
@@ -191,11 +214,35 @@ export default function TodayScreen({ params }: { params: { id: string } }) {
       {today && (
         <section style={{ marginBottom: 16 }}>
           <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 8 }}>Today’s bookings</h2>
+          {can('bookings') && (
+            <form onSubmit={e => { e.preventDefault(); if (codeInput.trim()) void checkBooking({ code: codeInput.trim() }) }} style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+              <input aria-label="Booking code" value={codeInput} onChange={e => setCodeInput(e.target.value.toUpperCase())} placeholder="Booking code (6 letters)" autoCapitalize="characters" style={field} />
+              <button className="btn btn-primary" type="submit">Check</button>
+            </form>
+          )}
+          {check && (
+            <div role="status" onClick={() => setCheck(null)} style={{ padding: 18, borderRadius: 14, marginBottom: 10, color: '#fff', fontWeight: 800, fontSize: 22, background: !check.valid ? '#B3261E' : check.dueCents > 0 ? '#B26A00' : '#0B6E2E' }}>
+              {!check.valid ? check.message
+                : check.dueCents > 0 ? `Collect ${money(check.dueCents)} · ${check.name}`
+                : check.status === 'FREE' ? `Booked · ${check.name}` : `PAID · ${money(check.paidCents)} · ${check.name}`}
+              {check.offline && <div style={{ fontSize: 13, fontWeight: 500 }}>No signal: from the list on this phone</div>}
+            </div>
+          )}
           {[...today.bookings, ...today.reservations].length === 0 && <p style={{ color: 'var(--label-secondary)', fontSize: 14 }}>No bookings today yet.</p>}
           {[...today.bookings, ...today.reservations].map(r => (
-            <div key={r.id} className="card" style={{ padding: 12, marginBottom: 6, display: 'flex', justifyContent: 'space-between' }}>
-              <span><strong>{r.time ?? clock(r.date)}</strong> · {r.name} · {r.partySize}{r.note ? ` · “${r.note}”` : ''}</span>
-              <span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>{r.paid ?? r.status.toLowerCase()}</span>
+            <div key={r.id} className="card" style={{ padding: 12, marginBottom: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                <button className="btn-link" style={{ textAlign: 'left', background: 'none', border: 0, padding: 0 }} onClick={() => checkBooking({ bookingId: r.id })}>
+                  <strong>{r.time ?? clock(r.date)}</strong> · {r.name} · {r.partySize}{r.tier && r.tier !== 'VISITOR' ? ` · ${r.tier.toLowerCase()}` : ''}{r.note ? ` · “${r.note}”` : ''}
+                </button>
+                <span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>{r.status === 'COMPLETED' ? 'Here ✓' : r.status === 'NO_SHOW' ? 'No-show' : r.paid ?? r.status.toLowerCase()}</span>
+              </div>
+              {r.status === 'CONFIRMED' && can('bookings') && (
+                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                  <button className="btn btn-primary" onClick={() => answer(r, 'arrived')}>Here</button>
+                  {Date.parse(r.date) <= Date.now() && <button className="btn" onClick={() => answer(r, 'no_show')}>No-show</button>}
+                </div>
+              )}
             </div>
           ))}
         </section>

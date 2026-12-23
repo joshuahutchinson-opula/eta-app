@@ -1,4 +1,5 @@
-// POST /api/cron/reminders — booking reminders (day before, one hour
+// POST /api/cron/reminders — the booking and trip timers (lib/booking.ts,
+// lib/trip.ts), booking reminders (day before, one hour
 // before), event reminders, Plan B rain alerts, the "planning your next
 // trip?" nudge, the daily exchange-rate refresh, and wiping accounts closed
 // more than 30 days ago (Spec 6). Point a
@@ -10,6 +11,8 @@ import { runBookingReminders, runEventReminders } from '@/lib/booking-notify'
 import { getUsdToJmd } from '@/lib/exchange-rate'
 import { runHomeNudges, runPlanBAlerts } from '@/lib/trip-nudges'
 import { wipeClosedAccounts } from '@/lib/account'
+import { runBookingJobs } from '@/lib/booking'
+import { runTripJobs } from '@/lib/trip'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,8 +20,11 @@ export async function POST(request: Request) {
   const denied = cronAuthorized(request)
   if (denied) return denied
   try {
+    // Bookings (Spec 3: no-reply declines, lapses, vendor nudges, 24 h / 2 h reminders, midnight close) and trips (Spec 4: 11:59 pm end, 6 pm "Still here?").
+    const bookingJobs = await runBookingJobs()
+    const tripJobs = await runTripJobs()
     const [bookings, events, planB, homeNudges, rate, wiped] = await Promise.all([runBookingReminders(), runEventReminders(), runPlanBAlerts(), runHomeNudges(), getUsdToJmd(), wipeClosedAccounts()])
-    return NextResponse.json({ bookings, events, planB, homeNudges, usdToJmd: rate.rate, wipedAccounts: wiped })
+    return NextResponse.json({ bookingJobs, tripJobs, bookings, events, planB, homeNudges, usdToJmd: rate.rate, wipedAccounts: wiped })
   } catch (error) {
     console.error('Reminder job failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })

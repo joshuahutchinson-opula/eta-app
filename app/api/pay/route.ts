@@ -10,6 +10,7 @@ import { earnBoosted, planBoosts } from '@/lib/points-ledger'
 import { requireUser } from '@/lib/auth-server'
 import { WalletError } from '@/lib/wallet-pay'
 import { payWithCode } from '@/lib/biz-pay'
+import { BookingError } from '@/lib/booking'
 import { bizError } from '@/lib/biz-route'
 import { sendReceipt } from '@/lib/booking-notify'
 import { comingSoon, paymentsLive } from '@/lib/flags'
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ transactionId: tx.id, status: tx.status, vendor: { id: v.id, name: v.name }, amount, points: user?.points ?? null, lifetimePoints: user?.lifetimePoints ?? null, walletBalance: user?.walletBalance ?? null }, { status: 201 })
   } catch (error) {
     if (error instanceof WalletError) return NextResponse.json({ error: error.message, code: 'WALLET' }, { status: 402 })
+    if (error instanceof BookingError) return NextResponse.json({ error: error.message, code: error.code, ...error.extra }, { status: error.status })
     try { return bizError(error) } catch { /* unknown */ }
     console.error('Payment failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })

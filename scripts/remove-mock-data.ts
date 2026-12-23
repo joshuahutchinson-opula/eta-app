@@ -48,7 +48,7 @@ async function wipeActivity(tx: Tx, ids: string[]) {
   await tx.redemption.deleteMany({ where })
   await tx.notificationLog.deleteMany({ where })
   await tx.reviewPrompt.deleteMany({ where })
-  await tx.reservationRequest.deleteMany({ where })
+  await tx.bookingGuest.deleteMany({ where })
   await tx.questProgress.deleteMany({ where })
   const bookings = (await tx.booking.findMany({ where, select: { id: true } })).map(b => b.id)
   await tx.tripMember.updateMany({ where: { paidTransactionId: { not: null }, userId: { in: ids } }, data: { paidTransactionId: null } })

@@ -53,3 +53,24 @@ Choices made where a spec was unclear, or where the build had to do something th
 - **Closed today** applies to the Jamaica day. It hides the business from Near you now, makes "Open now" read closed, and refuses new bookings for that day.
 - **Admin queue.** Applications, content (name and location changes), fraud (paused accounts and businesses, open fraud alerts), reports and support are in now. The Bookings and payments queue (Spec 3 problems) and the Referrals queue (Spec 2) arrive with those stages.
 - **The Money screen** shows only totals until Stage 7.
+
+## Stage 4: Trips, crew and bookings (Specs 4 and 3)
+
+- **One trip.** The group `Trip` table is now the only trip. Travel trips moved in as trips (ids `tt…`), and their members moved too (`tm…`). Crew groups became trips already ENDED (`cg…`), so their members and history stay. Each moved row keeps its source in `legacyKey` (`travel:`, `group:`, `crew:`). The move runs as a migration (`20261223000100_move_trips_and_bookings`), and a test runs it on a scratch database with fixture rows and counts that nothing was lost.
+- **One booking.** Reservation requests became TABLE bookings (ids `rr…`). Experiences and transfer rides became Bookables. `PENDING` is kept as a status for old rows only.
+- **Suggest another time** is a decline that carries `suggestedTime`. The guest sees the time and can book it in one tap.
+- **Stays** still use the old path. Spec 3 is about tables, experiences and rides, and stays have no bookable times.
+- **Rides are always paid now**, because the price is fixed when you book. Any other payment choice is ignored.
+- **Overbooking.** A change to availability that would overbook a time returns a warning that lists the bookings. Saving again confirms it, and bookings already made always stay.
+- **Ending a trip.**
+  - An active trip ends at 23:59 Jamaica time on its last day.
+  - A trip that never started ends the day after its last day.
+  - "End trip early": the organiser ends it for everyone. A crew member who taps it leaves the trip instead, and their own balance is refunded.
+- **Keep my balance** is honoured when a trip ends or is cancelled. Nobody is refunded when a trip ends while they're still on another live trip.
+- **Trip-link invites.** Whoever shares the link (`from`) is the inviter; without one, the organiser is. The invite counts as a referral only for a new account with no code and no purchase yet.
+- **Notices.**
+  - Booking notices go by push and inbox. Email for booking notices isn't added yet.
+  - Vendors get one "Tomorrow's list" a day.
+- **Door check with no signal** checks the code against the Today list the app last loaded on that phone.
+- **Lists.** `/api/bookings` leaves out TABLE bookings, which `/api/reservations` lists, so the two screens don't show them twice.
+- **Splitting** (shares and table splits) moves money, so it comes in Stage 9. Those 6 Spec 4 tests are still todo.

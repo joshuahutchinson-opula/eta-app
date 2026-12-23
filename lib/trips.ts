@@ -14,6 +14,7 @@
 // rename, remove stops, book and finish.
 
 import crypto from 'crypto'
+import { jmDay } from '@/lib/jm-time'
 import type { Prisma, TripMember } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { userIdFromRequest } from '@/lib/auth-server'
@@ -98,7 +99,9 @@ const LOCATION_FRESH_MS = 20 * 60000
 
 export function toTripDTO(trip: TripWithRelations, access?: TripAccess): TripDTO {
   const crew = access?.role === 'owner' || access?.role === 'member'
-  const live = crew && trip.status === 'BOOKED'
+  // Spec 4: crew only, during the trip's days only (an ACTIVE trip).
+  const today = jmDay()
+  const live = crew && trip.state === 'ACTIVE' && (trip.startDay ?? '') <= today && today <= (trip.endDay ?? '')
   return {
     id: trip.id,
     slug: trip.slug,
@@ -131,7 +134,7 @@ export function toTripDTO(trip: TripWithRelations, access?: TripAccess): TripDTO
       }
       return { ...base, kind: 'photospot' as const, refId: s.photoSpot?.id ?? '', name: s.photoSpot?.name ?? 'Photo spot', subtitle: `Best at ${s.photoSpot?.bestTime ?? 'any time'}`, image: s.photoSpot?.officialPhoto ?? null, lat: s.photoSpot?.lat ?? null, lng: s.photoSpot?.lng ?? null, live: false }
     }),
-    members: trip.members.map(m => ({
+    members: trip.members.filter(m => m.status !== 'left' && m.status !== 'removed').map(m => ({
       id: m.id, name: m.name, isOwner: m.isOwner, status: m.status, share: m.share, paid: m.paid,
       hasAccount: Boolean(m.userId),
       location: live && m.sharingLocation && m.lat !== null && m.lng !== null && m.locationAt && Date.now() - m.locationAt.getTime() < LOCATION_FRESH_MS

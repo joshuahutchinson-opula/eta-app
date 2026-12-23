@@ -71,6 +71,7 @@ export default function Listing({ params }: { params: { id: string } }) {
         <span><strong>18+ only</strong><br /><span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>Rum bars and adult-only experiences must turn this on.</span></span>
         <input type="checkbox" checked={b.adultOnly} onChange={e => save({ adultOnly: e.target.checked })} style={{ width: 26, height: 26 }} />
       </label>
+      <Link href={`/biz/${params.id}/availability`} className="card" style={{ display: 'block', padding: 14, marginTop: 8, fontWeight: 700 }}>Availability: times, places, payment and cancellation rule ›</Link>
       <label className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 14, marginTop: 8 }}>
         <span><strong>Take reservations</strong></span>
         <input type="checkbox" checked={b.acceptsReservations} onChange={e => save({ acceptsReservations: e.target.checked })} style={{ width: 26, height: 26 }} />

@@ -1,60 +1,42 @@
-// lib/travel-trips.ts — the traveler's trips to Jamaica (TravelTrip), on
-// the server. Trips live on the account so a new phone or a reinstall gets
-// them back with the stage, points, explored map and saves. The current (or
-// nearest) trip is also copied onto the User row (tripStart, tripEnd, stay…)
-// because reminders, the recap and the "planning your next trip?" nudge
-// read those.
-//   tripsFor       every trip the user owns or is a member of, shaped for the app
-//   createTrip     a new trip (dates, town, optional stay and legs)
-//   updateTrip     dates/stay/legs; on a group trip a member's date change
-//                  waits for the others to confirm (TravelTripChange)
+// lib/travel-trips.ts — the app's trip API (Home, the stage, the trip
+// screens) over the one trip in lib/trip.ts (Spec 4). The shapes the app
+// already reads (TripView / TripLite) are kept; the rules live in lib/trip.ts.
+//   tripsFor       every trip the user is on, shaped for the app
+//   createTrip     a new trip (dates, town or towns, optional stay)
+//   updateTrip     organiser changes; a crew member's change is a suggestion
 //   pastTripStats  places, sunsets, % explored and points for a past trip
-import crypto from 'crypto'
 import { prisma } from '@/lib/prisma'
-import { jamaicaDayKey, jamaicaDayStart } from '@/lib/trip-dates'
-import { isCityCode, type CityCode } from '@/lib/regions'
+import type { CityCode } from '@/lib/regions'
 import type { TripLite } from '@/lib/stage'
+import * as T from '@/lib/trip'
+import { shortName } from '@/lib/privacy'
 
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-export const newInviteCode = () => Array.from(crypto.randomBytes(8), b => ALPHABET[b % ALPHABET.length]).join('')
-
-export class TripError extends Error {
-  constructor(message: string, public status = 400) { super(message) }
-}
-
-const INCLUDE = {
-  legs: { orderBy: { order: 'asc' as const } },
-  members: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
-  owner: { select: { id: true, name: true, avatarUrl: true } },
-  changes: { where: { status: 'pending' }, orderBy: { createdAt: 'desc' as const } }
-}
-
-type Row = NonNullable<Awaited<ReturnType<typeof loadTrip>>>
-
-function loadTrip(id: string) {
-  return prisma.travelTrip.findUnique({ where: { id }, include: INCLUDE })
-}
+export { TripError, syncUserTrip, newLinkCode as newInviteCode } from '@/lib/trip'
+type Row = T.FullTrip
 
 export interface TripView extends TripLite {
   ownerId: string
   isOwner: boolean
+  state: 'UPCOMING' | 'ACTIVE' | 'ENDED' | 'CANCELLED'
+  linkEnabled: boolean
   pendingChange: { id: string; start: string; end: string; proposedBy: string; mine: boolean; approvedByMe: boolean } | null
   welcomeBackClaimed: boolean
+  stillHereAsked: boolean
 }
 
-const day = (d: Date) => jamaicaDayKey(d)
-
 export function shape(t: Row, userId: string, extra: { returning?: boolean; visitedTown?: boolean } = {}): TripView {
-  const people = [t.owner, ...t.members.map(m => m.user).filter(u => u.id !== t.ownerId)]
   const change = t.changes[0] ?? null
+  const organiser = t.members.find(m => m.isOwner)
+  const name = (uid: string) => shortName(t.members.find(m => m.userId === uid)?.user?.name ?? '').split(' ')[0]
   return {
     id: t.id,
     kind: t.kind === 'GETAWAY' ? 'GETAWAY' : 'VISIT',
-    status: (['UPCOMING', 'ACTIVE', 'ENDED', 'CANCELLED'].includes(t.status) ? t.status : 'UPCOMING') as TripLite['status'],
-    city: t.city as CityCode,
-    start: day(t.startDate),
-    end: day(t.endDate),
-    legs: t.legs.map(l => ({ city: l.city as CityCode, start: day(l.startDate), end: day(l.endDate) })),
+    status: t.state,
+    state: t.state,
+    city: (t.legs[0]?.city ?? t.city) as CityCode,
+    start: t.startDay!,
+    end: t.endDay!,
+    legs: t.legs.map(l => ({ city: l.city as CityCode, start: l.startDay, end: l.endDay })),
     stayName: t.stayName,
     stayCity: (t.stayCity as CityCode | null) ?? null,
     stayLat: t.stayLat,
@@ -62,40 +44,40 @@ export function shape(t: Row, userId: string, extra: { returning?: boolean; visi
     stayAccommodationId: t.stayAccommodationId,
     partnerCode: null,
     arrivalAirport: t.arrivalAirport,
-    arrivedAt: t.arrivedAt?.toISOString() ?? null,
+    arrivedAt: t.activatedAt?.toISOString() ?? null,
     createdAt: t.createdAt.toISOString(),
-    members: people.length > 1 ? people.map(p => ({ id: p.id, name: p.name.split(' ')[0], avatarUrl: p.avatarUrl })) : [],
-    inviteCode: t.inviteCode,
-    ownerId: t.ownerId,
-    isOwner: t.ownerId === userId,
-    pendingChange: change ? { id: change.id, start: day(change.startDate), end: day(change.endDate), proposedBy: people.find(p => p.id === change.proposedById)?.name.split(' ')[0] ?? '', mine: change.proposedById === userId, approvedByMe: change.approvedBy.includes(userId) } : null,
+    members: t.members.length > 1 ? t.members.map(m => ({ id: m.userId!, name: shortName(m.user?.name ?? m.name).split(' ')[0], avatarUrl: m.user?.avatarUrl ?? null })) : [],
+    inviteCode: t.linkEnabled ? t.linkCode : null,
+    linkEnabled: t.linkEnabled,
+    ownerId: organiser?.userId ?? t.ownerId ?? '',
+    isOwner: organiser?.userId === userId,
+    pendingChange: change ? { id: change.id, start: change.startDay ?? t.startDay!, end: change.endDay ?? t.endDay!, proposedBy: name(change.proposedById), mine: change.proposedById === userId, approvedByMe: false } : null,
     welcomeBackClaimed: Boolean(t.welcomeBackRedemptionId),
-    ...extra
+    stillHereAsked: Boolean(t.stillHereAskedAt),
+    ...extra,
   }
 }
 
-/** Trips the user owns or joined, newest first; flags returning travelers and towns they've been to. */
+/** Trips the user is on, newest first (cancelled ones dropped); flags returning travelers and towns they've been to. */
 export async function tripsFor(userId: string): Promise<TripView[]> {
-  const rows = await prisma.travelTrip.findMany({
-    where: { status: { not: 'CANCELLED' }, OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
-    include: INCLUDE,
-    orderBy: { startDate: 'desc' }
+  const rows = await prisma.trip.findMany({
+    where: { state: { not: 'CANCELLED' }, startDay: { not: null }, members: { some: { userId, ...T.ON_TRIP } } },
+    include: T.TRIP_FULL,
+    orderBy: { startDay: 'desc' },
   })
-  const ended = rows.filter(r => r.status === 'ENDED' || r.endDate.getTime() + 86400000 < Date.now())
+  const ended = rows.filter(r => r.state === 'ENDED')
   return rows.map(r => {
-    const before = ended.filter(e => e.id !== r.id && e.endDate < r.startDate)
-    return shape(r, userId, { returning: before.length > 0, visitedTown: before.some(e => e.city === r.city || e.legs.some(l => l.city === r.city)) })
+    const before = ended.filter(e => e.id !== r.id && e.endDay! < r.startDay!)
+    return shape(r, userId, { returning: before.length > 0, visitedTown: before.some(e => e.city === r.city || e.legs.some(l => r.legs.some(x => x.city === l.city))) })
   })
 }
 
 export async function tripFor(userId: string, id: string): Promise<Row> {
-  const t = await loadTrip(id)
-  if (!t || t.status === 'CANCELLED' || (t.ownerId !== userId && !t.members.some(m => m.userId === userId))) throw new TripError('Not found', 404)
-  return t
+  return (await T.tripForMember(userId, id)).trip
 }
 
 export interface TripInput {
-  kind?: 'VISIT' | 'GETAWAY'
+  kind?: 'VISIT' | 'GETAWAY' | 'CRUISE'
   city: string
   start: string
   end: string
@@ -106,192 +88,95 @@ export interface TripInput {
   stayLng?: number | null
   partnerPropertyId?: string | null
   arrivalAirport?: string | null
+  arrivalFlight?: string | null
   legs?: Array<{ city: string; start: string; end: string }>
   status?: 'UPCOMING' | 'ACTIVE'
 }
 
-function checkDates(start: string, end: string) {
-  if (end < start) throw new TripError('The trip can’t end before it starts')
-  if (Date.parse(end) - Date.parse(start) > 120 * 86400000) throw new TripError('That’s a long trip — keep it under four months')
-}
-
-function legRows(input: TripInput) {
-  const legs = (input.legs ?? []).filter(l => isCityCode(l.city) && l.start && l.end)
-  for (const l of legs) {
-    if (l.end < l.start) throw new TripError('A stop can’t end before it starts')
-    if (l.start < input.start || l.end > input.end) throw new TripError('Each town’s dates must sit inside the trip')
-  }
-  return legs.map((l, i) => ({ city: l.city as never, startDate: jamaicaDayStart(l.start), endDate: jamaicaDayStart(l.end), order: i }))
-}
-
 export async function createTrip(userId: string, input: TripInput): Promise<TripView> {
-  if (!isCityCode(input.city)) throw new TripError('Pick a town')
-  checkDates(input.start, input.end)
-  const today = jamaicaDayKey()
-  const status = input.status === 'ACTIVE' ? 'ACTIVE' : 'UPCOMING'
-  const legs = legRows(input)
-  for (let attempt = 0; attempt < 4; attempt++) {
-    try {
-      const t = await prisma.travelTrip.create({
-        data: {
-          kind: input.kind === 'GETAWAY' ? 'GETAWAY' : 'VISIT',
-          status,
-          city: input.city as never,
-          startDate: jamaicaDayStart(input.start),
-          endDate: jamaicaDayStart(input.end),
-          stayName: input.stayName?.trim() || null,
-          stayCity: isCityCode(input.stayCity) ? (input.stayCity as never) : null,
-          stayAccommodationId: input.stayAccommodationId ?? null,
-          stayLat: input.stayLat ?? null,
-          stayLng: input.stayLng ?? null,
-          partnerPropertyId: input.partnerPropertyId ?? null,
-          arrivalAirport: input.arrivalAirport ?? null,
-          // Added after it started: no arrival was detected, so none is recorded.
-          arrivedAt: null,
-          inviteCode: newInviteCode(),
-          ownerId: userId,
-          legs: legs.length ? { create: legs } : undefined
-        },
-        include: INCLUDE
-      })
-      await syncUserTrip(userId)
-      return shape(t, userId)
-    } catch (e) {
-      if ((e as { code?: string }).code !== 'P2002') throw e
-    }
-  }
-  throw new TripError('Something went wrong — try again', 500)
+  const legs = input.legs?.length ? input.legs : [{ city: input.city, start: input.start, end: input.end }]
+  const t = await T.createTrip(userId, { ...input, legs, activate: input.status === 'ACTIVE' })
+  return shape(t, userId)
 }
 
-export type TripPatch = Partial<Omit<TripInput, 'status'>> & { status?: 'UPCOMING' | 'ACTIVE' | 'ENDED' }
-
-/** Edits a trip. On a group trip, any member’s date change waits for the others to confirm. */
-export async function updateTrip(userId: string, id: string, patch: TripPatch): Promise<{ trip: TripView; pending: boolean }> {
-  const t = await tripFor(userId, id)
-  const start = patch.start ?? day(t.startDate)
-  const end = patch.end ?? day(t.endDate)
-  const datesChanged = start !== day(t.startDate) || end !== day(t.endDate)
-  if (datesChanged) checkDates(start, end)
-  const others = [t.ownerId, ...t.members.map(m => m.userId)].filter((u, i, a) => u !== userId && a.indexOf(u) === i)
-  let pending = false
-  if (datesChanged && others.length > 0) {
-    // Everyone shares the dates: propose it, the others confirm.
-    await prisma.travelTripChange.updateMany({ where: { tripId: id, status: 'pending' }, data: { status: 'declined', resolvedAt: new Date() } })
-    await prisma.travelTripChange.create({ data: { tripId: id, proposedById: userId, startDate: jamaicaDayStart(start), endDate: jamaicaDayStart(end), approvedBy: [userId] } })
-    pending = true
-  }
-  const legs = patch.legs ? legRows({ city: patch.city ?? t.city, start, end, legs: patch.legs }) : null
-  await prisma.travelTrip.update({
-    where: { id },
-    data: {
-      ...(patch.city && isCityCode(patch.city) ? { city: patch.city as never } : {}),
-      ...(datesChanged && !pending ? { startDate: jamaicaDayStart(start), endDate: jamaicaDayStart(end) } : {}),
-      ...(patch.stayName !== undefined ? { stayName: patch.stayName?.trim() || null } : {}),
-      ...(patch.stayCity !== undefined ? { stayCity: isCityCode(patch.stayCity) ? (patch.stayCity as never) : null } : {}),
-      ...(patch.stayAccommodationId !== undefined ? { stayAccommodationId: patch.stayAccommodationId } : {}),
-      ...(patch.stayLat !== undefined ? { stayLat: patch.stayLat } : {}),
-      ...(patch.stayLng !== undefined ? { stayLng: patch.stayLng } : {}),
-      ...(patch.partnerPropertyId !== undefined ? { partnerPropertyId: patch.partnerPropertyId } : {}),
-      ...(patch.arrivalAirport !== undefined ? { arrivalAirport: patch.arrivalAirport } : {}),
-      ...(patch.kind ? { kind: patch.kind } : {}),
-      ...(patch.status === 'ACTIVE' ? { status: 'ACTIVE', arrivedAt: t.arrivedAt ?? new Date() } : {}),
-      ...(patch.status === 'ENDED' ? { status: 'ENDED', endedAt: new Date() } : {}),
-      ...(patch.status === 'UPCOMING' ? { status: 'UPCOMING', arrivedAt: null } : {}),
-      ...(legs ? { legs: { deleteMany: {}, create: legs } } : {})
-    }
-  })
-  await Promise.all([userId, ...others].map(syncUserTrip))
-  return { trip: shape((await loadTrip(id))!, userId), pending }
-}
-
-/** A member confirms (or turns down) a proposed date change; applied once everyone has confirmed. */
-export async function answerChange(userId: string, tripId: string, changeId: string, approve: boolean): Promise<TripView> {
-  const t = await tripFor(userId, tripId)
-  const change = await prisma.travelTripChange.findFirst({ where: { id: changeId, tripId, status: 'pending' } })
-  if (!change) throw new TripError('That change was already sorted', 404)
-  const everyone = [t.ownerId, ...t.members.map(m => m.userId)].filter((u, i, a) => a.indexOf(u) === i)
-  if (!approve) {
-    await prisma.travelTripChange.update({ where: { id: changeId }, data: { status: 'declined', resolvedAt: new Date() } })
-  } else {
-    const approvedBy = Array.from(new Set([...change.approvedBy, userId]))
-    const all = everyone.every(u => approvedBy.includes(u))
-    await prisma.travelTripChange.update({ where: { id: changeId }, data: { approvedBy, ...(all ? { status: 'applied', resolvedAt: new Date() } : {}) } })
-    if (all) {
-      await prisma.travelTrip.update({ where: { id: tripId }, data: { startDate: change.startDate, endDate: change.endDate } })
-      await Promise.all(everyone.map(syncUserTrip))
-    }
-  }
-  return shape((await loadTrip(tripId))!, userId)
-}
-
-/** Deletes (cancels) a trip the user owns; a member leaves it instead. */
-export async function deleteTrip(userId: string, id: string): Promise<void> {
-  const t = await tripFor(userId, id)
-  if (t.ownerId === userId) await prisma.travelTrip.update({ where: { id }, data: { status: 'CANCELLED' } })
-  else await prisma.travelTripMember.deleteMany({ where: { tripId: id, userId } })
-  await syncUserTrip(userId)
-}
-
-/** Joining a friend's trip by its invite link copies its dates and town. */
-export async function joinTrip(userId: string, code: string): Promise<TripView> {
-  const t = await prisma.travelTrip.findUnique({ where: { inviteCode: code.trim().toUpperCase() }, select: { id: true, status: true, ownerId: true } })
-  if (!t || t.status === 'CANCELLED') throw new TripError('That trip link doesn’t work any more', 404)
-  if (t.ownerId !== userId) {
-    await prisma.travelTripMember.upsert({ where: { tripId_userId: { tripId: t.id, userId } }, create: { tripId: t.id, userId }, update: {} })
-    await prisma.user.update({ where: { id: userId }, data: { travelerType: 'VISITOR' } }).catch(() => {})
-  }
-  await syncUserTrip(userId)
-  return shape((await loadTrip(t.id))!, userId)
-}
-
-export async function invitePreview(code: string) {
-  const t = await prisma.travelTrip.findUnique({ where: { inviteCode: code.trim().toUpperCase() }, include: { owner: { select: { name: true, avatarUrl: true } }, legs: { orderBy: { order: 'asc' } }, _count: { select: { members: true } } } })
-  if (!t || t.status === 'CANCELLED') return null
-  return { code: t.inviteCode, city: t.city, start: day(t.startDate), end: day(t.endDate), stayName: t.stayName, owner: { name: t.owner.name.split(' ')[0], avatarUrl: t.owner.avatarUrl }, people: t._count.members + 1, legs: t.legs.map(l => ({ city: l.city, start: day(l.startDate), end: day(l.endDate) })) }
-}
+export type TripPatch = Partial<Omit<TripInput, 'status'>> & { status?: 'UPCOMING' | 'ACTIVE' | 'ENDED'; confirm?: boolean }
 
 /**
- * Copies the current trip (active, else the nearest upcoming, else the last
- * one) onto the User row, which reminders, the recap and nudges read.
+ * Edits a trip. ACTIVE = "Start your trip" (a tap), ENDED = End trip early.
+ * Towns, dates and stay: the organiser's change applies (shortening shows
+ * the refunds first: confirm); a crew member's change waits for the organiser.
  */
-export async function syncUserTrip(userId: string): Promise<void> {
-  const trips = await prisma.travelTrip.findMany({
-    where: { status: { not: 'CANCELLED' }, OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
-    orderBy: { startDate: 'asc' }
-  })
-  const now = Date.now()
-  const pick = trips.find(t => t.status === 'ACTIVE')
-    ?? trips.find(t => t.status === 'UPCOMING' && t.endDate.getTime() + 86400000 > now)
-    ?? trips.filter(t => t.status === 'ENDED').pop()
-    ?? null
-  await prisma.user.update({
-    where: { id: userId },
-    data: pick
-      ? { tripStart: pick.startDate, tripEnd: pick.endDate, stayName: pick.stayName, stayCity: pick.stayCity ?? pick.city, stayAccommodationId: pick.stayAccommodationId, stayLat: pick.stayLat, stayLng: pick.stayLng }
-      : { tripStart: null, tripEnd: null }
-  })
+export async function updateTrip(userId: string, id: string, patch: TripPatch): Promise<{ trip: TripView; pending: boolean; preview?: T.ChangePreview }> {
+  const { trip } = await T.tripForMember(userId, id)
+  if (patch.status === 'ACTIVE') await T.activateTrip(userId, id)
+  if (patch.status === 'ENDED') await T.endTripEarly(userId, id)
+  const stay: T.StayInput = {}
+  for (const k of ['stayName', 'stayCity', 'stayAccommodationId', 'stayLat', 'stayLng', 'partnerPropertyId'] as const) if (patch[k] !== undefined) (stay as Record<string, unknown>)[k] = patch[k]
+  const datesChanged = (patch.start && patch.start !== trip.startDay) || (patch.end && patch.end !== trip.endDay) || patch.legs || (patch.city && patch.city !== trip.city)
+  let pending = false
+  let preview: T.ChangePreview | undefined
+  if (datesChanged || Object.keys(stay).length) {
+    const legs = patch.legs ?? (patch.city || patch.start || patch.end ? (trip.legs.length > 1 && !patch.city ? undefined : [{ city: patch.city ?? trip.city, start: patch.start ?? trip.startDay!, end: patch.end ?? trip.endDay! }]) : undefined)
+    const r = await T.changeTrip(userId, id, { ...stay, ...(datesChanged ? { start: patch.start ?? trip.startDay!, end: patch.end ?? trip.endDay!, ...(legs ? { legs } : {}) } : {}) }, { confirm: patch.confirm })
+    if ('suggested' in r) pending = true
+    if ('needsConfirm' in r) throw new T.TripError('Shortening the trip cancels these bookings. Confirm to go ahead.', 'CONFIRM', 409, { preview: r.preview })
+    if ('applied' in r && r.preview) preview = r.preview
+  }
+  const other: Record<string, unknown> = {}
+  if (patch.kind && (await T.memberOf(id, userId))?.isOwner) other.kind = patch.kind
+  if (patch.arrivalAirport !== undefined && (await T.memberOf(id, userId))?.isOwner) other.arrivalAirport = patch.arrivalAirport
+  if (patch.arrivalFlight !== undefined && (await T.memberOf(id, userId))?.isOwner) other.arrivalFlight = patch.arrivalFlight
+  if (Object.keys(other).length) await prisma.trip.update({ where: { id }, data: other })
+  const fresh = (await T.loadTrip(id))!
+  return { trip: shape(fresh, userId), pending, ...(preview ? { preview } : {}) }
 }
 
+/** The organiser approves or declines a crew member's suggested change. */
+export async function answerChange(userId: string, tripId: string, changeId: string, approve: boolean, confirm = false): Promise<TripView> {
+  const r = await T.answerChange(userId, tripId, changeId, approve, { confirm })
+  if ('needsConfirm' in r) throw new T.TripError('Approving this cancels some bookings. Confirm to go ahead.', 'CONFIRM', 409, { preview: r.preview })
+  return shape((await T.loadTrip(tripId))!, userId)
+}
+
+/** The organiser cancels the trip (confirm after the preview); anyone else leaves it. */
+export async function deleteTrip(userId: string, id: string, confirm = false) {
+  const { organiser } = await T.tripForMember(userId, id)
+  if (!organiser) return { left: true, ...(await T.leaveTrip(userId, id)) }
+  const r = await T.cancelTrip(userId, id, { confirm })
+  if ('preview' in r && !('cancelled' in r)) {
+    if (r.preview.bookings.length) throw new T.TripError('Cancelling the trip cancels these bookings. Confirm to go ahead.', 'CONFIRM', 409, { preview: r.preview })
+    return T.cancelTrip(userId, id, { confirm: true })
+  }
+  return r
+}
+
+/** Joining a friend's trip by its link. */
+export async function joinTrip(userId: string, code: string, opts: { merge?: boolean; inviterId?: string | null } = {}): Promise<TripView> {
+  return shape(await T.joinTrip(userId, code, opts), userId)
+}
+
+export const invitePreview = T.linkPreview
+
 /** Places, sunsets, % of the town explored, points and three photos for a past trip. */
-export async function pastTripStats(userId: string, trip: { city: string; startDate: Date; endDate: Date }) {
-  const from = trip.startDate
-  const to = new Date(trip.endDate.getTime() + 86400000)
+export async function pastTripStats(userId: string, trip: { city: string; startDay: string | null; endDay: string | null }) {
+  const from = new Date(`${trip.startDay}T05:00:00Z`)
+  const to = new Date(new Date(`${trip.endDay}T05:00:00Z`).getTime() + 86400000)
   const [checkIns, stories, townVendors, points] = await Promise.all([
     prisma.checkIn.findMany({ where: { userId, createdAt: { gte: from, lt: to } }, select: { createdAt: true, vendorId: true, photoSpotId: true, points: true, vendor: { select: { images: true, city: true } }, photoSpot: { select: { officialPhoto: true } } }, orderBy: { createdAt: 'asc' } }),
     prisma.story.findMany({ where: { userId, createdAt: { gte: from, lt: to } }, select: { imageUrl: true }, orderBy: { createdAt: 'asc' }, take: 6 }),
     prisma.vendor.count({ where: { city: trip.city as never, visibleInMarketplace: true, isTransport: false } }),
-    prisma.discovery.aggregate({ where: { userId, createdAt: { gte: from, lt: to } }, _sum: { points: true } })
+    prisma.discovery.aggregate({ where: { userId, createdAt: { gte: from, lt: to } }, _sum: { points: true } }),
   ])
   const places = new Set(checkIns.map(c => c.vendorId ?? c.photoSpotId).filter(Boolean)).size
   const inTown = new Set(checkIns.filter(c => c.vendor?.city === trip.city).map(c => c.vendorId)).size
-  const nights = Math.max(1, Math.round((trip.endDate.getTime() - trip.startDate.getTime()) / 86400000))
+  const nights = Math.max(1, Math.round((to.getTime() - from.getTime()) / 86400000) - 1)
   const photos = [...stories.map(s => s.imageUrl), ...checkIns.map(c => c.vendor?.images[0] ?? c.photoSpot?.officialPhoto ?? null)].filter((u): u is string => Boolean(u))
   return {
     places,
     sunsets: nights,
     explored: townVendors ? Math.min(100, Math.round((inTown / townVendors) * 100)) : 0,
     points: checkIns.reduce((s, c) => s + c.points, 0) + (points._sum.points ?? 0),
-    photos: Array.from(new Set(photos)).slice(0, 3)
+    photos: Array.from(new Set(photos)).slice(0, 3),
   }
 }
 
@@ -299,7 +184,7 @@ export async function pastTripStats(userId: string, trip: { city: string; startD
 export async function exploredByTown(userId: string): Promise<Record<string, number>> {
   const [mine, totals] = await Promise.all([
     prisma.checkIn.findMany({ where: { userId, vendorId: { not: null } }, select: { vendorId: true, vendor: { select: { city: true } } }, distinct: ['vendorId'] }),
-    prisma.vendor.groupBy({ by: ['city'], where: { visibleInMarketplace: true, isTransport: false }, _count: { _all: true } })
+    prisma.vendor.groupBy({ by: ['city'], where: { visibleInMarketplace: true, isTransport: false }, _count: { _all: true } }),
   ])
   const visited: Record<string, number> = {}
   for (const c of mine) if (c.vendor) visited[c.vendor.city] = (visited[c.vendor.city] ?? 0) + 1

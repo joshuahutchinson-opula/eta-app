@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { onBookingCompleted } from '@/lib/booking-events'
 import { canActForVendor, requireUser } from '@/lib/auth-server'
 import { parseBody, z } from '@/lib/validate'
+import { moveBooking, VendorBookingError } from '@/lib/vendor-bookings'
+import { bookingView } from '@/lib/booking'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,13 +19,17 @@ export async function GET(request: Request, { params }: { params: { id: string }
         user: { select: { id: true, name: true } },
         experience: true,
         vendor: { select: { id: true, name: true, images: true, neighborhood: true, lat: true, lng: true } },
-        accommodation: { select: { id: true, name: true, media: true, city: true, lat: true, lng: true } }
+        accommodation: { select: { id: true, name: true, media: true, city: true, lat: true, lng: true } },
+        bookable: { select: { name: true } },
+        guests: { select: { userId: true } }
       }
     })
-    if (!booking || (booking.userId !== auth.user.id && auth.user.role !== 'ADMIN')) {
+    const onIt = booking && (booking.userId === auth.user.id || booking.guests.some(g => g.userId === auth.user.id))
+    if (!booking || (!onIt && auth.user.role !== 'ADMIN')) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
-    return NextResponse.json(booking)
+    // view: what the Show vendor screen needs (status, code, QR) — Spec 3 proof of payment.
+    return NextResponse.json({ ...booking, view: bookingView(booking) })
   } catch (error) {
     console.error('Error fetching booking:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
@@ -45,6 +51,14 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (!before) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const vendorId = before.vendorId ?? before.experience?.stops[0]?.vendorId
     if (!(await canActForVendor(auth.user, vendorId, 'bookings'))) return NextResponse.json({ error: 'Only the vendor or an ETA admin can do that' }, { status: 403 })
+    if (vendorId && ['PENDING', 'REQUESTED', 'CONFIRMED'].includes(before.status)) {
+      // Through the one booking system, so money and notices follow the rules.
+      const action = parsed.data.status === 'CONFIRMED' ? 'confirm' : parsed.data.status === 'COMPLETED' ? 'arrived' : before.status === 'CONFIRMED' ? 'cancel' : 'decline'
+      try { return NextResponse.json(await moveBooking(vendorId, params.id, action)) } catch (e) {
+        if (e instanceof VendorBookingError) return NextResponse.json({ error: e.message }, { status: e.status })
+        throw e
+      }
+    }
     const booking = await prisma.booking.update({
       where: { id: params.id },
       data: { status: parsed.data.status, ...(parsed.data.status === 'CANCELLED' ? { cancelledAt: new Date() } : {}) }
