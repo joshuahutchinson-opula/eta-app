@@ -184,20 +184,6 @@ export default function MyBookingsPage() {
   const [refundNotice, setRefundNotice] = useState<number | null>(null)
   const setNoticeFor = (refund: number) => { setRefundNotice(refund); setNotice(refund > 0 ? 'refund' : t('m.bookings.cancelledNoRefund')) }
 
-  const cancelTickets = async (tk: TicketRow) => {
-    setBusy(true)
-    try {
-      const r = await apiJson<{ refund: number; walletBalance: number | null }>(`/api/tickets/${tk.id}/cancel`, { method: 'POST', body: {} })
-      walletUpdate(r.walletBalance)
-      setNoticeFor(r.refund)
-      load()
-    } catch (e) {
-      setNotice(errorText(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const withdraw = async (r: ReservationRow) => {
     await apiJson(`/api/reservations/${r.id}`, { method: 'DELETE' }).catch(e => setNotice(errorText(e)))
     load()
@@ -343,15 +329,15 @@ export default function MyBookingsPage() {
           </div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
-          {tk.status !== 'CANCELLED' && (
-            <button className="chip" onClick={() => setTicket({ title: tk.event.title, code: tk.code, sub: `${fmtWhen(tk.event.startAt)} · ${tk.quantity === 1 ? t('m.bookings.oneTicket') : t('m.bookings.ticketCount', { n: tk.quantity })}`, meeting: tk.event.venueName })} style={small}>
+          {(tk.status === 'CONFIRMED' || tk.status === 'USED') && (
+            <Link href={`/tickets/${tk.id}`} className="chip" style={small}>
               <Icon name="ticket" size={14} /> {t('m.bookings.showTicket')}
-            </button>
+            </Link>
           )}
           {tk.transactionId && <Link href={`/receipt/${tk.transactionId}`} className="chip" style={small}><Icon name="receipt" size={14} /> {t('m.bookings.receipt')}</Link>}
           {active && <AddToCalendar compact uid={`ticket-${tk.id}`} item={{ title: tk.event.title, start: new Date(tk.event.startAt), end: tk.event.endAt ? new Date(tk.event.endAt) : null, location: tk.event.venueName, url: absoluteUrl(`/events/${tk.event.id}`) }} />}
           {active && directions && <a href={directions} target="_blank" rel="noopener noreferrer" className="chip" style={small}><Icon name="navigate" size={14} /> {t('m.nav.directions')}</a>}
-          {active && <button className="chip" disabled={busy} onClick={() => cancelTickets(tk)} style={{ ...small, color: 'var(--error)' }}><Icon name="close" size={14} /> {t('m.bookings.cancelTickets')}</button>}
+          {active && <Link href={`/tickets/${tk.id}`} className="chip" style={small}><Icon name="close" size={14} /> {t('m.bookings.cancelTickets')}</Link>}
         </div>
       </div>
     )

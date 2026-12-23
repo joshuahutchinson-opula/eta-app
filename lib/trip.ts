@@ -476,14 +476,27 @@ export async function endTripEarly(userId: string, tripId: string, now = new Dat
   return { ended: false, left: true, refunds: [{ userId, ...(await refundUnlessKept(userId, 'trip_end')) }] }
 }
 
-export interface CancelPreview { bookings: Array<{ bookingId: string; userId: string; name: string; at: string; refundCents: number }>; byPerson: Record<string, number>; totalRefundCents: number }
+export interface CancelPreview {
+  bookings: Array<{ bookingId: string; userId: string; name: string; at: string; refundCents: number }>
+  /** Event tickets follow their event's refund rule (Spec 5): refunded, or kept. */
+  tickets: Array<{ ticketId: string; userId: string; name: string; at: string; refundCents: number; rule: string }>
+  byPerson: Record<string, number>
+  totalRefundCents: number
+}
 
 export async function previewCancel(tripId: string, now = new Date()): Promise<CancelPreview> {
   const rows = await prisma.booking.findMany({ where: { tripId, status: { in: [...OPEN_BOOKINGS] } }, include: { bookable: { select: { name: true } }, vendor: { select: { name: true } } } })
   const bookings = rows.map(b => ({ bookingId: b.id, userId: b.userId, name: b.bookable?.name ?? b.vendor?.name ?? 'Booking', at: b.date.toISOString(), refundCents: cancelRefundCents(b, 'TRIP', now) }))
+  const { refundable } = await import('@/lib/event-tickets')
+  const ticketRows = await prisma.ticket.findMany({ where: { tripId, status: 'CONFIRMED', userId: { not: null } }, include: { event: { select: { title: true, startAt: true } } } })
+  const tickets = []
+  for (const t of ticketRows) {
+    const r = await refundable(t, now)
+    tickets.push({ ticketId: t.id, userId: t.userId!, name: t.event.title, at: t.event.startAt.toISOString(), refundCents: r.ok ? t.paidCents : 0, rule: r.reason })
+  }
   const byPerson: Record<string, number> = {}
-  for (const b of bookings) byPerson[b.userId] = (byPerson[b.userId] ?? 0) + b.refundCents
-  return { bookings, byPerson, totalRefundCents: bookings.reduce((s, b) => s + b.refundCents, 0) }
+  for (const b of [...bookings, ...tickets]) byPerson[b.userId] = (byPerson[b.userId] ?? 0) + b.refundCents
+  return { bookings, tickets, byPerson, totalRefundCents: [...bookings, ...tickets].reduce((s, b) => s + b.refundCents, 0) }
 }
 
 /**
@@ -504,6 +517,9 @@ export async function cancelTrip(userId: string, tripId: string, opts: { confirm
   const claimed = await prisma.trip.updateMany({ where: { id: tripId, state: { in: [...LIVE_STATES] } }, data: { state: 'CANCELLED', cancelledAt: now } })
   if (!claimed.count) return { cancelled: false, already: true as const }
   for (const b of preview.bookings) await cancelBooking(b.bookingId, 'TRIP', {}, now)
+  // Tickets: refunded where their event's rule allows, otherwise kept.
+  const { refundTicket } = await import('@/lib/event-tickets')
+  for (const t of preview.tickets) if (t.refundCents > 0) await refundTicket(t.ticketId, 'trip cancelled', now)
   await prisma.tripMember.updateMany({ where: { tripId }, data: { sharingLocation: false, lat: null, lng: null, locationAt: null } })
   const refunds = []
   for (const m of trip.members) {

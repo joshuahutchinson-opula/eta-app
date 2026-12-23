@@ -34,8 +34,9 @@ async function handleGET(request: Request) {
   try {
     const events = await prisma.event.findMany({
       where: ids.length
-        ? { id: { in: ids } }
+        ? { id: { in: ids }, status: 'LIVE' }
         : {
+            status: 'LIVE',
             city: isCityCode(city) ? city : undefined,
             AND: [
               notOver,

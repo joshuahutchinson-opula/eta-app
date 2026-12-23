@@ -100,7 +100,7 @@ export async function homeToday(city: CityCode, now = new Date(), cruise?: Cruis
 export async function whatsNew(city: CityCode, since: Date) {
   const [stories, events] = await Promise.all([
     prisma.story.count({ where: { hidden: false, createdAt: { gt: since }, expiresAt: { gt: new Date() }, OR: [{ city: city as never }, { vendor: { city } }] } }),
-    prisma.event.count({ where: { city, createdAt: { gt: since }, startAt: { gt: new Date() } } })
+    prisma.event.count({ where: { city, status: 'LIVE', createdAt: { gt: since }, startAt: { gt: new Date() } } })
   ])
   return { stories, events }
 }

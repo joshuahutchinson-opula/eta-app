@@ -48,6 +48,7 @@ export const ADMIN_ACTIONS = [
   'approve_business', 'decline_business', 'pause_business', 'unpause_business', 'remove_business',
   'check_licence', 'approve_change', 'reject_change',
   'refund_payment', 'adjust_points', 'pause_account', 'unpause_account',
+  'approve_event', 'reject_event', 'approve_early_payout', 'decline_early_payout',
 ] as const
 export type AdminActionName = (typeof ADMIN_ACTIONS)[number]
 
@@ -62,6 +63,7 @@ const TARGET: Record<AdminActionName, string> = {
   approve_business: 'Vendor', decline_business: 'Vendor', pause_business: 'Vendor', unpause_business: 'Vendor', remove_business: 'Vendor',
   check_licence: 'Vendor', approve_change: 'Vendor', reject_change: 'Vendor',
   refund_payment: 'Transaction', adjust_points: 'User', pause_account: 'User', unpause_account: 'User',
+  approve_event: 'Event', reject_event: 'Event', approve_early_payout: 'EarlyPayout', decline_early_payout: 'EarlyPayout',
 }
 
 /** Does this action wait for a second admin? */
@@ -91,6 +93,12 @@ async function assertNotSelf(adminId: string, req: AdminRequest) {
     if (t.vendorId && (await prisma.businessMember.count({ where: { vendorId: t.vendorId, userId: adminId, removedAt: null } }))) throw own()
   }
   if (TARGET[req.action] === 'Vendor' && (await prisma.businessMember.count({ where: { vendorId: req.targetId, userId: adminId, removedAt: null } }))) throw own()
+  if (TARGET[req.action] === 'Event' || TARGET[req.action] === 'EarlyPayout') {
+    const vendorId = TARGET[req.action] === 'Event'
+      ? (await prisma.event.findUnique({ where: { id: req.targetId }, select: { vendorId: true } }))?.vendorId
+      : (await prisma.earlyPayout.findUnique({ where: { id: req.targetId }, select: { vendorId: true } }))?.vendorId
+    if (vendorId && (await prisma.businessMember.count({ where: { vendorId, userId: adminId, removedAt: null } }))) throw own()
+  }
 }
 
 async function execute(adminId: string, req: AdminRequest): Promise<unknown> {
@@ -125,6 +133,17 @@ async function execute(adminId: string, req: AdminRequest): Promise<unknown> {
     }
     case 'pause_account': await prisma.user.update({ where: { id: req.targetId }, data: { pausedAt: new Date(), pausedReason: req.reason } }); return { paused: true }
     case 'unpause_account': await prisma.user.update({ where: { id: req.targetId }, data: { pausedAt: null, pausedReason: null } }); return { paused: false }
+    case 'approve_event': { const { approveEvent } = await import('@/lib/promoter'); return { status: (await approveEvent(req.targetId)).status } }
+    case 'reject_event': {
+      const r = await prisma.event.updateMany({ where: { id: req.targetId, status: 'IN_REVIEW' }, data: { status: 'DRAFT' } })
+      if (!r.count) throw new AdminError('This event isn’t waiting for a check', 'BAD_STATE', 409)
+      return { status: 'DRAFT' }
+    }
+    case 'approve_early_payout':
+    case 'decline_early_payout': {
+      const { decideEarlyPayout } = await import('@/lib/promoter')
+      return { status: (await decideEarlyPayout(adminId, req.targetId, req.action === 'approve_early_payout')).status }
+    }
   }
 }
 

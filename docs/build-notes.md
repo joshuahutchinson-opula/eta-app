@@ -74,3 +74,50 @@ Choices made where a spec was unclear, or where the build had to do something th
 - **Door check with no signal** checks the code against the Today list the app last loaded on that phone.
 - **Lists.** `/api/bookings` leaves out TABLE bookings, which `/api/reservations` lists, so the two screens don't show them twice.
 - **Splitting** (shares and table splits) moves money, so it comes in Stage 9. Those 6 Spec 4 tests are still todo.
+
+## Stage 5: Events and Tickets (Spec 5)
+
+- **Ticket states.** `CONFIRMED` is Valid and `USED` is Checked in. HELD, RELEASED, REFUNDED and UNUSED are new. `CANCELLED` is kept for older rows.
+- **Money is in US cents**, like the wallet. The spec's J$ prices are examples.
+- **Events already selling in the app** each got one "General" ticket type at their price, with the tickets already sold counted as taken. Older multi-ticket orders stay as they are.
+- **One ticket per account per event** is backed by a partial unique index (`Ticket_one_per_account`) in its own migration. Prisma can't express it, so a future `prisma migrate diff` will offer to drop it: keep it.
+- **Holding.**
+  - A place is taken with one conditional update on the type's counter (`taken`, `reserved`). In the test, 500 buyers for the last 20 places got exactly 20 holds.
+  - The hold transaction waits up to 30 seconds for a database connection, so a rush queues instead of failing.
+  - Free tickets are confirmed at once, with no hold.
+- **Buying** still needs a verified email, a verified phone and an account that isn't paused (the existing rule). Paid tickets also need PAYMENTS_LIVE.
+- **Insider early access** means Insider and Yaadie (2,000+ lifetime points).
+- **QR codes.**
+  - Fixed: `ETA-TK.<code>`.
+  - Live: `ETA-TL.<ticket>.<30-second window>.<signature>`. The signature is HMAC-SHA256 with the ticket's own secret, so it can be checked offline.
+  - The app gets the secret 24 hours before the start. Sending a ticket on gives it a new code and a new secret.
+  - For live-QR events the door list carries each ticket's secret, which is what lets the door check offline.
+- **Apple and Google Wallet passes aren't built.** They need an Apple Pass Type ID certificate and a Google Wallet issuer account. The ticket marks fixed QRs as `addToWallet` for when those exist.
+- **Door mode offline.**
+  - The phone keeps the list and checks against it.
+  - It queues its scans and syncs them oldest first; syncing again is safe.
+  - When two phones let the same ticket in, the first scan to reach ETA keeps it and the other shows Already used.
+  - Staff can let a guest in by name (lost phone) after checking photo ID.
+- **Big or small change.**
+  - Big: a new date, a start moved by more than an hour, a new venue or pin, or "headliner pulled out" (the promoter ticks it).
+  - Small: a start moved by an hour or less, new media, or a lineup addition.
+- **Cancelling** refunds every ticket in full, including tickets already scanned (a rain-out on the night), and every table. It runs once through a conditional state update.
+- **Sell back.**
+  - A listed ticket stays valid until someone pays for it; then the seller gets a full refund.
+  - The waitlist gets it first.
+  - If nobody buys it, it ends as Unused, with no refund.
+- **Waitlist offers** reserve one place (`reserved`) for 15 minutes; nobody else can take it meanwhile.
+- **Tables.**
+  - A table is its own ticket type with seats.
+  - The owner can add people from their live trip crew.
+  - The table shows on each person's ticket once they hold one.
+  - A table is refunded only if the event is cancelled: Spec 5 has no other refund rule for tables.
+- **Promoter payouts.**
+  - Payable the first Monday at least 7 days after the event's end day, minus the 5% fee.
+  - Refunded tickets never count; for a cancelled event, nothing is paid.
+  - Early payouts are requested by owners and decided in the admin queue (`approve_early_payout`). Approval checks the 50% cap again against current sales.
+  - The money itself moves with Stage 7 payouts.
+- **Checking events.** A new event goes to IN_REVIEW and appears in the admin queue (`approve_event` / `reject_event`). Approving needs the promoter's business to be LIVE. Public lists only show LIVE events.
+- **The guest list** gives free tickets by name or phone, with no account needed. They scan like any ticket and earn no points.
+- **A promoter removed from ETA** has every future event cancelled with full refunds.
+- **Trip cancelled** (Spec 4): each ticket follows its event's refund rule, shown in the cancel preview.

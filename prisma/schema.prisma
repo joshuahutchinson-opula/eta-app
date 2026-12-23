@@ -93,59 +93,59 @@ enum TransactionStatus {
 }
 
 model User {
-  id             String   @id @default(cuid())
-  email          String   @unique
-  password       String?
-  name           String
-  role           Role     @default(EXPLORER)
-  level          Level    @default(WANDERER)
+  id                   String    @id @default(cuid())
+  email                String    @unique
+  password             String?
+  name                 String
+  role                 Role      @default(EXPLORER)
+  level                Level     @default(WANDERER)
   // Spendable points (go down when redeemed or donated).
-  points         Int      @default(0)
+  points               Int       @default(0)
   // Every point ever earned; only goes up. Status tier comes from this
   // (lib/rewardTiers.ts), so it never drops and carries across trips.
-  lifetimePoints Int      @default(0)
+  lifetimePoints       Int       @default(0)
   // The highest tier already celebrated (full-screen tier-up moment).
-  tierSeen       String   @default("VISITOR")
+  tierSeen             String    @default("VISITOR")
   // One account per phone number (fraud protection), E.164.
-  phone          String?  @unique
+  phone                String?   @unique
   // "MM-DD": Explorer and up earn double points on their birthday.
-  birthday       String?
+  birthday             String?
   // Demo leaderboard people (scripts/seed-rewards.ts).
-  isMock         Boolean  @default(false)
-  walletBalance  Float    @default(0)
-  streak         Int      @default(0)
-  city           City     @default(NEGRIL)
-  avatarUrl      String?
-  bio            String?
-  homeCountry    String?
+  isMock               Boolean   @default(false)
+  walletBalance        Float     @default(0)
+  streak               Int       @default(0)
+  city                 City      @default(NEGRIL)
+  avatarUrl            String?
+  bio                  String?
+  homeCountry          String?
   // ---- Accounts (Spec 6) ----
   // Phone verified by SMS/WhatsApp code (lib/phone-verify.ts). Needed to top
   // up, pay, earn or use points and invite friends.
-  phoneVerifiedAt       DateTime?
+  phoneVerifiedAt      DateTime?
   // One-time age check ("Are you 18 or over?" with date of birth), YYYY-MM-DD.
-  dateOfBirth           String?
-  ageConfirmedAt        DateTime?
+  dateOfBirth          String?
+  ageConfirmedAt       DateTime?
   // ID check by the ID provider (lib/id-verify.ts). Only the result is kept:
   // verified, date of birth and the photo for the Verified 18+ badge.
-  idVerifiedAt          DateTime?
-  idPhotoUrl            String?
-  idCheckRef            String?
-  idPromptSnoozedUntil  DateTime?
+  idVerifiedAt         DateTime?
+  idPhotoUrl           String?
+  idCheckRef           String?
+  idPromptSnoozedUntil DateTime?
   // Paused by fraud signals (Spec 1) or "This wasn't me": can browse, use
   // free bookings and scan tickets, but can't top up, pay or redeem.
-  pausedAt              DateTime?
-  pausedReason          String?
+  pausedAt             DateTime?
+  pausedReason         String?
   // Refunds to a new card are held until this time after an email or phone change.
-  contactChangedAt      DateTime?
+  contactChangedAt     DateTime?
   // Close account: hidden and signed out at once; personal details wiped
   // 30 days later (wipedAt). Signing in before then reopens it.
-  closedAt              DateTime?
-  wipedAt               DateTime?
+  closedAt             DateTime?
+  wipedAt              DateTime?
   // Which currency the app shows (Spec 1): JMD for locals, USD for everyone
   // else, changeable in Profile. Stored amounts are always cents.
-  currency       String   @default("USD")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  currency             String    @default("USD")
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   // Null until the user opens the link in their verification email.
   // Unverified users can browse but not book, review or post.
@@ -222,19 +222,19 @@ model User {
   bookingGuestOf          BookingGuest[]
   tripChanges             TripChange[]
   // Spec 1 Keep my balance: the wallet isn't refunded when a trip ends.
-  keepWalletBalance       Boolean                 @default(false)
+  keepWalletBalance       Boolean                  @default(false)
   challengeCompletions    ChallengeCompletion[]
   notifications           NotificationLog[]
   safetyShares            SafetyShare[]
 
-  vendors         Vendor[]
-  bookings        Booking[]
-  discoveries     Discovery[]
-  reviews         Review[]
-  checkIns        CheckIn[]
-  transactions    Transaction[]
-  stories         Story[]
-  moments         UserMoment[]
+  vendors      Vendor[]
+  bookings     Booking[]
+  discoveries  Discovery[]
+  reviews      Review[]
+  checkIns     CheckIn[]
+  transactions Transaction[]
+  stories      Story[]
+  moments      UserMoment[]
 
   // Referral program: each user gets a shareable code lazily on first
   // request; referredById is set at registration when a valid code is used.
@@ -398,27 +398,27 @@ model Vendor {
   rewardVendors        RewardVendor[]
   agreementAcceptances VendorAgreementAcceptance[]
 
-  redemptions         Redemption[]
-  hostedEvents        Event[]
-  stories             Story[]
-  reviews             Review[]
-  checkIns            CheckIn[]
-  transactions        Transaction[]
-  experienceStops     ExperienceStop[]
-  bookings            Booking[]
-  discoveries         Discovery[]
-  flashDeals          FlashDeal[]
-  members             BusinessMember[]
-  tripStops           TripStop[]
-  instagramMentions   InstagramMention[]
-  taggedStories       Story[]              @relation("StoryPlace")
-  qrCard              VendorQrCard?
-  hostPicks           HostPick[]
-  questsSponsored     Quest[]
-  questCheckpoints    QuestCheckpoint[]
-  transferServices    TransferService[]
-  reviewPrompts       ReviewPrompt[]
-  pendingVisits       PendingVisit[]
+  redemptions       Redemption[]
+  hostedEvents      Event[]
+  stories           Story[]
+  reviews           Review[]
+  checkIns          CheckIn[]
+  transactions      Transaction[]
+  experienceStops   ExperienceStop[]
+  bookings          Booking[]
+  discoveries       Discovery[]
+  flashDeals        FlashDeal[]
+  members           BusinessMember[]
+  tripStops         TripStop[]
+  instagramMentions InstagramMention[]
+  taggedStories     Story[]            @relation("StoryPlace")
+  qrCard            VendorQrCard?
+  hostPicks         HostPick[]
+  questsSponsored   Quest[]
+  questCheckpoints  QuestCheckpoint[]
+  transferServices  TransferService[]
+  reviewPrompts     ReviewPrompt[]
+  pendingVisits     PendingVisit[]
 }
 
 model Accommodation {
@@ -518,7 +518,7 @@ model Experience {
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 
-  slots ExperienceSlot[]
+  slots    ExperienceSlot[]
   bookable Bookable?
 
   reviews   Review[]
@@ -672,20 +672,20 @@ model Booking {
 
   // -- Spec 3: one booking system for tables, experiences and rides --
   // TABLE | EXPERIENCE | RIDE
-  kind          String        @default("EXPERIENCE")
+  kind          String         @default("EXPERIENCE")
   bookableId    String?
-  bookable      Bookable?     @relation(fields: [bookableId], references: [id], onDelete: SetNull)
+  bookable      Bookable?      @relation(fields: [bookableId], references: [id], onDelete: SetNull)
   // 6-letter booking code (also in the QR).
-  code          String?       @unique
+  code          String?        @unique
   // FREE | PAY_NOW | DEPOSIT | AT_PLACE
-  payment       String        @default("AT_PLACE")
-  priceCents    Int           @default(0)
-  depositCents  Int           @default(0)
-  paidCents     Int           @default(0)
+  payment       String         @default("AT_PLACE")
+  priceCents    Int            @default(0)
+  depositCents  Int            @default(0)
+  paidCents     Int            @default(0)
   // Places taken: tables for TABLE bookables counted by table, else people.
-  places        Int           @default(1)
+  places        Int            @default(1)
   // FLEXIBLE | STANDARD | STRICT
-  rule          String        @default("STANDARD")
+  rule          String         @default("STANDARD")
   note          String?
   endAt         DateTime?
   respondBy     DateTime?
@@ -701,20 +701,20 @@ model Booking {
   // GUEST | VENDOR | ETA | TRIP
   cancelledBy   String?
   // Client key so a double tap makes one booking.
-  requestKey    String?       @unique
+  requestKey    String?        @unique
   tripId        String?
-  inTrip        Trip?         @relation("TripBookings", fields: [tripId], references: [id], onDelete: SetNull)
+  inTrip        Trip?          @relation("TripBookings", fields: [tripId], references: [id], onDelete: SetNull)
   guests        BookingGuest[]
-
-  @@index([bookableId, date])
-  @@index([vendorId, date])
-  @@index([tripId])
 
   // Airport transfers (arrival flow): the service and the ride.
   transferServiceId String?
   transferService   TransferService? @relation(fields: [transferServiceId], references: [id], onDelete: SetNull)
   pickup            String?
   dropoff           String?
+
+  @@index([bookableId, date])
+  @@index([vendorId, date])
+  @@index([tripId])
 }
 
 model Discovery {
@@ -787,15 +787,15 @@ model Transaction {
   status      TransactionStatus @default(PENDING)
   createdAt   DateTime          @default(now())
 
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  vendorId  String?
-  vendor    Vendor?  @relation(fields: [vendorId], references: [id])
-  bookingId String?
-  booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  vendorId   String?
+  vendor     Vendor?  @relation(fields: [vendorId], references: [id])
+  bookingId  String?
+  booking    Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
   // The staff member who took the payment or made the refund (Spec 7).
-  staffId   String?
-  billId    String?
+  staffId    String?
+  billId     String?
   // The payment a REFUND row refunds.
   refundOfId String?
 
@@ -815,8 +815,6 @@ model UserMoment {
   photoSpotId String?
   photoSpot   PhotoSpot? @relation(fields: [photoSpotId], references: [id])
 }
-
-
 
 model FlashDeal {
   id        String   @id @default(cuid())
@@ -895,35 +893,35 @@ model Trip {
 
   // -- Spec 4: the one trip (was TravelTrip + group Trip + CrewGroup) --
   // VISIT | GETAWAY | CRUISE
-  kind          String     @default("VISIT")
-  state         TripState  @default(UPCOMING)
+  kind                    String       @default("VISIT")
+  state                   TripState    @default(UPCOMING)
   // Jamaica days, YYYY-MM-DD; the last day ends 11:59 pm Jamaica time.
-  startDay      String?
-  endDay        String?
-  legs          TripLeg[]
-  changes       TripChange[]
-  stayName      String?
-  stayCity      City?
-  stayAccommodationId String?
-  stayLat       Float?
-  stayLng       Float?
-  partnerPropertyId String?
-  arrivalFlight String?
-  arrivalAirport String?
-  arrivalAt     DateTime?
-  activatedAt   DateTime?
-  endedAt       DateTime?
-  cancelledAt   DateTime?
+  startDay                String?
+  endDay                  String?
+  legs                    TripLeg[]
+  changes                 TripChange[]
+  stayName                String?
+  stayCity                City?
+  stayAccommodationId     String?
+  stayLat                 Float?
+  stayLng                 Float?
+  partnerPropertyId       String?
+  arrivalFlight           String?
+  arrivalAirport          String?
+  arrivalAt               DateTime?
+  activatedAt             DateTime?
+  endedAt                 DateTime?
+  cancelledAt             DateTime?
   // When "Still here? Extend your trip" was asked (6 pm on the last day).
-  stillHereAskedAt DateTime?
+  stillHereAskedAt        DateTime?
   // The trip link eta.app/t/CODE; the organiser can turn it off or renew it.
-  linkCode      String?    @unique
-  linkEnabled   Boolean    @default(true)
+  linkCode                String?      @unique
+  linkEnabled             Boolean      @default(true)
   welcomeBackRedemptionId String?
   // Where a migrated trip came from ("travel:<id>", "group:<id>", "crew:<id>").
-  legacyKey     String?    @unique
-  bookings      Booking[]  @relation("TripBookings")
-  tickets       Ticket[]
+  legacyKey               String?      @unique
+  bookings                Booking[]    @relation("TripBookings")
+  tickets                 Ticket[]
 
   stops    TripStop[]
   members  TripMember[]
@@ -1217,6 +1215,26 @@ model Event {
   vendorId String?
   vendor   Vendor? @relation(fields: [vendorId], references: [id], onDelete: SetNull)
 
+  // Spec 5: a promoter's event is checked by ETA before it's published
+  // (IN_REVIEW -> LIVE). Older rows were already live.
+  status       EventStatus     @default(LIVE)
+  submittedAt  DateTime?
+  approvedAt   DateTime?
+  cancelledAt  DateTime?
+  refundRule   EventRefundRule @default(NONE)
+  sellBack     Boolean         @default(true)
+  reentry      Boolean         @default(false)
+  qrMode       QrMode          @default(FIXED)
+  // "Free, no ticket needed": the page shows I'm going instead of Get tickets.
+  noTicket     Boolean         @default(false)
+  types        TicketType[]
+  promoCodes   PromoCode[]
+  tables       EventTable[]
+  waitlist     EventWaitlist[]
+  changes      EventChange[]
+  earlyPayouts EarlyPayout[]
+  scans        DoorScan[]
+
   // Posted by a partner property (vendor app); shown to its guests first.
   partnerPropertyId String?
   partnerProperty   PartnerProperty? @relation(fields: [partnerPropertyId], references: [id], onDelete: SetNull)
@@ -1254,7 +1272,6 @@ model Redemption {
 
   @@index([rewardId, createdAt])
 }
-
 
 // A table/slot request sent to a vendor; the vendor confirms it themselves.
 
@@ -1443,16 +1460,188 @@ model EventInterest {
   @@unique([eventId, userId])
 }
 
+// Spec 5 ticket states: HELD (10 minutes to pay), CONFIRMED = Valid,
+// USED = Checked in, RELEASED (hold ran out, no charge), REFUNDED, UNUSED
+// (event over, not scanned). CANCELLED is kept for older rows.
 enum TicketStatus {
   CONFIRMED
   CANCELLED
   USED
+  HELD
+  RELEASED
+  REFUNDED
+  UNUSED
+}
+
+enum EventStatus {
+  DRAFT
+  IN_REVIEW
+  LIVE
+  CANCELLED
+}
+
+enum EventRefundRule {
+  NONE
+  DAYS_7
+  HOURS_24
+}
+
+enum QrMode {
+  FIXED
+  LIVE
+}
+
+enum TicketKind {
+  FREE
+  PAID
+  EARLY_BIRD
+  VIP
+  TABLE
+}
+
+// A ticket type: its own price, number available and sale dates. `taken`
+// counts held, sold and checked-in places, `reserved` the places offered to
+// the waitlist; both change in single conditional updates so the last
+// tickets can't be sold twice. US cents.
+model TicketType {
+  id          String     @id @default(cuid())
+  name        String
+  kind        TicketKind @default(PAID)
+  description String?
+  priceCents  Int        @default(0)
+  quantity    Int
+  taken       Int        @default(0)
+  reserved    Int        @default(0)
+  salesStart  DateTime?
+  salesEnd    DateTime?
+  endedAt     DateTime?
+  // Tables: how many people sit at one.
+  tableSize   Int?
+  // Its place (General 0, VIP 1...). A sold type's place can't be lowered.
+  rank        Int        @default(0)
+  sort        Int        @default(0)
+  createdAt   DateTime   @default(now())
+
+  eventId String
+  event   Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+  tables  EventTable[]
+
+  @@index([eventId])
+}
+
+model PromoCode {
+  id          String   @id @default(cuid())
+  code        String
+  amountCents Int?
+  percentBps  Int?
+  // Empty = every ticket type.
+  typeIds     String[] @default([])
+  maxUses     Int?
+  uses        Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, code])
+}
+
+// A table: one person reserves and pays for it, then adds their crew.
+// Everyone on it still buys their own entry ticket.
+model EventTable {
+  id            String    @id @default(cuid())
+  ownerId       String
+  members       String[]  @default([])
+  paidCents     Int       @default(0)
+  // RESERVED | REFUNDED
+  status        String    @default("RESERVED")
+  transactionId String?
+  refundedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  eventId String
+  event   Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  typeId  String
+  type    TicketType @relation(fields: [typeId], references: [id])
+
+  @@index([eventId])
+}
+
+// When every type is sold out. A returned ticket is offered to the first
+// person waiting for 15 minutes, then the next.
+model EventWaitlist {
+  id              String    @id @default(cuid())
+  userId          String
+  // WAITING | OFFERED | HOLDING | BOUGHT | PASSED | LEFT
+  status          String    @default("WAITING")
+  offerTypeId     String?
+  offerSellBackId String?
+  offerUntil      DateTime?
+  createdAt       DateTime  @default(now())
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@index([eventId, status, createdAt])
+}
+
+// A change the promoter made. BIG (date, venue, headliner) gives every
+// guest a refund window; SMALL is only a notice.
+model EventChange {
+  id          String    @id @default(cuid())
+  kind        String
+  what        String
+  refundUntil DateTime?
+  createdAt   DateTime  @default(now())
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
+
+// Every scan at the door, including the ones a phone made offline and
+// synced later. One row per (device, code, time), so a sync can be repeated.
+model DoorScan {
+  id        String   @id @default(cuid())
+  ticketId  String?
+  code      String
+  deviceId  String
+  // IN | OUT
+  direction String   @default("IN")
+  result    String
+  scannedAt DateTime
+  syncedAt  DateTime @default(now())
+  staffId   String?
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([deviceId, code, scannedAt])
+  @@index([eventId])
+}
+
+// A larger promoter asking for part of the ticket money before the event.
+// ETA decides; the total never passes 50% of that event's sales.
+model EarlyPayout {
+  id          String    @id @default(cuid())
+  vendorId    String
+  amountCents Int
+  // REQUESTED | APPROVED | DECLINED
+  status      String    @default("REQUESTED")
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }
 
 // In-app event tickets. The code is what the QR encodes at the door.
 model Ticket {
   id            String       @id @default(cuid())
-  quantity      Int
+  // Spec 5: one ticket per person. Older orders could hold several.
+  quantity      Int          @default(1)
   unitPrice     Float
   fees          Float        @default(0)
   totalPrice    Float
@@ -1466,11 +1655,42 @@ model Ticket {
   updatedAt     DateTime     @updatedAt
 
   eventId String
-  event   Event  @relation(fields: [eventId], references: [id])
-  userId  String
-  user    User   @relation(fields: [userId], references: [id])
+  event   Event   @relation(fields: [eventId], references: [id])
+  // Null for a guest-list ticket given to someone without an account.
+  userId  String?
+  user    User?   @relation(fields: [userId], references: [id])
   tripId  String?
-  trip    Trip?  @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  trip    Trip?   @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  // Spec 5. Money in US cents.
+  typeId          String?
+  type            TicketType? @relation(fields: [typeId], references: [id])
+  priceCents      Int         @default(0)
+  discountCents   Int         @default(0)
+  paidCents       Int         @default(0)
+  promoCodeId     String?
+  holdUntil       DateTime?
+  // Live QR: the secret the code is made from. A new holder gets a new one.
+  qrSecret        String?
+  // Re-entry: scanned out, waiting to come back in.
+  checkedOutAt    DateTime?
+  releasedAt      DateTime?
+  refundedAt      DateTime?
+  refundCents     Int?
+  // Sell back: listed for sale; the hold that's buying it; the waitlist
+  // entry it's offered to.
+  sellBackAt      DateTime?
+  sellBackHeldBy  String?
+  sellBackOfferTo String?
+  // A bought sell-back ticket: the one it replaces.
+  replacesId      String?
+  guestList       Boolean     @default(false)
+  guestName       String?
+  guestPhone      String?
+  // Where the buyer came from: link | promo | crew | eta
+  source          String?
+
+  @@index([eventId, status])
 }
 
 // Per-slot overrides for an experience (the vendor app will write these):
@@ -2165,7 +2385,6 @@ model MomentPick {
   @@index([city, active])
 }
 
-
 // ---------- Accounts (Spec 6) ----------
 
 // One signed-in phone. The session token names it (sid), so signing a phone
@@ -2205,10 +2424,10 @@ model EmailCode {
 
 // 5 wrong codes lock that email (and purpose) for 15 minutes.
 model AuthLock {
-  key         String   @id
-  failures    Int      @default(0)
+  key         String    @id
+  failures    Int       @default(0)
   lockedUntil DateTime?
-  updatedAt   DateTime @updatedAt
+  updatedAt   DateTime  @updatedAt
 }
 
 // A phone number being verified: which channel was used and when.
@@ -2301,20 +2520,20 @@ enum BusinessState {
 // Make a bill (Spec 7): the amount set by the vendor before showing the QR.
 // The guest sees it and only confirms.
 model Bill {
-  id          String   @id @default(cuid())
-  vendorId    String
-  vendor      Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
-  amountCents Int
-  currency    String   @default("USD")
+  id            String    @id @default(cuid())
+  vendorId      String
+  vendor        Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  amountCents   Int
+  currency      String    @default("USD")
   // [{ name, priceCents, qty }] when picked from the menu.
-  items       Json?
-  note        String?
-  status      String   @default("OPEN") // OPEN, PAID, CANCELLED
-  createdById String
-  paidById    String?
+  items         Json?
+  note          String?
+  status        String    @default("OPEN") // OPEN, PAID, CANCELLED
+  createdById   String
+  paidById      String?
   transactionId String?
-  createdAt   DateTime @default(now())
-  paidAt      DateTime?
+  createdAt     DateTime  @default(now())
+  paidAt        DateTime?
 
   @@index([vendorId, status])
 }
@@ -2322,18 +2541,18 @@ model Bill {
 // Every admin action: who, what, why. Actions that need a second admin
 // wait as PENDING until another admin approves (then DONE) or rejects.
 model AdminAction {
-  id           String    @id @default(cuid())
-  adminId      String
-  action       String
-  targetType   String?
-  targetId     String?
-  reason       String
-  data         Json?
-  status       String    @default("DONE") // DONE, PENDING, REJECTED, FAILED
+  id            String    @id @default(cuid())
+  adminId       String
+  action        String
+  targetType    String?
+  targetId      String?
+  reason        String
+  data          Json?
+  status        String    @default("DONE") // DONE, PENDING, REJECTED, FAILED
   secondAdminId String?
-  secondReason String?
-  decidedAt    DateTime?
-  createdAt    DateTime  @default(now())
+  secondReason  String?
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
 
   @@index([status, createdAt])
   @@index([targetType, targetId])

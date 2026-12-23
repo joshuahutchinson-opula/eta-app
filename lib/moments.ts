@@ -115,7 +115,7 @@ export async function momentsFor(city: CityCode, prefs: MomentPrefs = {}, now = 
       }
     }),
     prisma.event.findMany({
-      where: { city, startAt: { gte: new Date(now.getTime() - 8 * HOUR), lt: new Date(now.getTime() + 30 * HOUR) } },
+      where: { city, status: 'LIVE', startAt: { gte: new Date(now.getTime() - 8 * HOUR), lt: new Date(now.getTime() + 30 * HOUR) } },
       select: {
         id: true, title: true, venueName: true, startAt: true, endAt: true, price: true, isFree: true, imageUrl: true, videoUrl: true, videos: true, photos: true,
         lat: true, lng: true, inAppTickets: true, ticketUrl: true, bigNight: true,

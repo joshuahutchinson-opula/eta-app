@@ -13,6 +13,7 @@ import { runHomeNudges, runPlanBAlerts } from '@/lib/trip-nudges'
 import { wipeClosedAccounts } from '@/lib/account'
 import { runBookingJobs } from '@/lib/booking'
 import { runTripJobs } from '@/lib/trip'
+import { runTicketJobs } from '@/lib/event-tickets'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,8 +24,9 @@ export async function POST(request: Request) {
     // Bookings (Spec 3: no-reply declines, lapses, vendor nudges, 24 h / 2 h reminders, midnight close) and trips (Spec 4: 11:59 pm end, 6 pm "Still here?").
     const bookingJobs = await runBookingJobs()
     const tripJobs = await runTripJobs()
+    const ticketJobs = await runTicketJobs()
     const [bookings, events, planB, homeNudges, rate, wiped] = await Promise.all([runBookingReminders(), runEventReminders(), runPlanBAlerts(), runHomeNudges(), getUsdToJmd(), wipeClosedAccounts()])
-    return NextResponse.json({ bookingJobs, tripJobs, bookings, events, planB, homeNudges, usdToJmd: rate.rate, wipedAccounts: wiped })
+    return NextResponse.json({ bookingJobs, tripJobs, ticketJobs, bookings, events, planB, homeNudges, usdToJmd: rate.rate, wipedAccounts: wiped })
   } catch (error) {
     console.error('Reminder job failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })

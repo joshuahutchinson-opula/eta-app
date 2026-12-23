@@ -69,18 +69,43 @@ export async function makeVendor(o: { name?: string; adultOnly?: boolean; ownerI
   return v
 }
 
-export async function makeEvent(o: { title?: string; adultOnly?: boolean; startAt?: Date; vendorId?: string } = {}) {
+export async function makeEvent(o: {
+  title?: string; adultOnly?: boolean; startAt?: Date; endAt?: Date; vendorId?: string
+  refundRule?: 'NONE' | 'DAYS_7' | 'HOURS_24'; sellBack?: boolean; reentry?: boolean; qrMode?: 'FIXED' | 'LIVE'; earlyAccessUntil?: Date
+} = {}) {
   return prisma.event.create({
     data: {
       title: o.title ?? `Test Event ${uid()}`,
       promoterName: 'Test Promoter',
       description: 'A test event',
       startAt: o.startAt ?? new Date(Date.now() + 5 * 86_400_000),
+      endAt: o.endAt ?? null,
       venueName: 'Test Venue',
       city: 'NEGRIL',
       adultOnly: o.adultOnly ?? false,
       vendorId: o.vendorId ?? null,
+      inAppTickets: true,
+      refundRule: o.refundRule ?? 'NONE',
+      sellBack: o.sellBack ?? true,
+      reentry: o.reentry ?? false,
+      qrMode: o.qrMode ?? 'FIXED',
+      earlyAccessUntil: o.earlyAccessUntil ?? null,
     } as never,
+  })
+}
+
+/** A ticket type on an event (Spec 5). US cents. */
+export async function makeTicketType(eventId: string, o: {
+  name?: string; kind?: 'FREE' | 'PAID' | 'EARLY_BIRD' | 'VIP' | 'TABLE'; priceCents?: number; quantity?: number; taken?: number
+  salesStart?: Date; salesEnd?: Date; tableSize?: number; rank?: number
+} = {}) {
+  const kind = o.kind ?? 'PAID'
+  return prisma.ticketType.create({
+    data: {
+      eventId, name: o.name ?? (kind === 'VIP' ? 'VIP' : 'General'), kind, priceCents: o.priceCents ?? (kind === 'FREE' ? 0 : 3000),
+      quantity: o.quantity ?? 100, taken: o.taken ?? 0, salesStart: o.salesStart ?? null, salesEnd: o.salesEnd ?? null,
+      tableSize: o.tableSize ?? null, rank: o.rank ?? 0,
+    },
   })
 }
 

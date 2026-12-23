@@ -32,7 +32,7 @@ async function handleGET(request: Request) {
       prisma.vendor.findMany({ where: { visibleInMarketplace: true, ...match.vendor }, select: VENDOR_SELECT, take: 20 }),
       prisma.menuItem.findMany({ where: { available: true, vendor: { visibleInMarketplace: true }, ...match.menu }, select: { name: true, vendor: { select: VENDOR_SELECT } }, take: 30 }),
       prisma.experience.findMany({ where: match.experience, select: { id: true, name: true, tagline: true, imageUrl: true, price: true, city: true }, take: 10 }),
-      prisma.event.findMany({ where: { AND: [upcoming, match.event] }, select: { id: true, title: true, venueName: true, startAt: true, imageUrl: true, city: true }, orderBy: { startAt: 'asc' }, take: 10 }),
+      prisma.event.findMany({ where: { AND: [upcoming, match.event, { status: 'LIVE' }] }, select: { id: true, title: true, venueName: true, startAt: true, imageUrl: true, city: true }, orderBy: { startAt: 'asc' }, take: 10 }),
       prisma.photoSpot.findMany({ where: match.photoSpot, select: { id: true, name: true, bestTime: true, officialPhoto: true, city: true }, take: 10 }),
       prisma.accommodation.findMany({ where: match.stay, select: { id: true, name: true, type: true, priceRange: true, city: true, media: true, nightlyPrice: true }, take: 10 })
     ])

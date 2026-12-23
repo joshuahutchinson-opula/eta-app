@@ -121,7 +121,7 @@ export async function runEventReminders(now = new Date()): Promise<number> {
   let sent = 0
   for (const ev of events) {
     const saved = await prisma.saved.findMany({ where: { kind: 'EVENT', refId: ev.id }, select: { userId: true } })
-    const userIds = new Set([...saved, ...ev.interests, ...ev.tickets].map(r => r.userId))
+    const userIds = new Set([...saved, ...ev.interests, ...ev.tickets].map(r => r.userId).filter((id): id is string => Boolean(id)))
     const time = ev.startAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: TZ })
     for (const userId of Array.from(userIds)) {
       if (await notifyUser(userId, 'events', `event:${ev.id}:soon`, { title: `${ev.title} starts at ${time}`, body: ev.venueName, url: `/events/${ev.id}` })) sent++

@@ -23,12 +23,19 @@ export async function GET(request: Request) {
     prisma.supportCase.findMany({ where: { closedAt: null }, orderBy: { createdAt: 'asc' }, take: 100 }),
     prisma.adminAction.findMany({ where: { status: 'PENDING' }, orderBy: { createdAt: 'asc' } }),
   ])
+  // Spec 5: events waiting to be checked, and early payout requests.
+  const [events, earlyPayouts] = await Promise.all([
+    prisma.event.findMany({ where: { status: 'IN_REVIEW' }, orderBy: { submittedAt: 'asc' }, select: { id: true, title: true, promoterName: true, startAt: true, submittedAt: true, vendorId: true } }),
+    prisma.earlyPayout.findMany({ where: { status: 'REQUESTED' }, orderBy: { createdAt: 'asc' }, include: { event: { select: { title: true, startAt: true } } } }),
+  ])
   const apps = await Promise.all(applications.map(async a => ({ ...a, missing: await approvalMissing(a.id) })))
   return NextResponse.json({
     targets,
     secondAdmin: pending.map(p => ({ ...p, mine: p.adminId === auth.user.id })),
     applications: apps,
     content: changes,
+    events,
+    earlyPayouts,
     fraud: { accounts: fraudUsers, businesses: fraudBusinesses, alerts: fraudAlerts },
     reports,
     support: cases,

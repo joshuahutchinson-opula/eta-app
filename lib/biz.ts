@@ -209,7 +209,8 @@ export async function removeBusiness(vendorId: string, reason: string): Promise<
       where: { status: { in: ['CONFIRMED', 'PENDING'] }, date: { gt: now }, vendorId },
       select: { id: true, userId: true, totalPrice: true, status: true, transactions: { where: { type: 'PAYMENT', status: 'COMPLETED' }, select: { amount: true } } },
     }),
-    prisma.ticket.findMany({ where: { status: 'CONFIRMED', event: { vendorId, startAt: { gt: now } } }, select: { id: true, userId: true, totalPrice: true, event: { select: { title: true } } } }),
+    // Older tickets (before ticket types); newer ones go through cancelEvent below.
+    prisma.ticket.findMany({ where: { status: 'CONFIRMED', typeId: null, userId: { not: null }, event: { vendorId, startAt: { gt: now } } }, select: { id: true, userId: true, totalPrice: true, event: { select: { title: true } } } }),
   ])
   const name = (await prisma.vendor.findUniqueOrThrow({ where: { id: vendorId }, select: { name: true } })).name
   await prisma.$transaction(async tx => {
@@ -225,13 +226,16 @@ export async function removeBusiness(vendorId: string, reason: string): Promise<
     for (const t of tickets) {
       const done = await tx.ticket.updateMany({ where: { id: t.id, status: 'CONFIRMED' }, data: { status: 'CANCELLED', cancelledAt: now, refundAmount: t.totalPrice } })
       if (done.count && t.totalPrice > 0) {
-        await tx.user.update({ where: { id: t.userId }, data: { walletBalance: { increment: t.totalPrice } } })
-        await tx.transaction.create({ data: { userId: t.userId, vendorId, amount: t.totalPrice, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${t.event.title} (cancelled)` } })
+        await tx.user.update({ where: { id: t.userId! }, data: { walletBalance: { increment: t.totalPrice } } })
+        await tx.transaction.create({ data: { userId: t.userId!, vendorId, amount: t.totalPrice, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${t.event.title} (cancelled)` } })
       }
     }
     await tx.vendor.update({ where: { id: vendorId }, data: { state: 'REMOVED', stateReason: reason, stateChangedAt: now, removedAt: now, live: false, open: false } })
   })
-  return { refundedBookings: bookings.length, refundedTickets: tickets.length }
+  // Their future events are cancelled, every ticket refunded in full (Spec 5).
+  const { cancelFutureEvents } = await import('@/lib/promoter')
+  const events = await cancelFutureEvents(vendorId, now)
+  return { refundedBookings: bookings.length, refundedTickets: tickets.length + events.refunded }
 }
 
 // ── Bank details ─────────────────────────────────────────────────────────

@@ -252,9 +252,12 @@ export default function TodayScreen({ params }: { params: { id: string } }) {
         <section style={{ marginBottom: 16 }}>
           <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 8 }}>Events tonight</h2>
           {today.events.map(e => (
-            <div key={e.id} className="card" style={{ padding: 12, marginBottom: 6 }}>
-              <strong>{e.title}</strong> · {clock(e.startAt)}<br />
-              <span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>{e.sold} sold · {e.checkedIn} checked in</span>
+            <div key={e.id} className="card" style={{ padding: 12, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <span>
+                <strong>{e.title}</strong> · {clock(e.startAt)}<br />
+                <span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>{e.sold} sold · {e.checkedIn} checked in</span>
+              </span>
+              {can('door') && <Link className="btn btn-primary" href={`/biz/${params.id}/events/${e.id}/door`}>Door mode</Link>}
             </div>
           ))}
         </section>
@@ -275,6 +278,7 @@ export default function TodayScreen({ params }: { params: { id: string } }) {
 
       <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 20 }}>
         {can('edit_listing') && <Link className="btn" href={`/biz/${params.id}/listing`}>Listing</Link>}
+        {(can('edit_listing') || can('door')) && <Link className="btn" href={`/biz/${params.id}/events`}>Events</Link>}
         {can('owner') && <Link className="btn" href={`/biz/${params.id}/team`}>Team, bank and agreement</Link>}
       </nav>
     </main>

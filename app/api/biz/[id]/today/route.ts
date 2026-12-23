@@ -32,7 +32,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
     prisma.booking.findMany({ where: { vendorId: params.id, status: { in: ['PENDING', 'REQUESTED'] }, acceptedAt: null }, orderBy: { date: 'asc' }, take: 50, include: who }),
     prisma.booking.findMany({ where: { vendorId: params.id, status: { in: ['CONFIRMED', 'COMPLETED', 'NO_SHOW'] }, date: { gte: start, lte: end } }, orderBy: [{ date: 'asc' }, { time: 'asc' }], include: who }),
     v.businessTypes.includes('PROMOTER')
-      ? prisma.event.findMany({ where: { vendorId: params.id, startAt: { gte: start, lte: end } }, select: { id: true, title: true, startAt: true, _count: { select: { tickets: true } } } })
+      ? prisma.event.findMany({ where: { vendorId: params.id, status: 'LIVE', startAt: { gte: start, lte: end } }, select: { id: true, title: true, startAt: true, _count: { select: { tickets: { where: { status: { in: ['CONFIRMED', 'USED'] } } } } } } })
       : Promise.resolve([]),
   ])
   const checkedIn = events.length ? await prisma.ticket.groupBy({ by: ['eventId'], where: { eventId: { in: events.map(e => e.id) }, status: 'USED' }, _count: true }) : []

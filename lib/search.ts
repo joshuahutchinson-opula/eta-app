@@ -39,7 +39,7 @@ async function fallbackSimilar(table: Table, q: string, limit: number): Promise<
     : table === 'Accommodation' ? await prisma.accommodation.findMany({ select: { id: true, name: true } })
     : table === 'PhotoSpot' ? await prisma.photoSpot.findMany({ select: { id: true, name: true } })
     : table === 'MenuItem' ? await prisma.menuItem.findMany({ where: { available: true }, select: { id: true, name: true } })
-    : (await prisma.event.findMany({ where: { startAt: { gte: new Date(Date.now() - 6 * 3600000) } }, select: { id: true, title: true } })).map(e => ({ id: e.id, name: e.title }))
+    : (await prisma.event.findMany({ where: { status: 'LIVE', startAt: { gte: new Date(Date.now() - 6 * 3600000) } }, select: { id: true, title: true } })).map(e => ({ id: e.id, name: e.title }))
   return rows
     .map(r => ({ id: r.id, score: bestWordScore(q, r.name) }))
     .filter(r => r.score >= 0.7)

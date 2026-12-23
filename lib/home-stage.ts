@@ -70,7 +70,7 @@ export async function countdownExtras(input: { cities: CityCode[]; start: string
   const lifetime = input.userId ? (await prisma.user.findUnique({ where: { id: input.userId }, select: { lifetimePoints: true } }))?.lifetimePoints ?? 0 : 0
   const [events, ahead, gift] = await Promise.all([
     prisma.event.findMany({
-      where: { city: { in: input.cities }, startAt: { gte: from, lt: to } },
+      where: { city: { in: input.cities }, status: 'LIVE', startAt: { gte: from, lt: to } },
       orderBy: { startAt: 'asc' },
       take: 12,
       select: { id: true, title: true, venueName: true, startAt: true, imageUrl: true, isFree: true, price: true, city: true, vendor: { select: { images: true } } }

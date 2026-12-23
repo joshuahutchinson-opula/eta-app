@@ -12,12 +12,12 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response
   try {
     const tickets = await prisma.ticket.findMany({
-      where: { userId: auth.user.id },
+      where: { userId: auth.user.id, status: { notIn: ['RELEASED'] } },
       orderBy: { createdAt: 'desc' },
-      include: { event: { select: { id: true, title: true, venueName: true, startAt: true, endAt: true, imageUrl: true, lat: true, lng: true, city: true, adultOnly: true } } }
+      include: { type: { select: { name: true } }, event: { select: { id: true, title: true, venueName: true, startAt: true, endAt: true, imageUrl: true, lat: true, lng: true, city: true, adultOnly: true } } }
     })
     const holder = await prisma.user.findUnique({ where: { id: auth.user.id }, select: { idVerifiedAt: true, idPhotoUrl: true } })
-    return NextResponse.json(tickets.map(t => ({
+    return NextResponse.json(tickets.map(({ qrSecret: _secret, ...t }) => ({
       ...t,
       verified18: Boolean(t.event.adultOnly && holder?.idVerifiedAt),
       verifiedPhotoUrl: t.event.adultOnly && holder?.idVerifiedAt ? holder.idPhotoUrl : null,
