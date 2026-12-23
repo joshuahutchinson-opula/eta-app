@@ -3,12 +3,14 @@
 // stay's cancellation tier (lib/cancellation.ts), goes back to the ETA
 // Wallet (placeholder payments) as a REFUND transaction, and the booking
 // becomes CANCELLED. A booked crew trip is cancelled with it.
+import { refundWallet } from '@/lib/wallet-pay'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
 import { parseTier, refundAmount, refundShare } from '@/lib/cancellation'
 import { notifyUser } from '@/lib/notify'
 import { formatMoney } from '@/lib/money'
+import { asRule, cancelBooking, cancelRefundCents, refundShare as refundShare3, RULE_LINE } from '@/lib/booking'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,6 +43,11 @@ export async function GET(request: Request, { params }: { params: { id: string }
   if (!auth.ok) return auth.response
   const b = await load(params.id, auth.user.id)
   if (!b) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  if (b.bookableId) {
+    // The one booking system (Spec 3): the booking's own rule, in one line.
+    const rule = asRule(b.rule)
+    return NextResponse.json({ rule, ruleLine: RULE_LINE[rule], paidCents: b.paidCents, refundCents: cancelRefundCents(b, 'GUEST'), share: b.paidCents ? refundShare3(rule, b.date) : 1, cancellable: ['PENDING', 'REQUESTED', 'CONFIRMED'].includes(b.status) })
+  }
   const tier = parseTier(b.experience?.cancellationTier ?? b.accommodation?.cancellationTier)
   const paid = await paidFor(b.id, auth.user.id)
   return NextResponse.json({ tier, paid, share: refundShare(tier, b.date), refund: refundAmount(tier, paid, b.date), cancellable: b.status === 'CONFIRMED' || b.status === 'PENDING' })
@@ -52,6 +59,12 @@ export async function POST(request: Request, { params }: { params: { id: string 
   try {
     const b = await load(params.id, auth.user.id)
     if (!b) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (b.bookableId) {
+      const r = await cancelBooking(b.id, 'GUEST', { userId: auth.user.id })
+      if (r.already) return NextResponse.json({ error: 'This booking can’t be cancelled' }, { status: 409 })
+      const user = await prisma.user.findUnique({ where: { id: auth.user.id }, select: { walletBalance: true } })
+      return NextResponse.json({ refund: r.refundCents / 100, refundCents: r.refundCents, walletBalance: user?.walletBalance ?? null })
+    }
     if (b.status !== 'CONFIRMED' && b.status !== 'PENDING') return NextResponse.json({ error: 'This booking can’t be cancelled' }, { status: 409 })
     const tier = parseTier(b.experience?.cancellationTier ?? b.accommodation?.cancellationTier)
     const paidMap = await paidByUser(b.id)
@@ -65,9 +78,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
       if (b.trip) await tx.trip.update({ where: { id: b.trip.id }, data: { status: 'CANCELLED' } })
       let refundTransactionId: string | null = null
       for (const r of refunds) {
-        await tx.user.update({ where: { id: r.userId }, data: { walletBalance: { increment: r.refund } } })
-        const row = await tx.transaction.create({ data: { userId: r.userId, bookingId: b.id, amount: r.refund, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${title}` } })
-        if (r.userId === auth.user.id) refundTransactionId = row.id
+        const row = await refundWallet(tx, { userId: r.userId, cents: Math.round(r.refund * 100), bookingId: b.id, description: `Refund · ${title}` })
+        if (r.userId === auth.user.id) refundTransactionId = row?.id ?? null
       }
       const user = await tx.user.findUnique({ where: { id: auth.user.id }, select: { walletBalance: true } })
       return { refund, refundTransactionId, walletBalance: user?.walletBalance ?? null }

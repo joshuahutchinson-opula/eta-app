@@ -11,13 +11,12 @@ import { id, parseBody, z } from '@/lib/validate'
 export const dynamic = 'force-dynamic'
 
 async function people(userId: string) {
-  const [travel, crews, current] = await Promise.all([
-    prisma.travelTrip.findMany({ where: { OR: [{ ownerId: userId }, { members: { some: { userId } } }] }, select: { ownerId: true, members: { select: { userId: true } } } }),
-    prisma.trip.findMany({ where: { OR: [{ ownerId: userId }, { members: { some: { userId } } }] }, select: { ownerId: true, members: { select: { userId: true } } } }),
+  const [travel, current] = await Promise.all([
+    prisma.trip.findMany({ where: { members: { some: { userId, status: { notIn: ['left', 'removed'] } } } }, select: { ownerId: true, members: { where: { status: { notIn: ['left', 'removed'] } }, select: { userId: true } } } }),
     prisma.closeFriend.findMany({ where: { ownerId: userId }, select: { friendId: true } })
   ])
   const ids = new Set<string>()
-  for (const t of [...travel, ...crews]) {
+  for (const t of travel) {
     if (t.ownerId) ids.add(t.ownerId)
     for (const m of t.members) if (m.userId) ids.add(m.userId)
   }

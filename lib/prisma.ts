@@ -16,10 +16,44 @@ function isRetryable(err: unknown): boolean {
   )
 }
 
+// Guest-facing list queries (made inside withViewer(), lib/adult.ts) only
+// ever see businesses that are LIVE (Spec 7), and events whose business is
+// live. 18+ rows (Vendor.adultOnly, Event.adultOnly) are also left out for
+// anyone not confirmed as an adult. Outside withViewer (jobs, the business
+// app, admin) nothing changes.
+function viewerCtx() {
+  // Loaded lazily: node:async_hooks only exists on the server.
+  const store = (globalThis as { __etaViewerStore?: { getStore(): { access: string } | undefined } }).__etaViewerStore
+  return store?.getStore()
+}
+function guestFilter(args: { where?: object } | undefined, model: 'vendor' | 'event') {
+  const ctx = viewerCtx()
+  if (!ctx) return args
+  const live = model === 'vendor' ? { state: 'LIVE' } : { OR: [{ vendorId: null }, { vendor: { state: 'LIVE' } }] }
+  const and: object[] = [args?.where ?? {}, live]
+  if (ctx.access !== 'adult') and.push({ adultOnly: false })
+  return { ...(args ?? {}), where: { AND: and } }
+}
+const hideAdult = (args: { where?: object } | undefined) => guestFilter(args, 'vendor')
+const hideEvent = (args: { where?: object } | undefined) => guestFilter(args, 'event')
+
 function createClient() {
   // The Railway database proxy drops connections intermittently; ride out
   // short blips instead of failing the whole page render.
   return new PrismaClient().$extends({
+    query: {
+      vendor: {
+        findMany: ({ args, query }) => query(hideAdult(args) as typeof args),
+        findFirst: ({ args, query }) => query(hideAdult(args) as typeof args),
+        count: ({ args, query }) => query(hideAdult(args) as typeof args),
+      },
+      event: {
+        findMany: ({ args, query }) => query(hideEvent(args) as typeof args),
+        findFirst: ({ args, query }) => query(hideEvent(args) as typeof args),
+        count: ({ args, query }) => query(hideEvent(args) as typeof args),
+      },
+    },
+  }).$extends({
     query: {
       async $allOperations({ args, query }) {
         for (let attempt = 0; ; attempt++) {

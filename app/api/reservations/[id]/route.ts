@@ -1,13 +1,13 @@
-// PATCH { status: 'CONFIRMED' | 'DECLINED', note? } — the vendor answers a
-// reservation request. For the vendor app: the caller must own the vendor
-// (VENDOR role) or be an ADMIN. The traveler sees the new status in My
-// Bookings and gets an inbox notification.
-// DELETE — the traveler withdraws their own pending request.
+// /api/reservations/:id — a table booking (Spec 3).
+// PATCH { status: 'CONFIRMED' | 'DECLINED' } — the vendor's Accept or Decline
+//        (team members with the bookings permission).
+// DELETE — the guest cancels (free bookings: any time, no charge).
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { canActForVendor, requireUser } from '@/lib/auth-server'
-import { notifyUser } from '@/lib/notify'
 import { parseBody, text, z } from '@/lib/validate'
+import { BookingError, cancelBooking } from '@/lib/booking'
+import { moveBooking, VendorBookingError } from '@/lib/vendor-bookings'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,21 +19,12 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response
   try {
-    const row = await prisma.reservationRequest.findUnique({ where: { id: params.id }, include: { vendor: { select: { id: true, name: true } } } })
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    if (!(await canActForVendor(auth.user, row.vendorId))) return NextResponse.json({ error: 'Only the vendor or an ETA admin can do that' }, { status: 403 })
-    const updated = await prisma.reservationRequest.update({
-      where: { id: row.id },
-      data: { status: parsed.data.status, vendorNote: parsed.data.note || null, respondedAt: new Date() }
-    })
-    const when = row.date.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Jamaica' })
-    await notifyUser(row.userId, 'bookings', `reservation:${row.id}:${parsed.data.status}`, {
-      title: parsed.data.status === 'CONFIRMED' ? `${row.vendor.name} accepted your reservation` : `${row.vendor.name} can’t take your reservation`,
-      body: `${when} · ${row.partySize} people${parsed.data.note ? ` · “${parsed.data.note}”` : ''}`,
-      url: '/bookings'
-    }).catch(err => console.error('Reservation notification failed:', err))
-    return NextResponse.json(updated)
+    const row = await prisma.booking.findUnique({ where: { id: params.id }, select: { vendorId: true } })
+    if (!row?.vendorId) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (!(await canActForVendor(auth.user, row.vendorId, 'bookings'))) return NextResponse.json({ error: 'Only the vendor can do that' }, { status: 403 })
+    return NextResponse.json(await moveBooking(row.vendorId, params.id, parsed.data.status === 'CONFIRMED' ? 'confirm' : 'decline', { note: parsed.data.note ?? null }))
   } catch (error) {
+    if (error instanceof VendorBookingError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error('Error updating reservation:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
@@ -43,11 +34,11 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   const auth = await requireUser(request)
   if (!auth.ok) return auth.response
   try {
-    const deleted = await prisma.reservationRequest.deleteMany({ where: { id: params.id, userId: auth.user.id, status: 'REQUESTED' } })
-    if (deleted.count === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    return NextResponse.json({ ok: true })
+    const r = await cancelBooking(params.id, 'GUEST', { userId: auth.user.id })
+    return NextResponse.json({ ok: true, refundCents: r.refundCents })
   } catch (error) {
-    console.error('Error withdrawing reservation:', error)
+    if (error instanceof BookingError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status })
+    console.error('Error cancelling reservation:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

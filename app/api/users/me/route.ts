@@ -5,14 +5,15 @@
 //          instagramHandle?, whatsappNumber?, notifyWhatsapp?,
 //          tripStart?, tripEnd? (YYYY-MM-DD, Jamaica days),
 //          stayName?, stayCity?, stayAccommodationId?, stayLat?, stayLng?,
-//          travelerType? ("LOCAL" | "VISITOR"),
+//          travelerType? ("LOCAL" | "VISITOR"), currency? ("USD" | "JMD"),
 //          cruisePort?, cruiseDay?, cruiseAllAboardAt? (lib/stage.ts) } → updated user.
-// DELETE { confirm: "DELETE" } → delete the account: personal data is
-//          removed or anonymised (see lib/account.ts) and every session ends.
+// DELETE { confirm: "DELETE" } → close the account (Spec 6, lib/account.ts):
+//          needs X-Step-Up: close_account. Same as POST /api/account/close.
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { publicUser, requireUser } from '@/lib/auth-server'
-import { deleteAccount } from '@/lib/account'
+import { AccountError, closeAccount } from '@/lib/account'
+import { requireStepUp } from '@/lib/step-up'
 import { dateOnly, httpsUrl, parseBody, text, z } from '@/lib/validate'
 import { CITY_CODES } from '@/lib/regions'
 import { normalizeHandle } from '@/lib/instagram'
@@ -22,7 +23,7 @@ import { createTrip, updateTrip } from '@/lib/travel-trips'
 
 /** The current (upcoming or on) trip gets the new dates; without one, a new trip. */
 async function bridgeTrip(userId: string, t: { start: string; end: string; city: string; stayName?: string | null }) {
-  const current = await prisma.travelTrip.findFirst({ where: { ownerId: userId, status: { in: ['UPCOMING', 'ACTIVE'] } }, orderBy: { startDate: 'asc' }, select: { id: true } })
+  const current = await prisma.trip.findFirst({ where: { state: { in: ['UPCOMING', 'ACTIVE'] }, members: { some: { userId, isOwner: true } } }, orderBy: { startDay: 'asc' }, select: { id: true } })
   if (current) await updateTrip(userId, current.id, { start: t.start, end: t.end, ...(t.stayName !== undefined ? { stayName: t.stayName } : {}) })
   else await createTrip(userId, { city: t.city, start: t.start, end: t.end, stayName: t.stayName ?? null })
 }
@@ -82,6 +83,8 @@ const schema = z.object({
   stayLat: z.number().finite().min(-90).max(90).nullable(),
   stayLng: z.number().finite().min(-180).max(180).nullable(),
   travelerType: z.enum(['LOCAL', 'VISITOR']).nullable(),
+  // The currency the app shows (Spec 1). Defaults to JMD for locals.
+  currency: z.enum(['USD', 'JMD']),
   cruisePort: z.enum(['OCHO_RIOS', 'FALMOUTH', 'MONTEGO_BAY']).nullable(),
   cruiseDay: dateOnly.nullable(),
   cruiseAllAboardAt: z.string().datetime().nullable()
@@ -112,8 +115,11 @@ export async function PUT(request: Request) {
       : null
     const sameTime = (a: Date | null | undefined, b: Date | null | undefined) => (a?.getTime() ?? null) === (b?.getTime() ?? null)
     const datesChanged = Boolean(before) && !((start === undefined || sameTime(start, before!.tripStart)) && (end === undefined || sameTime(end, before!.tripEnd)))
+    // Saying where they live sets the default currency, unless they pick one.
+    const currencyDefault = rest.currency === undefined && rest.travelerType ? { currency: rest.travelerType === 'LOCAL' ? 'JMD' : 'USD' } : {}
     const data = {
       ...rest,
+      ...currencyDefault,
       ...(start !== undefined ? { tripStart: start } : {}),
       ...(end !== undefined ? { tripEnd: end } : {}),
       ...(stayCity !== undefined ? { stayCity: stayCity as never } : {}),
@@ -140,10 +146,12 @@ export async function DELETE(request: Request) {
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, z.object({ confirm: z.literal('DELETE') }))
   if (!parsed.ok) return NextResponse.json({ error: 'Confirm by sending { confirm: "DELETE" }' }, { status: 400 })
+  const step = requireStepUp(request, auth.user.id, 'close_account')
+  if (step) return step
   try {
-    await deleteAccount(auth.user.id)
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true, ...(await closeAccount(auth.user.id)) })
   } catch (error) {
+    if (error instanceof AccountError) return NextResponse.json({ error: error.message, code: error.code }, { status: 409 })
     console.error('Account deletion failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }

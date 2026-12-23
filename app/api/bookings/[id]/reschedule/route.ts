@@ -11,6 +11,7 @@ import { jamaicaDateTime } from '@/lib/pricing'
 import { assertSlotAvailable, SlotError } from '@/lib/slots'
 import { notifyUser } from '@/lib/notify'
 import { dateOnly, hhmm, parseBody, z } from '@/lib/validate'
+import { BookingError, changeBooking } from '@/lib/booking'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,12 +20,21 @@ class MoveError extends Error {}
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   const auth = await requireUser(request)
   if (!auth.ok) return auth.response
-  const parsed = await parseBody(request, z.object({ date: dateOnly, time: hhmm.nullable().optional() }))
+  const parsed = await parseBody(request, z.object({ date: dateOnly, time: hhmm.nullable().optional(), partySize: z.number().int().min(1).max(60).optional() }))
   if (!parsed.ok) return parsed.response
   const { date, time } = parsed.data
   try {
     const b = await prisma.booking.findUnique({ where: { id: params.id }, include: { experience: { select: { id: true, name: true, cancellationTier: true, startTimes: true } }, trip: { select: { id: true } } } })
     if (!b || b.userId !== auth.user.id) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (b.bookableId) {
+      // The one booking system: free while a full refund applies, only into a free place.
+      try {
+        return NextResponse.json(await changeBooking(auth.user.id, b.id, { day: date, ...(time ? { time } : {}), ...(parsed.data.partySize ? { partySize: parsed.data.partySize } : {}) }))
+      } catch (e) {
+        if (e instanceof BookingError) return NextResponse.json({ error: e.message, code: e.code, ...e.extra }, { status: e.status })
+        throw e
+      }
+    }
     if (b.status !== 'CONFIRMED' && b.status !== 'PENDING') return NextResponse.json({ error: 'This booking can’t be moved' }, { status: 409 })
     if (!b.experience || b.accommodationId) return NextResponse.json({ error: 'Only experience bookings can be moved here' }, { status: 409 })
     if (!canReschedule(parseTier(b.experience.cancellationTier), b.date)) return NextResponse.json({ error: 'It’s too close to the start to move this booking — check the cancellation policy' }, { status: 409 })

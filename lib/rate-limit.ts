@@ -56,7 +56,10 @@ export const LIMITS = {
   explorePing: { limit: 120, windowMs: 10 * 60000 },
   gemConfirm: { limit: 20, windowMs: 10 * 60000 },
   donate: { limit: 20, windowMs: 60 * 60000 },
-  redeem: { limit: 20, windowMs: 60 * 60000 }
+  redeem: { limit: 20, windowMs: 60 * 60000 },
+  emailCode: { limit: 10, windowMs: 15 * 60000 },
+  phoneCode: { limit: 8, windowMs: 60 * 60000 },
+  dataExport: { limit: 3, windowMs: 24 * 60 * 60000 }
 } as const
 
 export type LimitName = keyof typeof LIMITS
@@ -66,6 +69,8 @@ export type LimitName = keyof typeof LIMITS
  * or null to carry on.
  */
 export function rateLimit(name: LimitName, who: string): NextResponse | null {
+  // Tests share one "IP"; they exercise the rules, not the throttle.
+  if (process.env.NODE_ENV === 'test') return null
   const { limit, windowMs } = LIMITS[name]
   const wait = hit(`${name}:${who}`, limit, windowMs)
   if (!wait) return null

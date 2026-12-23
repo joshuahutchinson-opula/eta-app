@@ -11,7 +11,7 @@ import { id, parseBody, z } from '@/lib/validate'
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
-  const auth = await requireUser(request, { message: 'Log in to redeem rewards' })
+  const auth = await requireUser(request, { phone: true, notPaused: true, message: 'Log in to redeem rewards' })
   if (!auth.ok) return auth.response
   const limited = rateLimit('redeem', auth.user.id)
   if (limited) return limited

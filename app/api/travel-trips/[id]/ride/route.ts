@@ -15,7 +15,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
   try {
     const trip = await tripFor(auth.user.id, params.id)
     const booking = await prisma.booking.findFirst({
-      where: { userId: auth.user.id, status: 'CONFIRMED', transferServiceId: { not: null }, date: { gte: new Date(trip.startDate.getTime() - 86400000), lt: new Date(trip.startDate.getTime() + 2 * 86400000) } },
+      where: { userId: auth.user.id, status: 'CONFIRMED', transferServiceId: { not: null }, date: { gte: new Date(Date.parse(`${trip.startDay}T05:00:00Z`) - 86400000), lt: new Date(Date.parse(`${trip.startDay}T05:00:00Z`) + 2 * 86400000) } },
       orderBy: { date: 'asc' },
       include: { transferService: true, vendor: { select: { name: true, phone: true, whatsapp: true } } }
     })

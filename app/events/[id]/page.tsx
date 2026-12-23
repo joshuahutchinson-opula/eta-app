@@ -1,7 +1,8 @@
 // app/events/[id]/page.tsx — one promoter event. The hero is the promo
 // media to swipe through (videos first, then photos; components/events/
 // PromoMedia). Buy Ticket in the app (or through the promoter's link when
-// the event doesn't sell tickets on ETA); free events get Free Entry · RSVP
+// the event doesn't sell tickets on ETA; components/events/TicketSheet:
+// ticket types, a 10-minute hold, one tap to pay); free events get Free Entry · RSVP
 // instead. One Add To Calendar button opens the calendar picker. Opened
 // from an invite link (?inv=) the page says who invited them; ?buy=1 opens
 // the ticket sheet straight away (Experiences' Buy Ticket).
@@ -16,7 +17,7 @@ import ErrorState from '@/components/ErrorState'
 import BackButton from '@/components/BackButton'
 import ComingSoon from '@/components/ComingSoon'
 import { useFlags } from '@/lib/flags-client'
-import BookingSheet, { type BookingDetails, type BookingResult } from '@/components/BookingSheet'
+import TicketSheet from '@/components/events/TicketSheet'
 import AddToCalendar from '@/components/AddToCalendar'
 import Img from '@/components/Img'
 import PromoMedia, { promoItems } from '@/components/events/PromoMedia'
@@ -30,7 +31,6 @@ import { readSaved, toggleSaved } from '@/lib/saved'
 import { directionsUrl } from '@/lib/calendar'
 import { hapticSaved, triggerHaptic } from '@/lib/haptics'
 import { useEventFormat, type EventItem } from '@/lib/events'
-import { MAX_TICKETS } from '@/lib/ticket-limits'
 import dynamic from 'next/dynamic'
 
 const EtaMap = dynamic(() => import('@/components/map/EtaMap'), { ssr: false })
@@ -110,12 +110,6 @@ export default function EventDetailPage() {
     if (event.inAppTickets && !event.isFree && flags.paymentsLive) setTicketsOpen(true)
   }, [state, event, id, flags.paymentsLive])
 
-  const buyTickets = async (details: BookingDetails): Promise<BookingResult> => {
-    const r = await apiJson<{ transactionId: string | null; walletBalance: number | null }>(`/api/events/${id}/tickets`, { method: 'POST', body: { quantity: details.partySize } })
-    load()
-    return { transactionId: r.transactionId, walletBalance: r.walletBalance }
-  }
-
   if (state === 'loading') {
     return (
       <main style={{ minHeight: '100dvh', background: 'var(--system-bg)' }}>
@@ -181,8 +175,8 @@ export default function EventDetailPage() {
             <Icon name={event.interested ? 'check' : 'ticket'} size={16} /> {event.interested ? t('m.ev.going') : t('m.ev.freeRsvp')}
           </button>
         ) : inApp ? (
-          <button className="btn btn-primary" style={{ width: '100%', marginBottom: '10px' }} onClick={() => { triggerHaptic('medium'); setTicketsOpen(true) }} disabled={soldOut}>
-            <Icon name="ticket" size={16} /> {soldOut ? t('m.events.soldOut') : t('m.ev.buyTicket')}{!soldOut && unit ? <>&nbsp;·&nbsp;<Price usd={unit} /></> : null}
+          <button className="btn btn-primary" style={{ width: '100%', marginBottom: '10px' }} onClick={() => { triggerHaptic('medium'); setTicketsOpen(true) }}>
+            <Icon name="ticket" size={16} /> {soldOut ? 'Sold out · Join the waitlist' : t('m.ev.buyTicket')}{!soldOut && unit ? <>&nbsp;·&nbsp;<Price usd={unit} /></> : null}
           </button>
         ) : event.ticketUrl ? (
           <a className="btn btn-primary" href={event.ticketUrl} target="_blank" rel="noopener noreferrer" style={{ width: '100%', marginBottom: '10px', textDecoration: 'none' }} onClick={() => triggerHaptic('medium')}>
@@ -270,7 +264,7 @@ export default function EventDetailPage() {
             <Icon name="ticket" size={16} /> {t('m.soon')}
           </button>
         ) : inApp ? (
-          <button className="btn btn-primary" onClick={() => setTicketsOpen(true)} disabled={soldOut} style={{ flex: 1 }}>
+          <button className="btn btn-primary" onClick={() => setTicketsOpen(true)} style={{ flex: 1 }}>
             <Icon name="ticket" size={16} /> {soldOut ? t('m.events.soldOut') : t('m.ev.buyTicket')}
           </button>
         ) : event.ticketUrl ? (
@@ -280,19 +274,7 @@ export default function EventDetailPage() {
         ) : null}
       </div>
 
-      {inApp && (
-        <BookingSheet
-          open={ticketsOpen}
-          onClose={() => setTicketsOpen(false)}
-          title={event.title}
-          unitPrice={unit ?? 0}
-          maxPartySize={Math.min(MAX_TICKETS, event.ticketsLeft ?? MAX_TICKETS)}
-          cancellationTier="standard"
-          fixedWhen={{ date: new Date(event.startAt).toLocaleDateString('en-CA', { timeZone: 'America/Jamaica' }), label: range(event.startAt, event.endAt) }}
-          onConfirm={buyTickets}
-          onDone={() => setTicketsOpen(false)}
-        />
-      )}
+      {inApp && <TicketSheet eventId={event.id} open={ticketsOpen} onClose={() => setTicketsOpen(false)} onChanged={load} />}
     </main>
   )
 }

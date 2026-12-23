@@ -1,0 +1,16 @@
+{
+  "id": "/biz",
+  "name": "ETA Business",
+  "short_name": "ETA Business",
+  "description": "Get paid, run bookings and the door for your business on ETA.",
+  "start_url": "/biz",
+  "scope": "/biz",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0F0E0C",
+  "background_color": "#0F0E0C",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

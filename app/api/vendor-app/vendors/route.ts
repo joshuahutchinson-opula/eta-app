@@ -48,7 +48,7 @@ export async function GET(request: Request) {
   if (auth.user.role !== 'ADMIN' && auth.user.role !== 'VENDOR') return NextResponse.json({ error: 'Only vendors or ETA admins can do that', code: 'FORBIDDEN' }, { status: 403 })
   try {
     const vendors = await prisma.vendor.findMany({
-      where: { isMock: false, ...(auth.user.role === 'ADMIN' ? {} : { ownerId: auth.user.id }) },
+      where: { isMock: false, ...(auth.user.role === 'ADMIN' ? {} : { members: { some: { userId: auth.user.id, removedAt: null } } }) },
       orderBy: { name: 'asc' },
       select: { id: true, name: true, category: true, city: true, neighborhood: true, images: true, ownerId: true, owner: { select: { email: true, name: true } }, qrCard: { select: { token: true, issuedAt: true } } }
     })

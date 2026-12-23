@@ -1,5 +1,12 @@
-// lib/experience-generator.ts — builds multi-stop experience options from the
-// real vendors and photo spots at request time.
+// lib/experience-generator.ts — smart packages: builds multi-stop options
+// from the real vendors and photo spots at request time. They replace Plan
+// My Day.
+//
+// Labels drive packages (Spec 7): only businesses with labels are put in
+// them; a business fills a stop through any of its labels (a beach bar that
+// is also street food and nightlife) but appears once per package; its best
+// times of day and how long a visit takes shape where it goes. lib/packages.ts
+// books a package: one booking per bookable stop.
 //
 // Rule-based: survey answers (moods, time budget, crew, budget tier, occasion,
 // city, transport preference) turn into a score for every candidate stop; a
@@ -58,6 +65,10 @@ export interface GeneratedStop {
   plannedDuration: number
   /** "7:30 pm" — when you'd arrive if the route starts on time. */
   arrival: string
+  /** The same as 24-hour HH:MM (Jamaica), for booking the stop. */
+  time: string
+  /** The business's labels (vendors). */
+  labels: string[]
   transportModeToNext: TransportMode | null
   transportDurationToNext: number | null
 }
@@ -128,6 +139,28 @@ interface Candidate {
   outdoor: boolean
   /** Photo spots best at sunset / golden hour (a little after sunset is fine). */
   dusk: boolean
+  labels: string[]
+  /** morning | afternoon | evening | late; empty = any time it's open. */
+  bestTimes: string[]
+  visitMinutes: number | null
+}
+
+// What each label can stand in for in a package.
+const LABEL_CATEGORY: Record<string, Category> = {
+  street_food: 'FOOD', 'street food': 'FOOD', sit_down: 'FOOD', 'sit-down': 'FOOD', 'sit down': 'FOOD', cafe: 'FOOD', restaurant: 'FOOD', food: 'FOOD',
+  nightlife: 'DRINKS', bar: 'DRINKS', drinks: 'DRINKS', rum: 'DRINKS',
+  activity: 'ACTIVITY', tour: 'ACTIVITY', adventure: 'ACTIVITY', water: 'ACTIVITY',
+  craft: 'OTHER', market: 'OTHER', shopping: 'OTHER', culture: 'OTHER', art: 'OTHER',
+  beach: 'BEACH', wellness: 'WELLNESS', spa: 'WELLNESS', yoga: 'WELLNESS',
+}
+export const labelCategory = (label: string): Category | null => LABEL_CATEGORY[label.toLowerCase()] ?? null
+
+// A business's best times of day, in minutes from midnight (late runs past it).
+const BEST_TIME: Record<string, [number, number]> = { morning: [300, 720], afternoon: [720, 1020], evening: [1020, 1260], late: [1260, 1740] }
+export function inBestTime(bestTimes: string[], minute: number): boolean {
+  if (!bestTimes.length) return true
+  const m = ((minute % 1440) + 1440) % 1440
+  return bestTimes.some(b => { const w = BEST_TIME[b]; return w ? (m >= w[0] && m < w[1]) || (m + 1440 >= w[0] && m + 1440 < w[1]) : true })
 }
 
 /** Where a plan's clock stands: minutes from today's Jamaica midnight (past 1440 = tomorrow). */
@@ -168,6 +201,7 @@ function fitsAt(c: Candidate, at: number, clock: PlanClock): boolean {
   const minute = ((at % 1440) + 1440) % 1440
   if (c.type === 'vendor') {
     if (c.hours ? !openAt(c.hours, day, minute) : clock.night) return false
+    if (!inBestTime(c.bestTimes, minute)) return false
   }
   if (c.outdoor) {
     const lateOk = c.dusk ? 20 : 0
@@ -182,6 +216,7 @@ function travelEstimate(km: number, walk: boolean): number {
 }
 
 function stopMinutes(c: Candidate): number {
+  if (c.visitMinutes) return c.visitMinutes
   return DEFAULT_MINUTES[c.type === 'photospot' ? 'SPOT' : c.category ?? 'OTHER']
 }
 
@@ -212,6 +247,12 @@ function clockLabel(minutesFromMidnight: number): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
 }
 
+/** Minutes from midnight as 24-hour HH:MM, rounded to 5 minutes. */
+function hhmm(minutesFromMidnight: number): string {
+  const m = ((Math.round(minutesFromMidnight / 5) * 5) % 1440 + 1440) % 1440
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+}
+
 function jamaicaNowMinutes(): number {
   const parts = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: 'numeric', hour12: false, timeZone: 'America/Jamaica' }).formatToParts(new Date())
   const h = Number(parts.find(p => p.type === 'hour')?.value ?? 12) % 24
@@ -223,8 +264,9 @@ async function loadCandidates(input: GeneratorInput, profiles: MoodProfile[]) {
   const city = input.city ?? 'NEGRIL'
   const [vendors, spots] = await Promise.all([
     prisma.vendor.findMany({
-      where: { city, visibleInMarketplace: true, visibleOnMap: true, isTransport: false, category: { notIn: ['TRANSPORT', 'ACCOMMODATION'] } },
-      select: { id: true, name: true, category: true, description: true, neighborhood: true, images: true, lat: true, lng: true, priceRange: true, isPremium: true, localSpot: true, live: true, indoor: true, hours: true, marketTags: true, reviews: { select: { rating: true } } }
+      // A business without labels isn't put in packages (Spec 7); only live ones are.
+      where: { city, visibleInMarketplace: true, visibleOnMap: true, isTransport: false, state: 'LIVE', labels: { isEmpty: false }, category: { notIn: ['TRANSPORT', 'ACCOMMODATION'] } },
+      select: { id: true, name: true, category: true, description: true, neighborhood: true, images: true, lat: true, lng: true, priceRange: true, isPremium: true, localSpot: true, live: true, indoor: true, hours: true, marketTags: true, labels: true, bestTimes: true, visitMinutes: true, closedOn: true, reviews: { select: { rating: true } } }
     }),
     // Only spots with real media — the curated set, not placeholder rows.
     prisma.photoSpot.findMany({ where: { city, gallery: { isEmpty: false } }, select: { id: true, name: true, description: true, officialPhoto: true, bestTime: true, lat: true, lng: true } })
@@ -236,12 +278,18 @@ async function loadCandidates(input: GeneratorInput, profiles: MoodProfile[]) {
   const tierBias = profiles.reduce((b, p) => b + (p.tierBias ?? 0), 0) + (occasion.tier ?? 0)
 
   // Essentials are errands, not stops on a day out.
-  const outings = vendors.filter(v => !v.marketTags.some(tag => ESSENTIAL_TAGS.includes(tag)) && !ESSENTIAL_NAME.test(v.name))
+  const today = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10)
+  const outings = vendors.filter(v => !v.marketTags.some(tag => ESSENTIAL_TAGS.includes(tag)) && !ESSENTIAL_NAME.test(v.name) && v.closedOn !== today)
   const vendorCands: Candidate[] = outings.map(v => {
-    const cat = v.category as Category
-    let score = profiles.reduce((s, p) => s + (p.categories[cat] ?? 0), 0)
+    // Any of its labels can fill a stop: it counts as the one the guest's moods want most.
+    const cats = Array.from(new Set(v.labels.map(labelCategory).filter((c): c is Category => Boolean(c))))
+    const options = cats.length ? cats : [v.category as Category]
+    const fit = (c: Category) => profiles.reduce((s, p) => s + (p.categories[c] ?? 0), 0)
+    const cat = options.reduce((best, c) => (fit(c) > fit(best) ? c : best), options[0])
+    let score = fit(cat)
+    const labelText = v.labels.join(' ').toLowerCase()
     if (score === 0) score = 0.15 // off-mood places stay possible, just unlikely
-    const text = `${v.name} ${v.description}`.toLowerCase()
+    const text = `${v.name} ${v.description} ${labelText}`.toLowerCase()
     const hits = keywords.filter(k => text.includes(k)).length
     score *= 1 + Math.min(hits, 3) * 0.4
     const ratings = v.reviews.map(r => r.rating)
@@ -254,7 +302,7 @@ async function loadCandidates(input: GeneratorInput, profiles: MoodProfile[]) {
     if (tierBias < 0) score *= 1 + (2 - tier) * 0.3
     if (night && (cat === 'BEACH' || cat === 'WELLNESS' || cat === 'ACTIVITY')) score *= 0.2
     const outdoor = cat === 'BEACH' || (cat === 'ACTIVITY' && !v.indoor) || (!v.indoor && WATER_OUTDOOR.test(`${v.name} ${v.description}`))
-    return { type: 'vendor', id: v.id, name: v.name, category: cat, image: v.images[0] ?? null, neighborhood: v.neighborhood, lat: v.lat, lng: v.lng, tier, score, isPremium: v.isPremium, localSpot: v.localSpot, hours: parseHours(v.hours), outdoor, dusk: false }
+    return { type: 'vendor', id: v.id, name: v.name, category: cat, image: v.images[0] ?? null, neighborhood: v.neighborhood, lat: v.lat, lng: v.lng, tier, score, isPremium: v.isPremium, localSpot: v.localSpot, hours: parseHours(v.hours), outdoor, dusk: false, labels: v.labels, bestTimes: v.bestTimes, visitMinutes: v.visitMinutes }
   })
 
   const spotWeight = profiles.reduce((s, p) => s + p.spots, 0) / Math.max(1, profiles.length) * (occasion.spots ?? 1)
@@ -263,7 +311,7 @@ async function loadCandidates(input: GeneratorInput, profiles: MoodProfile[]) {
     let score = spotWeight
     if (spotTimes.length && spotTimes.includes(s.bestTime)) score *= 1.6
     if (night && !['Sunset', 'Golden Hour'].includes(s.bestTime)) score = 0
-    return { type: 'photospot', id: s.id, name: s.name, category: null, image: s.officialPhoto, neighborhood: null, lat: s.lat, lng: s.lng, tier: 1, score, isPremium: false, localSpot: false, hours: null, outdoor: true, dusk: ['Sunset', 'Golden Hour'].includes(s.bestTime) }
+    return { type: 'photospot', id: s.id, name: s.name, category: null, image: s.officialPhoto, neighborhood: null, lat: s.lat, lng: s.lng, tier: 1, score, isPremium: false, localSpot: false, hours: null, outdoor: true, dusk: ['Sunset', 'Golden Hour'].includes(s.bestTime), labels: [], bestTimes: [], visitMinutes: null }
   })
 
   // Budget: drop places above the tier cap, unless that leaves too few to route.
@@ -283,11 +331,11 @@ async function loadAnchor(input: GeneratorInput, pool: Candidate[]): Promise<Can
   if (inPool) return inPool
   // The traveler picked it, so it isn't ruled out by hours or daylight.
   if (a.type === 'vendor') {
-    const v = await prisma.vendor.findUnique({ where: { id: a.id }, select: { id: true, name: true, category: true, neighborhood: true, images: true, lat: true, lng: true, priceRange: true, isPremium: true, localSpot: true } })
-    return v ? { type: 'vendor', id: v.id, name: v.name, category: v.category as Category, image: v.images[0] ?? null, neighborhood: v.neighborhood, lat: v.lat, lng: v.lng, tier: priceTier(v.priceRange), score: 1, isPremium: v.isPremium, localSpot: v.localSpot, hours: null, outdoor: false, dusk: false } : null
+    const v = await prisma.vendor.findUnique({ where: { id: a.id }, select: { id: true, name: true, category: true, neighborhood: true, images: true, lat: true, lng: true, priceRange: true, isPremium: true, localSpot: true, labels: true, visitMinutes: true } })
+    return v ? { type: 'vendor', id: v.id, name: v.name, category: v.category as Category, image: v.images[0] ?? null, neighborhood: v.neighborhood, lat: v.lat, lng: v.lng, tier: priceTier(v.priceRange), score: 1, isPremium: v.isPremium, localSpot: v.localSpot, hours: null, outdoor: false, dusk: false, labels: v.labels, bestTimes: [], visitMinutes: v.visitMinutes } : null
   }
   const s = await prisma.photoSpot.findUnique({ where: { id: a.id }, select: { id: true, name: true, officialPhoto: true, lat: true, lng: true } })
-  return s ? { type: 'photospot', id: s.id, name: s.name, category: null, image: s.officialPhoto, neighborhood: null, lat: s.lat, lng: s.lng, tier: 1, score: 1, isPremium: false, localSpot: false, hours: null, outdoor: false, dusk: false } : null
+  return s ? { type: 'photospot', id: s.id, name: s.name, category: null, image: s.officialPhoto, neighborhood: null, lat: s.lat, lng: s.lng, tier: 1, score: 1, isPremium: false, localSpot: false, hours: null, outdoor: false, dusk: false, labels: [], bestTimes: [], visitMinutes: null } : null
 }
 
 /** Grow one route by weighted random choice; `used` damps places earlier options already picked. */
@@ -374,6 +422,8 @@ async function toBundle(route: Candidate[], input: GeneratorInput, profiles: Moo
       lng: c.lng,
       plannedDuration: durations[i],
       arrival,
+      time: hhmm(arrivals[i]),
+      labels: c.labels,
       transportModeToNext: legs[i]?.mode ?? null,
       transportDurationToNext: legs[i]?.minutes ?? null
     }

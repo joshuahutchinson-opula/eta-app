@@ -12,6 +12,7 @@ import { authHeaders } from '@/lib/api-client'
 import { useLang } from '@/lib/i18n-client'
 import { bookingCode } from '@/lib/pricing'
 import BackButton from '@/components/BackButton'
+import ReportProblem from '@/components/wallet/ReportProblem'
 import { readOffline, saveOffline } from '@/lib/offline'
 
 interface Receipt {
@@ -113,8 +114,9 @@ export default function ReceiptPage() {
 
           <div style={{ display: 'flex', gap: '8px', marginTop: '20px' }}>
             {receipt.booking && <Link href="/bookings" className="btn btn-secondary" style={{ flex: 1, textDecoration: 'none' }}>{t('m.profile.bookings')}</Link>}
-            <Link href="/pay" className="btn btn-secondary" style={{ flex: 1, textDecoration: 'none' }}>{t('m.profile.wallet')}</Link>
+            <Link href="/wallet" className="btn btn-secondary" style={{ flex: 1, textDecoration: 'none' }}>{t('m.profile.wallet')}</Link>
           </div>
+          {receipt.type === 'PAYMENT' && receipt.vendor && <ReportProblem transactionId={receipt.id} />}
         </div>
       )}
     </main>

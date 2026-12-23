@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
 import { rateLimit } from '@/lib/rate-limit'
 import { httpsUrl, id, parseBody, text, z } from '@/lib/validate'
+import { maskPeople } from '@/lib/privacy'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +17,7 @@ export async function GET() {
       take: 100,
       include: { user: { select: { name: true, avatarUrl: true } }, photoSpot: true }
     })
-    return NextResponse.json(moments.map(m => ({ ...m, user: { name: m.user.name.split(' ')[0], avatarUrl: m.user.avatarUrl } })))
+    return NextResponse.json(maskPeople(moments.map(m => ({ ...m, user: { name: m.user.name.split(' ')[0], avatarUrl: m.user.avatarUrl } }))))
   } catch (error) {
     console.error('Error fetching moments:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
     const moment = await prisma.userMoment.create({ data: { url, caption: caption || null, photoSpotId: photoSpotId ?? null, userId: auth.user.id } })
-    return NextResponse.json(moment, { status: 201 })
+    return NextResponse.json(maskPeople(moment), { status: 201 })
   } catch (error) {
     console.error('Error creating moment:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })

@@ -29,13 +29,13 @@ const service = z.object({
 })
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
-  const access = await requireVendorAccess(request, params.id)
+  const access = await requireVendorAccess(request, params.id, 'bookings')
   if (!access.ok) return access.response
   return NextResponse.json({ services: await prisma.transferService.findMany({ where: { vendorId: access.vendor.id }, orderBy: { sortOrder: 'asc' } }) })
 }
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
-  const access = await requireVendorAccess(request, params.id)
+  const access = await requireVendorAccess(request, params.id, 'bookings')
   if (!access.ok) return access.response
   const parsed = await parseBody(request, z.object({ services: z.array(service).max(20) }))
   if (!parsed.ok) return parsed.response

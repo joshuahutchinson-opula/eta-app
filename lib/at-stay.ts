@@ -30,7 +30,7 @@ export async function atStay(code: string): Promise<AtStay | null> {
       orderBy: { name: 'asc' }
     }),
     prisma.event.findMany({
-      where: { partnerPropertyId: p.id, startAt: { lte: new Date(now.getTime() + 7 * 86400000) }, OR: [{ endAt: { gte: now } }, { endAt: null, startAt: { gte: new Date(now.getTime() - 6 * 3600000) } }] },
+      where: { partnerPropertyId: p.id, status: 'LIVE', startAt: { lte: new Date(now.getTime() + 7 * 86400000) }, OR: [{ endAt: { gte: now } }, { endAt: null, startAt: { gte: new Date(now.getTime() - 6 * 3600000) } }] },
       orderBy: { startAt: 'asc' },
       take: 10,
       select: { id: true, title: true, startAt: true, endAt: true, venueName: true, imageUrl: true, isFree: true, price: true }

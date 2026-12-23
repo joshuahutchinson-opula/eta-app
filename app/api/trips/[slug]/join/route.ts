@@ -1,6 +1,7 @@
 // POST { invite, name? } — a signed-in user opens an invite link and joins
 // the crew. If the invite (or the name they give) matches a spot the owner
 // typed in without an account, they take over that spot.
+import { settings } from '@/lib/settings'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
@@ -11,7 +12,7 @@ import { parseBody, text, z } from '@/lib/validate'
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request, { params }: { params: { slug: string } }) {
-  const auth = await requireUser(request, { message: 'Log in to join this trip' })
+  const auth = await requireUser(request, { verified: true, message: 'Log in to join this trip' })
   if (!auth.ok) return auth.response
   const parsed = await parseBody(request, z.object({ invite: z.string().min(8).max(64), name: text(40).optional() }))
   if (!parsed.ok) return parsed.response
@@ -29,7 +30,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
       if (spot) {
         member = await prisma.tripMember.update({ where: { id: spot.id }, data: { userId: auth.user.id } })
       } else {
-        if (trip.members.length >= 16) return NextResponse.json({ error: 'That crew is full' }, { status: 409 })
+        if (trip.members.filter(m => m.status !== 'left' && m.status !== 'removed').length >= (await settings('trips')).crewMax) return NextResponse.json({ error: 'That crew is full' }, { status: 409 })
         member = await prisma.tripMember.create({ data: { tripId: trip.id, name: wanted, userId: auth.user.id } })
         await recalcShares(trip.id)
       }

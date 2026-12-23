@@ -19,7 +19,7 @@ import { triggerHaptic } from '@/lib/haptics'
 import type { RewardItem } from '@/lib/rewards'
 
 interface WeekendEvent { id: string; title: string; venueName: string; startAt: string }
-interface Referral { code: string; pointsPerReferral: number; invited: number; rewarded: number }
+interface Referral { code: string; pointsPerReferral: number; invited: number; rewarded: number; link?: string | null; shareText?: string | null }
 
 export default function LocalsSection() {
   const { t, lang } = useLang()
@@ -50,8 +50,9 @@ export default function LocalsSection() {
   const share = async () => {
     if (!referral) return
     triggerHaptic('light')
-    const url = absoluteUrl(`/register?ref=${encodeURIComponent(referral.code)}`)
-    const text = t('m.invite.shareText', { code: referral.code, points: referral.pointsPerReferral })
+    // Spec 2: the /r/ link, and the message leads with the friend's benefit.
+    const url = referral.link || absoluteUrl(`/r/${encodeURIComponent(referral.code)}`)
+    const text = referral.shareText ? referral.shareText.replace(` ${url}`, '') : t('m.invite.shareText', { code: referral.code, points: referral.pointsPerReferral })
     if (navigator.share) { navigator.share({ title: 'ETA', text, url }).catch(() => {}); return }
     await navigator.clipboard?.writeText(`${text} ${url}`).catch(() => {})
     setCopied(true)

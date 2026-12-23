@@ -1,10 +1,14 @@
-// lib/currency.ts — every price in the data is USD. The traveler picks the
-// currency they see (Profile -> Settings); prices show in that one only. The JMD
+// lib/currency.ts — every price in the data is USD. The person picks the
+// currency they see (Profile -> Settings), saved on their account as
+// User.currency (JMD for locals, USD for everyone else) and cached on the
+// device; prices show in that one only. The JMD
 // rate comes from /api/exchange-rate (refreshed daily), cached on the device
 // for a day; until it loads the last cached rate, or 157, is used.
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { apiJson } from '@/lib/api-client'
+import { getCurrentUser } from '@/lib/auth-client'
 import { FALLBACK_USD_TO_JMD, formatMoney as format$, type Currency } from '@/lib/money'
 
 export type { Currency }
@@ -49,7 +53,22 @@ export function currentRate(): number {
 }
 
 export function readCurrency(): Currency {
-  try { return localStorage.getItem(STORAGE_KEY) === 'JMD' ? 'JMD' : 'USD' } catch { return 'USD' }
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved === 'JMD' || saved === 'USD') return saved
+    const u = getCurrentUser() as { currency?: string } | null
+    return u?.currency === 'JMD' ? 'JMD' : 'USD'
+  } catch { return 'USD' }
+}
+
+/** Called when the signed-in user loads: their account's choice wins. */
+export function syncCurrencyFromAccount(c: string | null | undefined) {
+  if (c !== 'JMD' && c !== 'USD') return
+  try {
+    if (localStorage.getItem(STORAGE_KEY) === c) return
+    localStorage.setItem(STORAGE_KEY, c)
+  } catch {}
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: c }))
 }
 
 export function formatMoney(usd: number, currency: Currency): string {
@@ -75,6 +94,8 @@ export function useCurrency(): { currency: Currency; setCurrency: (c: Currency) 
   const setCurrency = useCallback((c: Currency) => {
     try { localStorage.setItem(STORAGE_KEY, c) } catch {}
     window.dispatchEvent(new CustomEvent(EVENT, { detail: c }))
+    // Saved on the account so it follows them to another phone.
+    if (getCurrentUser()) apiJson('/api/users/me', { method: 'PUT', body: { currency: c } }).catch(() => {})
   }, [])
   const format = useCallback((usd: number) => format$(usd, currency, usdJmd), [currency, usdJmd])
   return { currency, setCurrency, format }

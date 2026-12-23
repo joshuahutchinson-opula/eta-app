@@ -16,8 +16,8 @@ export const EARN = {
   qrRepeatVisit: 15,
   /** In-app payment, per whole $1. */
   payPerDollar: 2,
-  /** Experience / event booking, per whole $1. */
-  bookingPerDollar: 1,
+  /** Bookings, tickets, rides and packages: paid from the wallet like Scan & Pay, same points (Spec 1). */
+  bookingPerDollar: 2,
   /** A review after a verified (QR) visit. */
   verifiedReview: 20,
   /** An Instagram story tagging @ETA that the vendor approves. */
@@ -30,8 +30,8 @@ export const EARN = {
   questCheckpoint: 15,
   /** Checking in three Jamaica days in a row. */
   streak3: 50,
-  /** A friend you referred makes their first visit (you get this). */
-  referralFirstVisit: 150,
+  /** Bring Your Crew (Spec 2): the inviter's bonus when a friend qualifies (settings.referrals.inviterBonus). */
+  referralFirstVisit: 300,
   /** Crew bonus: everyone in the group, when the whole group checks in together. */
   crewBonus: 25,
   /** Photo spot GPS check-in, once a day per spot, and the first-time bonus. */
@@ -46,20 +46,15 @@ export type EarnReason =
   | 'qr_first_visit' | 'qr_repeat_visit' | 'payment' | 'booking' | 'ticket'
   | 'review' | 'story_tag' | 'secret_spot' | 'gem_verified' | 'quest_complete' | 'quest_checkpoint'
   | 'streak3' | 'referral' | 'crew_bonus' | 'photo_spot' | 'challenge'
-  | 'boost_quiet_hour' | 'boost_rainy_day' | 'birthday'
+  | 'boost_quiet_hour' | 'boost_rainy_day' | 'birthday' | 'referral_friend' | 'referral_inviter'
 export type SpendReason = 'redeem' | 'donate'
 
 /** The earning table on Tiers & How To Earn: i18n key suffix and the points text. */
+// Spec 1: points follow spending only. Visits, reviews, quests, streaks and
+// the rest give badges, stamps and progress, not points.
 export const EARN_TABLE: Array<{ key: string; points: number; per?: 'dollar' | 'day' }> = [
-  { key: 'firstVisit', points: EARN.qrFirstVisit },
-  { key: 'repeatVisit', points: EARN.qrRepeatVisit, per: 'day' },
   { key: 'payment', points: EARN.payPerDollar, per: 'dollar' },
   { key: 'booking', points: EARN.bookingPerDollar, per: 'dollar' },
-  { key: 'review', points: EARN.verifiedReview },
-  { key: 'storyTag', points: EARN.storyTag },
-  { key: 'secretSpot', points: EARN.secretSpot },
-  { key: 'quest', points: EARN.questComplete },
-  { key: 'streak', points: EARN.streak3 },
   { key: 'referral', points: EARN.referralFirstVisit }
 ]
 

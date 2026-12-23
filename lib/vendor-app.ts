@@ -1,18 +1,15 @@
-// lib/vendor-app.ts — the gate for /api/vendor-app/* (the vendor app, not
-// built yet): a signed-in ADMIN, or a VENDOR-role user who owns the vendor.
-import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
-import { canActForVendor, requireUser, type AuthedUser } from '@/lib/auth-server'
+// lib/vendor-app.ts — the gate for /api/vendor-app/vendors/:id/* (the
+// Business App): a member of the business whose role allows the action
+// (lib/biz.ts has the staff roles table). ETA admins may help with the
+// listing, bookings and the door, with a written reason that's logged.
+import type { NextResponse } from 'next/server'
+import type { AuthedUser } from '@/lib/auth-server'
+import { requireBusiness, type BizPermission } from '@/lib/biz'
 
 type Access = { ok: true; user: AuthedUser; vendor: { id: string; name: string } } | { ok: false; response: NextResponse }
 
-export async function requireVendorAccess(request: Request, vendorId: string): Promise<Access> {
-  const auth = await requireUser(request)
-  if (!auth.ok) return auth
-  const vendor = await prisma.vendor.findUnique({ where: { id: vendorId }, select: { id: true, name: true } })
-  if (!vendor) return { ok: false, response: NextResponse.json({ error: 'Not found' }, { status: 404 }) }
-  if (!(await canActForVendor(auth.user, vendorId))) {
-    return { ok: false, response: NextResponse.json({ error: 'Only the vendor or an ETA admin can do that', code: 'FORBIDDEN' }, { status: 403 }) }
-  }
-  return { ok: true, user: auth.user, vendor }
+export async function requireVendorAccess(request: Request, vendorId: string, perm: BizPermission = 'edit_listing'): Promise<Access> {
+  const a = await requireBusiness(request, vendorId, perm)
+  if (!a.ok) return a
+  return { ok: true, user: a.user, vendor: { id: a.vendor.id, name: a.vendor.name } }
 }

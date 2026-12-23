@@ -14,7 +14,7 @@ function body(card: { token: string; issuedAt: Date }) {
 }
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
-  const access = await requireVendorAccess(request, params.id)
+  const access = await requireVendorAccess(request, params.id, 'take_payments')
   if (!access.ok) return access.response
   try {
     const card = await qrCardFor(access.vendor.id)
@@ -31,7 +31,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
 }
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  const access = await requireVendorAccess(request, params.id)
+  const access = await requireVendorAccess(request, params.id, 'take_payments')
   if (!access.ok) return access.response
   const parsed = await parseBody(request, z.object({ rotate: z.literal(true) }))
   if (!parsed.ok) return parsed.response

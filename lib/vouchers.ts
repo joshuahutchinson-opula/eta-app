@@ -10,9 +10,11 @@ import crypto from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { jwtSecret } from '@/lib/auth-server'
 import { atLeast, type TierKey } from '@/lib/rewardTiers'
-import { spend, SpendError } from '@/lib/points-ledger'
+import { giveBack, spend, SpendError } from '@/lib/points-ledger'
+import { notifyUser } from '@/lib/notify'
 import { startOfJamaicaDay } from '@/lib/booking-counts'
 import { jamaicaDayKey } from '@/lib/trip-dates'
+import { addJmDays, jmAt, jmDay } from '@/lib/jm-time'
 
 const STEP_MS = 30000
 
@@ -55,19 +57,20 @@ export async function capsLeft(reward: { id: string; dailyCap: number; monthlyBu
 }
 
 /** Since when one person's redemptions count against the reward's per-person limit. */
-async function perPersonSince(tx: Pick<typeof prisma, 'travelTrip'>, userId: string, limit: string): Promise<Date> {
+async function perPersonSince(tx: Pick<typeof prisma, 'trip'>, userId: string, limit: string): Promise<Date> {
   if (limit !== 'trip') return startOfJamaicaDay()
   const now = new Date()
-  const trip = await tx.travelTrip.findFirst({
-    where: { OR: [{ ownerId: userId }, { members: { some: { userId } } }], status: { not: 'CANCELLED' }, startDate: { lte: now }, endDate: { gte: new Date(now.getTime() - 86400000) } },
-    orderBy: { startDate: 'desc' },
-    select: { startDate: true }
+  const today = jmDay(now)
+  const trip = await tx.trip.findFirst({
+    where: { members: { some: { userId, status: { notIn: ['left', 'removed'] } } }, state: { not: 'CANCELLED' }, startDay: { lte: today }, endDay: { gte: addJmDays(today, -1) } },
+    orderBy: { startDay: 'desc' },
+    select: { startDay: true }
   })
-  return trip?.startDate ?? new Date(now.getTime() - 30 * 86400000)
+  return trip?.startDay ? jmAt(trip.startDay, '00:00') : new Date(now.getTime() - 30 * 86400000)
 }
 
 /** Spend points on a catalog reward. Returns the voucher and the new balance. */
-export async function redeemReward(userId: string, rewardId: string) {
+export async function redeemReward(userId: string, rewardId: string, now = new Date()) {
   const reward = await prisma.reward.findFirst({ where: { id: rewardId, active: true, kind: 'catalog' }, include: { vendors: { select: { vendorId: true } } } })
   if (!reward) throw new VoucherError('Not found', 404)
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { points: true, lifetimePoints: true, travelerType: true, city: true } })
@@ -84,9 +87,9 @@ export async function redeemReward(userId: string, rewardId: string) {
       // two redemptions racing can't both take the last one.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'reward:' + reward.id}))`
       const [today, month, mine] = await Promise.all([
-        tx.redemption.count({ where: { rewardId: reward.id, createdAt: { gte: startOfJamaicaDay() } } }),
-        tx.redemption.count({ where: { rewardId: reward.id, createdAt: { gte: monthStart() } } }),
-        tx.redemption.count({ where: { rewardId: reward.id, userId, createdAt: { gte: await perPersonSince(tx, userId, reward.perPersonLimit) } } })
+        tx.redemption.count({ where: { rewardId: reward.id, status: { not: 'CANCELLED' }, createdAt: { gte: startOfJamaicaDay() } } }),
+        tx.redemption.count({ where: { rewardId: reward.id, status: { not: 'CANCELLED' }, createdAt: { gte: monthStart() } } }),
+        tx.redemption.count({ where: { rewardId: reward.id, userId, status: { not: 'CANCELLED' }, createdAt: { gte: await perPersonSince(tx, userId, reward.perPersonLimit) } } })
       ])
       if (mine > 0) throw reward.perPersonLimit === 'trip'
         ? new VoucherError('Once per trip — you’ve already had this one', 409, 'LIMIT_TRIP')
@@ -97,15 +100,16 @@ export async function redeemReward(userId: string, rewardId: string) {
         data: {
           userId, rewardId: reward.id, rewardName: reward.name, pointCost: reward.cost,
           code: `ETA-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
-          expiresAt: new Date(Date.now() + reward.validDays * 86400000)
+          expiresAt: new Date(now.getTime() + reward.validDays * 86400000)
         }
       })
-      await spend(tx, { userId, reason: 'redeem', points: reward.cost, sourceType: 'redemption', sourceId: redemption.id, city: reward.city ?? user.city })
+      // Available points only (pending can't be spent); refused while paused or below zero.
+      await spend(tx, { userId, reason: 'redeem', points: reward.cost, sourceType: 'redemption', sourceId: redemption.id, city: reward.city ?? user.city, now })
       const after = await tx.user.findUnique({ where: { id: userId }, select: { points: true, lifetimePoints: true } })
       return { redemption: { ...redemption, rotatingQr: reward.rotatingQr }, points: after?.points ?? 0, lifetimePoints: after?.lifetimePoints ?? 0 }
     })
   } catch (e) {
-    if (e instanceof SpendError) throw new VoucherError('You don’t have enough points for that yet', 409, 'NOT_ENOUGH')
+    if (e instanceof SpendError) throw e.code === 'PAUSED' ? new VoucherError(e.message, 403, 'PAUSED') : new VoucherError('You don’t have enough points for that yet', 409, 'NOT_ENOUGH')
     throw e
   }
 }
@@ -116,20 +120,53 @@ export async function redeemReward(userId: string, rewardId: string) {
  * still ACTIVE. `spendAmount` is what the customer spent on the visit
  * (for the vendor's redemptions report).
  */
-export async function confirmVoucher(input: { vendorId: string; scanned: string; confirmedById: string; spendAmount?: number | null }) {
+export async function confirmVoucher(input: { vendorId: string; scanned: string; confirmedById: string; spendAmount?: number | null; now?: Date }) {
+  const now = input.now ?? new Date()
   const { code, token } = parseVoucher(input.scanned)
   const redemption = await prisma.redemption.findUnique({ where: { code } })
   if (!redemption) throw new VoucherError('Not found', 404)
   if (redemption.status === 'USED') throw new VoucherError('This voucher was already used', 409, 'USED')
-  if (redemption.status === 'EXPIRED' || (redemption.expiresAt && redemption.expiresAt.getTime() < Date.now())) throw new VoucherError('This voucher has expired', 410, 'EXPIRED')
+  if (redemption.status === 'CANCELLED') throw new VoucherError('This voucher was cancelled', 410, 'CANCELLED')
+  if (redemption.status === 'EXPIRED' || (redemption.expiresAt && redemption.expiresAt.getTime() < now.getTime())) throw new VoucherError('This voucher has expired', 410, 'EXPIRED')
   const reward = await prisma.reward.findUnique({ where: { id: redemption.rewardId }, select: { rotatingQr: true, vendors: { select: { vendorId: true } } } })
   if (reward?.vendors.length && !reward.vendors.some(v => v.vendorId === input.vendorId)) throw new VoucherError('This reward isn’t offered at this vendor', 403, 'WRONG_VENDOR')
   if (reward?.rotatingQr && !tokenValid(code, token)) throw new VoucherError('Scan the live QR on the traveller’s phone (screenshots don’t work for this reward)', 403, 'QR_STALE')
   const done = await prisma.redemption.updateMany({
     where: { id: redemption.id, status: 'ACTIVE' },
-    data: { status: 'USED', usedAt: new Date(), vendorId: input.vendorId, confirmedById: input.confirmedById, spendAmount: input.spendAmount ?? null }
+    data: { status: 'USED', usedAt: now, vendorId: input.vendorId, confirmedById: input.confirmedById, spendAmount: input.spendAmount ?? null }
   })
   if (!done.count) throw new VoucherError('This voucher was already used', 409, 'USED')
   const tier = await prisma.user.findUnique({ where: { id: redemption.userId }, select: { name: true, lifetimePoints: true } })
   return { ok: true, rewardName: redemption.rewardName, customer: tier ? { name: tier.name.split(' ')[0], lifetimePoints: tier.lifetimePoints } : null }
+}
+
+/** The customer cancels an unused voucher: its points go straight back, once (Spec 1). */
+export async function cancelVoucher(userId: string, code: string) {
+  const r = await prisma.redemption.findUnique({ where: { code: code.toUpperCase() } })
+  if (!r || r.userId !== userId) throw new VoucherError('Not found', 404)
+  if (r.status !== 'ACTIVE') throw new VoucherError(r.status === 'USED' ? 'This voucher was already used' : 'This voucher can’t be cancelled', 409, r.status)
+  return prisma.$transaction(async tx => {
+    const done = await tx.redemption.updateMany({ where: { id: r.id, status: 'ACTIVE' }, data: { status: 'CANCELLED' } })
+    if (!done.count) throw new VoucherError('This voucher can’t be cancelled', 409)
+    const back = await giveBack(tx, { userId, points: r.pointCost, reason: 'voucher_return', sourceId: r.id })
+    return { pointsBack: back }
+  })
+}
+
+/** Vouchers that expired unused give their points back automatically, with a notice (cron). */
+export async function expireVouchers(now = new Date()): Promise<number> {
+  const due = await prisma.redemption.findMany({ where: { status: 'ACTIVE', expiresAt: { lt: now } }, take: 500 })
+  let n = 0
+  for (const r of due) {
+    const back = await prisma.$transaction(async tx => {
+      const done = await tx.redemption.updateMany({ where: { id: r.id, status: 'ACTIVE' }, data: { status: 'EXPIRED' } })
+      if (!done.count) return 0
+      return giveBack(tx, { userId: r.userId, points: r.pointCost, reason: 'voucher_return', sourceId: r.id })
+    })
+    if (back) {
+      n++
+      await notifyUser(r.userId, 'deals', `voucher:${r.id}:expired`, { title: 'Your voucher expired', body: `${r.rewardName} wasn’t used, so its ${r.pointCost} points are back.`, url: '/rewards' }).catch(() => false)
+    }
+  }
+  return n
 }

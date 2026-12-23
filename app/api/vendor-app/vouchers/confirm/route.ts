@@ -17,7 +17,7 @@ const schema = z.object({ vendorId: id, scanned: z.string().trim().min(6).max(80
 export async function POST(request: Request) {
   const parsed = await parseBody(request, schema)
   if (!parsed.ok) return parsed.response
-  const access = await requireVendorAccess(request, parsed.data.vendorId)
+  const access = await requireVendorAccess(request, parsed.data.vendorId, 'take_payments')
   if (!access.ok) return access.response
   try {
     const result = await confirmVoucher({ vendorId: parsed.data.vendorId, scanned: parsed.data.scanned, confirmedById: access.user.id, spendAmount: parsed.data.spendAmount })

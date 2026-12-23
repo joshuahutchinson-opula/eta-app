@@ -9,12 +9,13 @@ import { prisma } from '@/lib/prisma'
 import { userIdFromRequest } from '@/lib/auth-server'
 import { countdownExtras, cruiseExtras } from '@/lib/home-stage'
 import { isCityCode, type CityCode } from '@/lib/regions'
+import { withViewer } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const q = new URL(request.url).searchParams
   try {
     if (q.get('stage') === 'cruise') {
@@ -30,8 +31,8 @@ export async function GET(request: Request) {
     let returning = false
     let visitedTown = false
     if (userId) {
-      const past = await prisma.travelTrip.findMany({
-        where: { status: { not: 'CANCELLED' }, endDate: { lt: new Date(Date.parse(`${start}T00:00:00-05:00`)) }, OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
+      const past = await prisma.trip.findMany({
+        where: { state: { not: 'CANCELLED' }, endDay: { lt: start }, members: { some: { userId, status: { notIn: ['left', 'removed'] } } } },
         select: { city: true, legs: { select: { city: true } } }
       })
       returning = past.length > 0
@@ -42,4 +43,9 @@ export async function GET(request: Request) {
     console.error('Home stage failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
+}
+
+/** 18+ places and events are listed only to adults (lib/adult.ts). */
+export async function GET(request: Request) {
+  return withViewer(request, () => handleGET(request))
 }

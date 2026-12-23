@@ -14,6 +14,8 @@ export interface EmailMessage {
   subject: string
   html: string
   text: string
+  /** Files sent with the email (base64 content), e.g. the monthly statement's PDF and spreadsheet. */
+  attachments?: Array<{ filename: string; content: string; contentType: string }>
 }
 
 export function emailConfigured(): boolean {
@@ -26,8 +28,15 @@ function provider(): 'resend' | 'postmark' {
   return process.env.EMAIL_API_KEY?.startsWith('re_') ? 'resend' : 'postmark'
 }
 
+/** Tests read sent emails here instead of sending them. */
+export const testOutbox: EmailMessage[] = []
+
 /** Sends one email. Never throws — a failed email must not fail the request that triggered it. */
 export async function send(msg: EmailMessage): Promise<boolean> {
+  if (process.env.NODE_ENV === 'test') {
+    testOutbox.push(msg)
+    return true
+  }
   if (!emailConfigured()) {
     console.log(`[email not configured] to=${msg.to} subject="${msg.subject}"\n${msg.text}`)
     return false
@@ -39,12 +48,12 @@ export async function send(msg: EmailMessage): Promise<boolean> {
       ? await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from, to: [msg.to], subject: msg.subject, html: msg.html, text: msg.text })
+          body: JSON.stringify({ from, to: [msg.to], subject: msg.subject, html: msg.html, text: msg.text, ...(msg.attachments?.length ? { attachments: msg.attachments.map(a => ({ filename: a.filename, content: a.content })) } : {}) })
         })
       : await fetch('https://api.postmarkapp.com/email', {
           method: 'POST',
           headers: { 'X-Postmark-Server-Token': key, 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ From: from, To: msg.to, Subject: msg.subject, HtmlBody: msg.html, TextBody: msg.text, MessageStream: 'outbound' })
+          body: JSON.stringify({ From: from, To: msg.to, Subject: msg.subject, HtmlBody: msg.html, TextBody: msg.text, MessageStream: 'outbound', ...(msg.attachments?.length ? { Attachments: msg.attachments.map(a => ({ Name: a.filename, Content: a.content, ContentType: a.contentType })) } : {}) })
         })
     if (!res.ok) console.error('Email send failed:', res.status, await res.text().catch(() => ''))
     return res.ok
@@ -188,4 +197,72 @@ export function vendorInviteEmail(to: string, name: string, vendorName: string, 
       footer: 'Not expecting this? You can ignore this email.'
     })
   }
+}
+
+
+// ---------- Accounts (Spec 6) ----------
+
+export function signInCodeEmail(to: string, code: string, minutes: number): EmailMessage {
+  const { html, text } = layout({ heading: `${code} is your ETA code`, lines: [`Enter this code in ETA to continue. It works once, for ${minutes} minutes.`, 'If you didn’t ask for it, you can ignore this email.'] })
+  return { to, subject: `${code} is your ETA code`, html, text }
+}
+
+export function newSignInEmail(to: string, device: string, when: string, notMeUrl: string): EmailMessage {
+  const { html, text } = layout({
+    heading: 'New sign-in to your ETA account',
+    lines: [`Someone signed in on ${device}, ${when}.`, 'If this was you, there’s nothing to do.'],
+    button: { label: 'This wasn’t me', url: notMeUrl },
+  })
+  return { to, subject: `New sign-in on ${device}`, html, text }
+}
+
+export function signedOutOldestEmail(to: string, device: string): EmailMessage {
+  const { html, text } = layout({ heading: 'We signed out an old phone', lines: [`You’re signed in on more phones than ETA allows, so we signed out the one used longest ago (${device}).`] })
+  return { to, subject: 'We signed out an old phone', html, text }
+}
+
+export function contactChangedEmail(to: string, what: 'email' | 'phone', masked: string): EmailMessage {
+  const { html, text } = layout({ heading: `Your ETA ${what} was changed`, lines: [`Your account’s ${what} is now ${masked}.`, 'If you didn’t do this, reply to this email or open ETA → Settings → Sign-in and security.'] })
+  return { to, subject: `Your ETA ${what} was changed`, html, text }
+}
+
+export function dataExportEmail(to: string, url: string): EmailMessage {
+  const { html, text } = layout({ heading: 'Your ETA data is ready', lines: ['Here’s a copy of everything ETA holds about your account: trips, bookings, tickets, payments and points.', 'The link works for 30 days while you’re signed in.'], button: { label: 'Download my data', url } })
+  return { to, subject: 'Your ETA data is ready', html, text }
+}
+
+export function accountClosedEmail(to: string, wipeDate: string): EmailMessage {
+  const { html, text } = layout({ heading: 'Your ETA account is closed', lines: [`Your wallet has been refunded and your bookings cancelled. Your details will be wiped on ${wipeDate}.`, 'Changed your mind? Sign in before then to reopen your account with its points and trips.'] })
+  return { to, subject: 'Your ETA account is closed', html, text }
+}
+
+// ---------- Business App (Spec 7) ----------
+
+export function bankChangedEmail(to: string, business: string, last4: string, holdUntil: string): EmailMessage {
+  const { html, text } = layout({
+    heading: `${business}: bank details changed`,
+    lines: [`Payouts for ${business} now go to the account ending ${last4}.`, `To keep your money safe, the next payout waits until ${holdUntil}.`, 'If you didn’t make this change, reply to this email now.'],
+  })
+  return { to, subject: `${business}: bank details changed`, html, text }
+}
+
+export function businessStateEmail(to: string, business: string, heading: string, lines: string[]): EmailMessage {
+  const { html, text } = layout({ heading: `${business}: ${heading}`, lines })
+  return { to, subject: `${business}: ${heading}`, html, text }
+}
+
+export function staffAddedEmail(to: string, business: string, role: string, url: string): EmailMessage {
+  const { html, text } = layout({ heading: `You’re on the team at ${business}`, lines: [`You were added as ${role.toLowerCase()}. Open the ETA Business app with your ETA account to start.`], button: { label: 'Open ETA Business', url } })
+  return { to, subject: `You’re on the team at ${business}`, html, text }
+}
+
+/** The monthly statement (Spec 7), with its PDF and spreadsheet attached. */
+export function statementEmail(to: string, vendorName: string, monthLabel: string, rows: Array<[string, string]>, url: string, files: EmailMessage['attachments']): EmailMessage {
+  const { html, text } = layout({
+    heading: `Your ${monthLabel} statement`,
+    lines: [`Sales, ETA fees, refunds and payouts for ${vendorName}. The PDF and spreadsheet are attached; ETA's fee is its own line for your tax return.`],
+    rows,
+    button: { label: 'Open in the business app', url },
+  })
+  return { to, subject: `${vendorName}: ${monthLabel} statement`, html, text, attachments: files }
 }

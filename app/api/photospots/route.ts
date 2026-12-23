@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { listParams } from '@/lib/list-params'
+import { withViewer } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
 // GET ?city= | ?region=  ?ids=  ?limit=
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const { cities, ids, limit } = listParams(request.url)
   try {
     const photoSpots = await prisma.photoSpot.findMany({
@@ -29,4 +30,9 @@ export async function GET(request: Request) {
       { status: 500 }
     )
   }
+}
+
+/** 18+ places and events are listed only to adults (lib/adult.ts). */
+export async function GET(request: Request) {
+  return withViewer(request, () => handleGET(request))
 }

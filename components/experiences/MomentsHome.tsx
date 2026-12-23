@@ -9,7 +9,7 @@
 //               with ETA Pay for 2× points" (nothing is paid online).
 //               Parties: "Buy Ticket" (free ones: "Free Entry"). Save beside it.
 //               Paid "Featured" moments are always labelled.
-//   Plan My Day straight under it (the quick planner); its answers (vibe,
+//   Smart packages straight under it (the quick planner); its answers (vibe,
 //               time, group) steer which moments are picked
 //   Your trip   only when there is one
 //   Up Next     tall video tiles in start-time order
@@ -53,7 +53,7 @@ export interface YourTripRow {
 export const MOMENT_PREFS_KEY = 'eta_moment_prefs'
 export const MOMENT_PREFS_EVENT = 'eta-moment-prefs'
 
-/** Plan My Day answers, remembered so the moments lean that way. */
+/** Smart package answers, remembered so the moments lean that way. */
 export function rememberMomentPrefs(p: { mood: string | null; time: string; crew: number }) {
   try { localStorage.setItem(MOMENT_PREFS_KEY, JSON.stringify(p)) } catch {}
   window.dispatchEvent(new Event(MOMENT_PREFS_EVENT))

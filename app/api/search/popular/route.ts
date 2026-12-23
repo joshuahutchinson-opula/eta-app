@@ -3,10 +3,11 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { isCityCode } from '@/lib/regions'
+import { withViewer } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const city = new URL(request.url).searchParams.get('city')
   try {
     const rows = await prisma.searchLog.groupBy({
@@ -21,4 +22,9 @@ export async function GET(request: Request) {
     console.error('Popular searches failed:', error)
     return NextResponse.json([])
   }
+}
+
+/** 18+ places and events are listed only to adults (lib/adult.ts). */
+export async function GET(request: Request) {
+  return withViewer(request, () => handleGET(request))
 }

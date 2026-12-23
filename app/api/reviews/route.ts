@@ -7,6 +7,7 @@ import { balances, earn } from '@/lib/points-ledger'
 import { requireUser } from '@/lib/auth-server'
 import { rateLimit } from '@/lib/rate-limit'
 import { id, parseBody, text, z } from '@/lib/validate'
+import { maskPeople } from '@/lib/privacy'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
       take,
       include: { user: { select: { name: true, avatarUrl: true } }, vendor: { select: { name: true } } }
     })
-    return NextResponse.json(reviews.map(r => ({ id: r.id, rating: r.rating, comment: r.comment, createdAt: r.createdAt, vendorId: r.vendorId, experienceId: r.experienceId, vendor: r.vendor, user: { name: r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl } })))
+    return NextResponse.json(maskPeople(reviews.map(r => ({ id: r.id, rating: r.rating, comment: r.comment, createdAt: r.createdAt, vendorId: r.vendorId, experienceId: r.experienceId, vendor: r.vendor, user: { name: r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl } }))))
   } catch (error) {
     console.error('Error fetching reviews:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
     const pointsAwarded = visited
       ? await earn(prisma, { userId: auth.user.id, reason: 'review', points: EARN.verifiedReview, sourceType: 'review', sourceId: vendorId, city: visited.vendor?.city ?? null, vendorId })
       : 0
-    return NextResponse.json({ ...review, pointsAwarded, ...(pointsAwarded ? await balances(auth.user.id) : {}) }, { status: 201 })
+    return NextResponse.json(maskPeople({ ...review, pointsAwarded, ...(pointsAwarded ? await balances(auth.user.id) : {}) }), { status: 201 })
   } catch (error) {
     console.error('Error creating review:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })

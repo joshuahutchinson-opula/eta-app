@@ -1,9 +1,13 @@
 // scripts/migrate-experience-stops.ts — give the live curated experiences their
 // multi-stop routes (prisma/experience-routes.ts) without reseeding.
 // Safe to re-run: each experience's stops are replaced, not appended.
+// Seed script: refuses to run against production (prisma/seed-guard.ts).
 // Run: npx tsx scripts/migrate-experience-stops.ts
 import { PrismaClient } from '@prisma/client'
 import { EXPERIENCE_ROUTES, writeExperienceRoute } from '../prisma/experience-routes'
+import { refuseInProduction } from '../prisma/seed-guard'
+
+refuseInProduction('migrate-experience-stops')
 
 const prisma = new PrismaClient()
 

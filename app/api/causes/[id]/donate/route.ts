@@ -10,7 +10,7 @@ import { parseBody, z } from '@/lib/validate'
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  const auth = await requireUser(request, { message: 'Log in to give back' })
+  const auth = await requireUser(request, { phone: true, notPaused: true, message: 'Log in to give back' })
   if (!auth.ok) return auth.response
   const limited = rateLimit('donate', auth.user.id)
   if (limited) return limited

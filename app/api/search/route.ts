@@ -8,12 +8,13 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { isCityCode } from '@/lib/regions'
 import { similarIds } from '@/lib/search'
+import { withViewer } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
 const VENDOR_SELECT = { id: true, name: true, category: true, neighborhood: true, city: true, images: true, isPremium: true, isTransport: true } as const
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const params = new URL(request.url).searchParams
   const q = (params.get('q') ?? '').trim().slice(0, 60)
   const city = params.get('city')
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
       prisma.vendor.findMany({ where: { visibleInMarketplace: true, ...match.vendor }, select: VENDOR_SELECT, take: 20 }),
       prisma.menuItem.findMany({ where: { available: true, vendor: { visibleInMarketplace: true }, ...match.menu }, select: { name: true, vendor: { select: VENDOR_SELECT } }, take: 30 }),
       prisma.experience.findMany({ where: match.experience, select: { id: true, name: true, tagline: true, imageUrl: true, price: true, city: true }, take: 10 }),
-      prisma.event.findMany({ where: { AND: [upcoming, match.event] }, select: { id: true, title: true, venueName: true, startAt: true, imageUrl: true, city: true }, orderBy: { startAt: 'asc' }, take: 10 }),
+      prisma.event.findMany({ where: { AND: [upcoming, match.event, { status: 'LIVE' }] }, select: { id: true, title: true, venueName: true, startAt: true, imageUrl: true, city: true }, orderBy: { startAt: 'asc' }, take: 10 }),
       prisma.photoSpot.findMany({ where: match.photoSpot, select: { id: true, name: true, bestTime: true, officialPhoto: true, city: true }, take: 10 }),
       prisma.accommodation.findMany({ where: match.stay, select: { id: true, name: true, type: true, priceRange: true, city: true, media: true, nightlyPrice: true }, take: 10 })
     ])
@@ -76,4 +77,9 @@ export async function GET(request: Request) {
     console.error('Search failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
+}
+
+/** 18+ places and events are listed only to adults (lib/adult.ts). */
+export async function GET(request: Request) {
+  return withViewer(request, () => handleGET(request))
 }

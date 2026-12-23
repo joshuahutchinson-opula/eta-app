@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { listParams } from '@/lib/list-params'
+import { withViewer } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic'
 //   ?featured=1  B.O.N vendors with video (Home's Featured carousel)
 //   ?live=1      vendors live right now
 //   ?transport=1 the vetted transport providers instead (Safety)
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const url = new URL(request.url)
   const q = url.searchParams
   const { cities, categories, ids, limit } = listParams(request.url)
@@ -48,4 +49,9 @@ export async function GET(request: Request) {
     console.error('Error fetching vendors:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
+}
+
+/** 18+ places and events are listed only to adults (lib/adult.ts). */
+export async function GET(request: Request) {
+  return withViewer(request, () => handleGET(request))
 }

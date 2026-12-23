@@ -85,24 +85,18 @@ export async function todaysBoosts(city: CityCode, at = Date.now()) {
 }
 
 /**
- * Crew bonus: if everyone in one of the caller's groups (a current travel
- * trip, or an active crew) has QR-checked in at this vendor in the last 30
+ * Crew bonus: if everyone on one of the caller's trips (its crew) has QR-checked in at this vendor in the last 30
  * minutes, each of them gets the bonus once (per vendor per day).
  * Returns the user ids that were paid (empty when the group isn't complete).
  */
 export async function crewGroupsComplete(userId: string, vendorId: string, at = Date.now()): Promise<string[][]> {
-  const now = new Date(at)
-  const [trips, crews] = await Promise.all([
-    prisma.travelTrip.findMany({
-      where: { startDate: { lte: now }, endDate: { gte: new Date(at - 86400000) }, OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
-      select: { ownerId: true, members: { select: { userId: true } } }
-    }),
-    prisma.crewGroup.findMany({ where: { members: { some: { userId, isActive: true } } }, select: { members: { where: { isActive: true }, select: { userId: true } } } })
-  ])
-  const groups = [
-    ...trips.map(t => Array.from(new Set([t.ownerId, ...t.members.map(m => m.userId)]))),
-    ...crews.map(c => Array.from(new Set(c.members.map(m => m.userId))))
-  ].filter(g => g.length >= 2)
+  const today = jamaicaDayKey(at)
+  // The crew of each live trip the person is on today (Spec 4: one trip, one crew).
+  const trips = await prisma.trip.findMany({
+    where: { state: { in: ['UPCOMING', 'ACTIVE'] }, startDay: { lte: today }, endDay: { gte: today }, members: { some: { userId, status: { notIn: ['left', 'removed'] } } } },
+    select: { members: { where: { userId: { not: null }, status: { notIn: ['left', 'removed'] } }, select: { userId: true } } }
+  })
+  const groups = trips.map(t => Array.from(new Set(t.members.map(m => m.userId!)))).filter(g => g.length >= 2)
   if (!groups.length) return []
   const since = new Date(at - CREW_WINDOW_MS)
   const here = new Set((await prisma.checkIn.findMany({

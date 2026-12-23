@@ -37,17 +37,23 @@ export async function POST(request: Request, { params }: { params: { id: string 
     if (existing?.deletedAt) return NextResponse.json({ error: 'This account was deleted' }, { status: 409 })
     const name = parsed.data.name?.trim() || vendor.name
     const owner = existing
-      ? await prisma.user.update({ where: { id: existing.id }, data: existing.role === 'ADMIN' ? {} : { role: 'VENDOR' }, select: { id: true, email: true, name: true, role: true } })
+      ? await prisma.user.findUniqueOrThrow({ where: { id: existing.id }, select: { id: true, email: true, name: true, role: true } })
       : await prisma.user.create({
           data: {
-            email, name, role: 'VENDOR',
+            email, name,
             // The admin vouches for the address; the invite link proves it too.
             emailVerifiedAt: new Date(),
             ...(password ? { password: await bcrypt.hash(password, 10) } : {})
           },
           select: { id: true, email: true, name: true, role: true }
         })
+    // Linked to the business as its owner (Spec 6); the person's own account is unchanged.
     await prisma.vendor.update({ where: { id: vendor.id }, data: { ownerId: owner.id } })
+    await prisma.businessMember.upsert({
+      where: { vendorId_userId: { vendorId: vendor.id, userId: owner.id } },
+      create: { vendorId: vendor.id, userId: owner.id, role: 'OWNER', canSeeMoney: true, addedById: auth.user.id },
+      update: { role: 'OWNER', removedAt: null, canSeeMoney: true },
+    })
     let inviteUrl: string | undefined
     if (!existing && !password) {
       const token = await sendVendorInvite(owner, vendor.name)

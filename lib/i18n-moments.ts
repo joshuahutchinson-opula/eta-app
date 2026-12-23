@@ -41,7 +41,7 @@ export const MOMENTS_STRINGS = {
   'm.mo.rsvpLine': ['RSVP so the host knows you’re coming', 'Confirma para que sepan que vas', 'Sag Bescheid, damit sie mit dir rechnen', 'Confirmez pour qu’on sache que vous venez'],
   'm.mo.save': ['Save', 'Guardar', 'Merken', 'Enregistrer'],
   'm.mo.saved': ['Saved', 'Guardado', 'Gemerkt', 'Enregistré'],
-  'm.mo.plan': ['Plan My Day', 'Planea mi día', 'Plane meinen Tag', 'Planifier ma journée'],
+  'm.mo.plan': ['Smart Packages', 'Paquetes Inteligentes', 'Smarte Pakete', 'Forfaits Malins'],
   'm.mo.planSub': ['Tell us your vibe, we’ll line it up', 'Cuéntanos tu vibra y lo organizamos', 'Sag uns deinen Vibe, wir planen den Rest', 'Dites-nous votre humeur, on s’occupe du reste'],
   'm.mo.next.morning': ['Later Today', 'Más tarde hoy', 'Später heute', 'Plus tard aujourd’hui'],
   'm.mo.next.afternoon': ['Later Today', 'Más tarde hoy', 'Später heute', 'Plus tard aujourd’hui'],
@@ -55,7 +55,7 @@ export const MOMENTS_STRINGS = {
   'm.mo.rightNow': ['Right Now', 'Ahora mismo', 'Gerade jetzt', 'En ce moment'],
   'm.mo.onNow': ['on now', 'ahora', 'läuft gerade', 'en cours'],
   'm.mo.emptyTitle': ['Nothing lined up in {town} right now', 'Nada en {town} por ahora', 'Gerade nichts geplant in {town}', 'Rien de prévu à {town} pour l’instant'],
-  'm.mo.emptyBody': ['Plan My Day builds you a day from what’s open.', 'Planea mi día te arma un plan con lo que está abierto.', 'Plane meinen Tag stellt dir einen Tag aus dem zusammen, was offen hat.', 'Planifier ma journée compose une journée avec ce qui est ouvert.'],
+  'm.mo.emptyBody': ['Smart packages build you a day from what’s open, ready to book.', 'Los paquetes inteligentes te arman un día con lo que está abierto, listo para reservar.', 'Smarte Pakete stellen dir einen Tag aus dem zusammen, was offen hat, fertig zum Buchen.', 'Les forfaits malins composent une journée avec ce qui est ouvert, prête à réserver.'],
   'm.mo.momentN': ['Moment {n} of {total}', 'Momento {n} de {total}', 'Moment {n} von {total}', 'Moment {n} sur {total}'],
 
   // ---------- Reserve (pay there) ----------

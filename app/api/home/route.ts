@@ -7,10 +7,11 @@ import { NextResponse } from 'next/server'
 import { homeToday } from '@/lib/home'
 import { parseCity } from '@/lib/regions'
 import { cruisePortFor } from '@/lib/places-geo'
+import { withViewer } from '@/lib/adult'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const q = new URL(request.url).searchParams
   const port = cruisePortFor(q.get('port'))
   const backBy = q.get('backBy') ? new Date(q.get('backBy')!) : null
@@ -21,4 +22,9 @@ export async function GET(request: Request) {
     console.error('Home failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
+}
+
+/** 18+ places and events are listed only to adults (lib/adult.ts). */
+export async function GET(request: Request) {
+  return withViewer(request, () => handleGET(request))
 }
