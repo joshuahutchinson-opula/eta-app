@@ -248,7 +248,7 @@ describe("Spec 4 · The plan and splitting", () => {
       expect(parts.reduce((n, p) => n + p.cents, 0)).toBe(10250)
       const txs = await prisma.transaction.findMany({ where: { id: { in: parts.map(p => p.transactionId) } } })
       expect(txs.map(x => x.amountCents).sort()).toEqual([2791, 3543, 3916])
-      expect(txs.reduce((n, x) => n + x.tipCents, 0)).toBe(700)
+      expect(txs.reduce((n, x) => n + (x.tipCents ?? 0), 0)).toBe(700)
       const notes = await prisma.notificationLog.findMany({ where: { userId: t.owner.id, key: { startsWith: `tsplit:${sp.id}:paid` } } })
       expect(notes).toHaveLength(1)
       expect(notes[0].title).toBe('Bill paid: $102.50 + $7 tips')

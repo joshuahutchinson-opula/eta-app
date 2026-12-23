@@ -73,7 +73,7 @@ Choices made where a spec was unclear, or where the build had to do something th
   - Vendors get one "Tomorrow's list" a day.
 - **Door check with no signal** checks the code against the Today list the app last loaded on that phone.
 - **Lists.** `/api/bookings` leaves out TABLE bookings, which `/api/reservations` lists, so the two screens don't show them twice.
-- **Splitting** (shares and table splits) moves money, so it comes in Stage 9. Those 6 Spec 4 tests are still todo.
+- **Splitting** (shares and table splits) moves money, so it came in Stage 9 (see below).
 
 ## Stage 5: Events and Tickets (Spec 5)
 
@@ -273,3 +273,54 @@ All of this is behind `PAYMENTS_LIVE`, which stays off. With it off, every payin
 - **Tests:**
   - Older tests that read `points` right after paying now read `lifetimePoints`, because new points are pending.
   - Tests that set tiers now write `opening_lifetime` lines instead of setting the cache.
+
+## Stage 9: Paid extras
+
+Pay-now and deposit bookings, paid tickets and promoter payouts already landed with Stages 4, 5 and 7, all paid from the wallet behind PAYMENTS_LIVE. This stage adds splitting (Spec 4) and the rest of the vendor's Money screen (Spec 7).
+
+- **Split with crew** (`lib/splits.ts`, `POST /api/bookings/split`, the "Split with crew" choice in the Reserve sheet, and `/bookings/[id]/share`).
+  - **Which bookings:** only pay-now bookings that confirm straight away can be split. On-request bookings take no money until the vendor accepts, so "the booker's share is paid at once and holds the places" can't apply to them.
+  - **Who:** the shares are only with people on the booker's trip that day.
+  - **How much:** shares are even, or by amount. An even split gives any odd cents to the booker. The shares must add up exactly to the price.
+  - **The booker's share** is paid in the same transaction that makes the booking. Each other share is paid from its payer's own wallet, straight to the vendor, and earns that payer's points.
+  - **Time to pay:** shares are due within 2 hours, or by 1 hour before the start if that's sooner (settings `splitShareHours` and `splitShareMinBeforeStartHours`).
+  - **When time's up:** the booker is asked once, naming who didn't pay. Then:
+    - **Cover the rest** charges the booker's own wallet for what's unpaid, as a COVER share.
+    - **Cancel** refunds every paid share in full to the wallet it came from, whatever the cancellation rule.
+    - **No choice by the start time:** the booking is cancelled the same way. That's the simplest end state, and nobody's money is kept.
+  - **Leaving with a share due:** someone who leaves or is removed from the trip has their unpaid shares cancelled, and the booker gets the same choice.
+  - **Cancelling a split booking later** follows the booking's rule. Each paid share gets the same part back, to its own wallet.
+- **Splitting at the table** (`lib/table-split.ts`, "Split the bill" in Scan & Pay, and `/pay/split/[id]`, a page the person who started shares with the table).
+  - Everyone who scans the same bill joins the same split.
+  - **Pay for what I had:**
+    - This is the default when the bill's items, tax and service add up to the bill.
+    - Picks are per bill line. A line tapped by several people is split evenly between them, with the odd cents to whoever tapped first.
+    - Tax and service are shared in proportion to each person's items, with the remainder cents going to the largest fractions.
+    - Nobody can pay until every line has been picked. Once someone has paid, the picks are fixed, so every part stays exact and every item is paid once.
+  - **Enter my amount:** the default without items. A part can't go over what's left, and the bill closes at exactly zero.
+  - **Split evenly:** the people chosen, with the odd cents to the first.
+  - **Each person:** one part each, with their own tip on top.
+  - **When it closes:** the bill is marked paid when the last part lands, and the vendor gets one "Bill paid" notice.
+  - **After 20 minutes:** the person who started it pays what's left, from their own wallet, once. It runs under a per-split lock with a unique COVER part and a request key.
+    - They see "Not paid: …", and the people who didn't pay are told too.
+    - If their wallet is short, they're asked to top up, and the job tries again on its next run.
+- **Bills** can carry tax and service charge (`taxCents`, `serviceCents`), included in the amount.
+- **Refunds come out of waiting money first** (`refundLines` in `lib/ledger.ts`).
+  - The vendor's refunded share and tip are taken from money still in its 7 days, soonest first. Each part is dated like the money it reduces, so nothing jumps when that date arrives.
+  - Anything more comes off what's available, which is the next payout.
+  - ETA's fee comes back in proportion, so all of it comes back on a full refund.
+- **Money screen** (`vendorMoney`):
+  - **Coming to you:** money waiting, by the day it's ready.
+  - **Next payout:** what's available, and the Monday it's paid. Below J$2,000 it says so.
+  - **Paid out.**
+  - **This month so far.**
+  - **Monthly statements**, as a PDF or a spreadsheet.
+
+  Coming to you + Next payout + Paid out = every payment, minus ETA's net fees and refunds.
+- **Monthly statements** (`lib/statements.ts`).
+  - Built from the same ledger lines as the Money screen: opening balance, sales (before ETA's fee), ETA fees on their own line, tips, refunds, payouts, closing balance, and every line.
+  - On the 1st (Jamaica time), the payout job saves last month's statement for every business with money lines. It emails the owners once, with the PDF and CSV attached, and notifies them in the app.
+  - Past months are kept. The current month is built live.
+  - The PDF is written by `lib/pdf.ts`: a plain-text PDF with no new dependency.
+  - Email attachments are sent through both Resend and Postmark.
+- **Bank changes** now also notify the owners in the app, along with the existing email. SMS still waits for a sender: Twilio Verify can't send free text.

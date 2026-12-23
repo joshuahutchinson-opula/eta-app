@@ -125,12 +125,32 @@ export async function refundLines(db: TxClient, payment: { id: string; userId: s
     { account: ACC.sales, cents: -sale, kind: 'refund', transactionId: refundId },
   ]
   if (p.vendorAccount) {
-    lines.push({ account: p.vendorAccount, cents: -share, kind: 'refund_share', transactionId: refundId })
-    lines.push({ account: p.vendorAccount, cents: -tip, kind: 'refund_tip', transactionId: refundId })
+    // Spec 7: a refund comes out of the vendor's money still waiting first
+    // (each part dated like the waiting money it reduces), then out of the
+    // next payout (available now).
+    const waiting = await waitingByDate(db, p.vendorAccount)
+    for (const [kind, cents] of [['refund_share', share], ['refund_tip', tip]] as const) {
+      let left = cents
+      for (const w of waiting) {
+        if (left <= 0) break
+        const take = Math.min(left, w.cents)
+        if (take <= 0) continue
+        lines.push({ account: p.vendorAccount, cents: -take, kind, availableAt: w.at, transactionId: refundId })
+        w.cents -= take
+        left -= take
+      }
+      if (left > 0) lines.push({ account: p.vendorAccount, cents: -left, kind, transactionId: refundId })
+    }
   } else if (share + tip) {
     lines.push({ account: ACC.sales, cents: -(share + tip), kind: 'refund', transactionId: refundId })
   }
   return lines
+}
+
+/** A vendor's money still waiting out its days, by the date it becomes available (soonest first). */
+async function waitingByDate(db: TxClient, account: string, now = new Date()) {
+  const rows = await db.moneyLine.groupBy({ by: ['availableAt'], where: { account, availableAt: { gt: now } }, _sum: { cents: true }, orderBy: { availableAt: 'asc' } })
+  return rows.filter(r => r.availableAt && (r._sum.cents ?? 0) > 0).map(r => ({ at: r.availableAt as Date, cents: r._sum.cents ?? 0 }))
 }
 
 /** Every account's balance is the sum of its lines, and all lines add up to zero (for checks and tests). */

@@ -13,7 +13,7 @@ import { settings } from '@/lib/settings'
 import { ACC, post } from '@/lib/ledger'
 import { convert } from '@/lib/money'
 import { getUsdToJmd } from '@/lib/exchange-rate'
-import { jmDay, jmDayEnd, jmDayStart, jmParts } from '@/lib/jm-time'
+import { addJmDays, jmAt, jmDay, jmDayEnd, jmDayStart, jmParts } from '@/lib/jm-time'
 import { wipay } from '@/lib/wipay'
 import { emailConfigured, send } from '@/lib/email'
 import { notifyUser } from '@/lib/notify'
@@ -154,14 +154,48 @@ export async function runPayoutJobs(at = new Date()) {
   const yesterday = jmDay(new Date(at.getTime() - 86_400_000))
   const done = await prisma.reconciliation.findUnique({ where: { day: yesterday } })
   const rec = done ? null : await reconcileDay(yesterday).catch(err => { console.error('Reconciliation failed:', err); return null })
-  return { payouts: batch.payouts.length, reconciled: rec ? { day: rec.day, ok: rec.ok } : null }
+  // Monthly statements go out on the 1st (Spec 7).
+  const { runStatementJobs } = await import('@/lib/statements')
+  const statements = await runStatementJobs(at).catch(err => { console.error('Statements failed:', err); return { sent: 0 } })
+  return { payouts: batch.payouts.length, reconciled: rec ? { day: rec.day, ok: rec.ok } : null, statements: statements.sent }
 }
 
-/** The vendor's money screen: balance, payouts and statements. */
-export async function vendorMoney(vendorId: string) {
-  const [balance, payouts] = await Promise.all([
-    vendorBalance(vendorId),
+/**
+ * The vendor's Money screen (Spec 7): Coming to you (money waiting out its 7
+ * days, with the date each amount is ready), Next payout (what's available
+ * and the Monday it's paid), Paid out, this month so far, and the monthly
+ * statements. Coming to you + Next payout + Paid out = every payment, minus
+ * ETA's fees and refunds.
+ */
+export async function vendorMoney(vendorId: string, at = new Date()) {
+  const account = ACC.vendor(vendorId)
+  const p = await settings('payouts')
+  const [balance, payouts, waiting, paid, statements] = await Promise.all([
+    vendorBalance(vendorId, at),
     prisma.payout.findMany({ where: { vendorId }, orderBy: { createdAt: 'desc' }, take: 20 }),
+    prisma.moneyLine.groupBy({ by: ['availableAt'], where: { account, availableAt: { gt: at } }, _sum: { cents: true }, orderBy: { availableAt: 'asc' } }),
+    prisma.payout.aggregate({ where: { vendorId, status: 'PAID' }, _sum: { cents: true } }),
+    prisma.vendorStatement.findMany({ where: { vendorId }, orderBy: { month: 'desc' }, select: { month: true, sentAt: true } }),
   ])
-  return { balance, payouts: payouts.map(p => ({ id: p.id, batchDay: p.batchDay, cents: p.cents, status: p.status, reference: p.reference, paidAt: p.paidAt?.toISOString() ?? null, statement: p.statement })) }
+  const byDay = new Map<string, number>()
+  for (const w of waiting) {
+    const d = jmDay(w.availableAt!)
+    byDay.set(d, (byDay.get(d) ?? 0) + (w._sum.cents ?? 0))
+  }
+  // The next payout day (Jamaica): today if it's the payout day, else the next one.
+  let day = jmDay(at)
+  while (jmParts(jmAt(day, '12:00')).weekday !== p.payoutWeekday) day = addJmDays(day, 1)
+  const rate = await getUsdToJmd()
+  const minimumCents = convert(p.minimumJmdCents, 'JMD', 'USD', rate.rateMicro)
+  const { monthOf, monthStatement } = await import('@/lib/statements')
+  const month = await monthStatement(vendorId, monthOf(at))
+  return {
+    balance,
+    comingToYou: { cents: balance.heldCents, byDay: Array.from(byDay, ([d, cents]) => ({ day: d, cents })).filter(x => x.cents !== 0) },
+    nextPayout: { cents: balance.availableCents, day, minimumCents, belowMinimum: balance.availableCents < minimumCents },
+    paidOutCents: paid._sum.cents ?? 0,
+    thisMonth: { month: month.month, salesCents: month.salesCents, feesCents: month.feesCents, tipsCents: month.tipsCents, refundsCents: month.refundsCents, payoutsCents: month.payoutsCents, closingCents: month.closingCents },
+    statements: statements.map(s => ({ month: s.month, sentAt: s.sentAt?.toISOString() ?? null })),
+    payouts: payouts.map(p => ({ id: p.id, batchDay: p.batchDay, cents: p.cents, status: p.status, reference: p.reference, paidAt: p.paidAt?.toISOString() ?? null, statement: p.statement })),
+  }
 }

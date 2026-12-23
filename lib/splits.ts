@@ -75,7 +75,7 @@ async function askForShares(bookingId: string) {
   const b = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { shares: true, bookable: { select: { name: true } }, vendor: { select: { name: true } } } })
   const what = b.bookable?.name ?? b.vendor?.name ?? 'booking'
   const by = b.splitDueAt ? formatJm(b.splitDueAt, { hour: 'numeric', minute: '2-digit' }) : ''
-  await Promise.all(b.shares.filter(x => x.status === 'DUE').map(x => notifyUser(x.userId, 'crew', `share:${b.id}:${x.userId}`, { title: `Pay your ${formatCents(x.cents, 'USD')} share of the ${what}`, body: by ? `Due by ${by}. One tap from your ETA Wallet.` : 'One tap from your ETA Wallet.', url: `/bookings/${b.id}` })))
+  await Promise.all(b.shares.filter(x => x.status === 'DUE').map(x => notifyUser(x.userId, 'crew', `share:${b.id}:${x.userId}`, { title: `Pay your ${formatCents(x.cents, 'USD')} share of the ${what}`, body: by ? `Due by ${by}. One tap from your ETA Wallet.` : 'One tap from your ETA Wallet.', url: `/bookings/${b.id}/share` })))
 }
 
 /** A crew member pays their share from their own wallet, straight to the vendor. */
@@ -103,7 +103,7 @@ export async function payShare(userId: string, bookingId: string, now = new Date
   }
   const after = await prisma.booking.findUniqueOrThrow({ where: { id: b.id } })
   if (after.splitState === 'DONE') {
-    await notifyUser(b.userId, 'crew', `split:${b.id}:done`, { title: `Everyone has paid for the ${b.bookable?.name ?? 'booking'}`, body: 'All shares are in.', url: `/bookings/${b.id}` }).catch(() => false)
+    await notifyUser(b.userId, 'crew', `split:${b.id}:done`, { title: `Everyone has paid for the ${b.bookable?.name ?? 'booking'}`, body: 'All shares are in.', url: `/bookings/${b.id}/share` }).catch(() => false)
   }
   return { share: await prisma.bookingShare.findUniqueOrThrow({ where: { id: share.id } }), already: false }
 }
@@ -181,7 +181,7 @@ async function askBooker(bookingId: string, now: Date) {
   await notifyUser(b.userId, 'crew', `split:${b.id}:decide`, {
     title: `Not everyone paid for the ${b.bookable?.name ?? 'booking'}`,
     body: `${names || 'Some shares'} weren’t paid (${formatCents(b.priceCents - b.paidCents, 'USD')}). Cover the rest, or cancel and everyone who paid gets it all back.`,
-    url: `/bookings/${b.id}`,
+    url: `/bookings/${b.id}/share`,
   }).catch(() => false)
 }
 

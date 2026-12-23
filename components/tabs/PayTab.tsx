@@ -374,6 +374,16 @@ export default function ScanAndPayPage() {
             {base > 0 && !walletOk && (paymentsLive && payCode
               ? <button className="btn btn-secondary" style={{ width: '100%', minHeight: '48px', marginBottom: '10px' }} onClick={topUpAndPay} disabled={paying}>Top up <Price usd={Math.max(0, Math.round((total - balance) * 100) / 100)} /> and pay</button>
               : <ComingSoon k="m.soon.payments" style={{ marginBottom: '10px' }} />)}
+            {paymentsLive && payCode && base > 0 && (
+              // Split at the table (Spec 4): each person pays their part from their own wallet.
+              <button className="btn btn-secondary" style={{ width: '100%', minHeight: '48px', marginBottom: '10px' }} disabled={paying} onClick={async () => {
+                setPayError(null)
+                try {
+                  const sp = await apiJson<{ id: string }>('/api/pay/split', { method: 'POST', body: { code: payCode, ...(bill ? {} : { totalCents: Math.round(base * 100) }) } })
+                  router.push(`/pay/split/${sp.id}`)
+                } catch (e) { setPayError(errorText(e)) }
+              }}>Split the bill</button>
+            )}
             <button className="btn btn-tertiary" style={{ width: '100%' }} onClick={reset}>{visit ? t('m.sp.done') : t('m.scan.again')}</button>
           </section>
         )}

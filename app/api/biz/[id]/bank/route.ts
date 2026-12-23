@@ -9,6 +9,7 @@ import { requireStepUp } from '@/lib/step-up'
 import { checkEmailCode, CodeError } from '@/lib/email-codes'
 import { bankChangedEmail, send } from '@/lib/email'
 import { settings } from '@/lib/settings'
+import { notifyUser } from '@/lib/notify'
 import { formatJm } from '@/lib/jm-time'
 import { parseBody, z } from '@/lib/validate'
 
@@ -53,10 +54,11 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     },
   })
   if (changing && holdUntil) {
-    const owners = await prisma.businessMember.findMany({ where: { vendorId: params.id, role: 'OWNER', removedAt: null }, select: { user: { select: { email: true } } } })
+    const owners = await prisma.businessMember.findMany({ where: { vendorId: params.id, role: 'OWNER', removedAt: null }, select: { userId: true, user: { select: { email: true } } } })
     const until = formatJm(holdUntil, { weekday: 'long', month: 'long', day: 'numeric' })
-    // SMS too once a sender is set up (build-notes): Twilio Verify can't send free text.
+    // SMS too once a sender is set up (build-notes): Twilio Verify can't send free text. Until then: email and the app.
     await Promise.all(owners.map(o => send(bankChangedEmail(o.user.email, before.name, digits.slice(-4), until))))
+    await Promise.all(owners.map(o => notifyUser(o.userId, 'bookings', `bank-changed:${params.id}:${now.getTime()}:${o.userId}`, { title: 'Bank details changed', body: `Payouts now go to the account ending ${digits.slice(-4)}. The next payout is held until ${until}. Not you? Contact ETA now.`, url: `/biz/${params.id}/money` }, { whatsapp: false }).catch(() => false)))
   }
   await tryGoLive(params.id)
   return NextResponse.json({ bank: { name: d.accountName, bank: d.bankName, last4: digits.slice(-4) }, payoutHoldUntil: holdUntil })
