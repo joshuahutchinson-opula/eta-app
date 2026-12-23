@@ -95,6 +95,8 @@ export async function confirmTopUp(c: Confirmation, now = new Date()): Promise<C
       const last = await prisma.topUp.findMany({ where: { userId: t.userId, status: { not: 'PENDING' } }, orderBy: { createdAt: 'desc' }, take: 3, select: { status: true } })
       if (last.length === 3 && last.every(x => x.status === 'DECLINED')) {
         await prisma.user.update({ where: { id: t.userId }, data: { topUpsPausedUntil: new Date(now.getTime() + 24 * 3600_000) } })
+        const { flagAccount } = await import('@/lib/points-ledger')
+        await flagAccount(prisma, t.userId, 'card_declines', { topUpId: t.id })
       }
       return { status: 'DECLINED', topUpId: t.id }
     }
@@ -375,8 +377,9 @@ export async function chargeback(topUpId: string, now = new Date()) {
     ])
     await syncWallet(tx, t.userId)
     // Redeeming paused and the account reviewed (Spec 1 Fraud: a chargeback).
-    await tx.user.update({ where: { id: t.userId }, data: { pausedAt: now, pausedReason: 'chargeback' } })
-    await tx.fraudAlert.create({ data: { userId: t.userId, kind: 'chargeback', detail: { topUpId: t.id, disputedCents: disputed, takenFromWalletCents: taken, alreadySpentCents: short } } })
+    const { flagAccount } = await import('@/lib/points-ledger')
+    await flagAccount(tx, t.userId, 'chargeback', { topUpId: t.id, disputedCents: disputed, takenFromWalletCents: taken, alreadySpentCents: short })
+    void now
     return { taken, short }
   })
 }

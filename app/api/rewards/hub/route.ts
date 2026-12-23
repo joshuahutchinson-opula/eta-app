@@ -13,6 +13,8 @@ import { badgesFor } from '@/lib/badges'
 import { townLeaderboard } from '@/lib/leaderboard'
 import { causeFor } from '@/lib/causes'
 import { getTierForPoints, tierProgress } from '@/lib/rewardTiers'
+import { pointsFromLedger } from '@/lib/points-ledger'
+import { friendProgress } from '@/lib/referrals'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +24,9 @@ export async function GET(request: Request) {
   const userId = userIdFromRequest(request)
   try {
     const user = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { points: true, lifetimePoints: true, tierSeen: true, leaderboardOptIn: true, birthday: true, travelerType: true } }) : null
-    const [boosts, cause, badges, board, vouchers, indoorSpots] = await Promise.all([
+    const [ledger, crew, boosts, cause, badges, board, vouchers, indoorSpots] = await Promise.all([
+      user && userId ? pointsFromLedger(prisma, userId) : Promise.resolve(null),
+      user && userId ? friendProgress(userId) : Promise.resolve(null),
       todaysBoosts(city).catch(() => []),
       causeFor(city),
       user && userId ? badgesFor(userId).then(b => b.badges) : Promise.resolve([]),
@@ -31,7 +35,10 @@ export async function GET(request: Request) {
       prisma.vendor.count({ where: { city, indoor: true, visibleInMarketplace: true } })
     ])
     const status = user ? {
-      points: user.points,
+      // Available to spend now; pending points show with when they're ready ("120 pending, ready Dec 3").
+      points: ledger?.available ?? user.points,
+      pendingPoints: ledger?.pending ?? 0,
+      pendingReadyAt: ledger?.nextAvailableAt ?? null,
       lifetimePoints: user.lifetimePoints,
       tier: getTierForPoints(user.lifetimePoints).key,
       tierSeen: user.tierSeen,
@@ -41,7 +48,7 @@ export async function GET(request: Request) {
       birthday: user.birthday,
       local: user.travelerType === 'LOCAL'
     } : null
-    return NextResponse.json({ city, status, boosts, cause, badges, leaderboard: board, activeVouchers: vouchers, indoorSpots })
+    return NextResponse.json({ city, status, boosts, cause, badges, leaderboard: board, activeVouchers: vouchers, indoorSpots, crewProgress: crew && crew.status === 'JOINED' ? crew : null })
   } catch (error) {
     console.error('Error building rewards hub:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })

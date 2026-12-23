@@ -25,7 +25,11 @@ export async function causeFor(city: CityCode): Promise<CauseView | null> {
 
 export class DonateError extends Error {}
 
+/** Give Back (Spec 1): any amount from 10 available points; never more than available; can't be undone. */
 export async function donate(userId: string, causeId: string, points: number) {
+  const { settings } = await import('@/lib/settings')
+  const min = (await settings('points')).minGiveBack
+  if (!Number.isInteger(points) || points < min) throw new DonateError(`Give at least ${min} points`)
   const cause = await prisma.cause.findFirst({ where: { id: causeId, active: true } })
   if (!cause) throw new DonateError('Not found')
   try {
@@ -37,7 +41,7 @@ export async function donate(userId: string, causeId: string, points: number) {
       return { donationId: d.id, raisedPoints: updated.raisedPoints, units: Math.floor(updated.raisedPoints / cause.unitPoints), points: me?.points ?? 0, lifetimePoints: me?.lifetimePoints ?? 0 }
     })
   } catch (e) {
-    if (e instanceof SpendError) throw new DonateError('You don’t have enough points for that yet')
+    if (e instanceof SpendError) throw new DonateError(e.code === 'PAUSED' ? e.message : 'You don’t have enough points for that yet')
     throw e
   }
 }

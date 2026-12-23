@@ -48,7 +48,7 @@ describe("Spec 4 · The crew", () => {
     // Maya shared the link; the new person signs up and joins.
     const newbie = await makeUser()
     await joinTrip(newbie.id, trip.linkCode!, { inviterId: sharer.id })
-    expect(await prisma.referral.findUnique({ where: { refereeId: newbie.id } })).toMatchObject({ referrerId: sharer.id, status: 'PENDING' })
+    expect(await prisma.referral.findUnique({ where: { refereeId: newbie.id } })).toMatchObject({ referrerId: sharer.id, status: 'JOINED' })
     expect((await prisma.user.findUniqueOrThrow({ where: { id: newbie.id } })).referredById).toBe(sharer.id)
     // Without a sharer it's the organiser's invite. An older account isn't a new invite.
     const other = await makeUser()

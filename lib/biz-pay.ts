@@ -15,6 +15,7 @@ import { shortName } from '@/lib/privacy'
 import { BizError, cantPayReason } from '@/lib/biz'
 import { payFromWallet, refundWallet, WalletError } from '@/lib/wallet-pay'
 import { lockUser, paymentParts } from '@/lib/ledger'
+import { planBoosts } from '@/lib/points-ledger'
 import { convert, formatCents } from '@/lib/money'
 import { getUsdToJmd } from '@/lib/exchange-rate'
 import { notifyUser } from '@/lib/notify'
@@ -124,6 +125,9 @@ export async function payVendor(input: PayVendorInput) {
   if (why) throw new PayCodeError(why, 'NOT_PAYABLE')
   // Paying twice is blocked: today's booking here is already paid in full (Spec 3).
   await assertNotPaidTwice(input.userId, v.id)
+  // The boost that applies (quiet hours, rainy day or birthday); worked out before the transaction.
+  const place = await prisma.vendor.findUniqueOrThrow({ where: { id: v.id }, select: { id: true, city: true, indoor: true } })
+  const boosts = await planBoosts(input.userId, place)
   try {
     const tx = await prisma.$transaction(async db => {
       if (input.billId) {
@@ -131,7 +135,7 @@ export async function payVendor(input: PayVendorInput) {
         const claimed = await db.bill.updateMany({ where: { id: input.billId, status: 'OPEN' }, data: { status: 'PAID', paidById: input.userId, paidAt: new Date() } })
         if (!claimed.count) throw new PayCodeError('This bill has already been paid', 'BILL_CLOSED')
       }
-      const row = await payFromWallet(db, { userId: input.userId, cents, tipCents, description: v.name, vendorId: v.id, staffId: input.staffId, billId: input.billId ?? null, requestKey: input.requestKey ?? null, currency, rateMicro: rate?.rateMicro ?? null })
+      const row = await payFromWallet(db, { userId: input.userId, cents, tipCents, description: v.name, vendorId: v.id, staffId: input.staffId, billId: input.billId ?? null, requestKey: input.requestKey ?? null, currency, rateMicro: rate?.rateMicro ?? null, boosts })
       if (input.billId) await db.bill.update({ where: { id: input.billId }, data: { transactionId: row.id } })
       // Paying this vendor that day completes the guest's booking here and counts toward its balance.
       const bookingId = await applyVendorPayment(db, input.userId, v.id, cents)

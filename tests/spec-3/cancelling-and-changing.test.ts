@@ -9,7 +9,7 @@ import { makeBookable, makeUser, makeVendor, setWallet, withPaymentsLive } from 
 const day = (n = 12) => addJmDays(jmDay(), n)
 const HOUR = 3600_000
 const wallet = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id } })).walletBalance
-const points = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id } })).points
+const points = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id } })).lifetimePoints
 
 async function paidBooking(rule: 'FLEXIBLE' | 'STANDARD' | 'STRICT') {
   const v = await makeVendor()

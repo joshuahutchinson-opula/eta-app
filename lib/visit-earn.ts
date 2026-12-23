@@ -13,7 +13,6 @@ import { earn, earnBoosted, type BoostPlan, type EarnedLine } from '@/lib/points
 import { crewGroupsComplete, crewSourceId } from '@/lib/boosts'
 import { addDays, jamaicaDayKey } from '@/lib/trip-dates'
 import { streaks } from '@/lib/passport'
-import { rewardReferralOnFirstVisit } from '@/lib/referrals'
 
 export async function earnForVisit(
   db: TxClient,
@@ -45,8 +44,6 @@ export async function afterVisit(userId: string, vendor: { id: string; city: str
     if (n) out.push({ reason: 'streak3', points: n })
   }
 
-  // A referred friend's first visit pays whoever referred them (tourists and locals alike).
-  await rewardReferralOnFirstVisit(userId).catch(err => console.error('Referral payout failed:', err))
 
   // Crew bonus: the whole group checked in here together.
   const groups = await crewGroupsComplete(userId, vendor.id).catch(() => [])

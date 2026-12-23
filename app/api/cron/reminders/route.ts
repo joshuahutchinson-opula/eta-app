@@ -19,6 +19,9 @@ import { runTripJobs } from '@/lib/trip'
 import { runTicketJobs } from '@/lib/event-tickets'
 import { escalateProblems, runLeftoverJobs } from '@/lib/wallet'
 import { runPayoutJobs } from '@/lib/payouts'
+import { expireInactivePoints, syncMaturedPoints } from '@/lib/points-ledger'
+import { expireVouchers } from '@/lib/vouchers'
+import { runReferralJobs } from '@/lib/referrals'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,8 +34,10 @@ export async function POST(request: Request) {
     const tripJobs = await runTripJobs()
     const ticketJobs = await runTicketJobs()
     const money = { leftovers: await runLeftoverJobs(), escalated: await escalateProblems(), ...(await runPayoutJobs()) }
+    // Points (Spec 1) and Bring Your Crew (Spec 2): pending points mature, unused vouchers give points back, 12-month expiry, referral states.
+    const points = { matured: await syncMaturedPoints(), vouchersExpired: await expireVouchers(), expired: await expireInactivePoints(), referrals: await runReferralJobs() }
     const [bookings, events, planB, homeNudges, rate, wiped] = await Promise.all([runBookingReminders(), runEventReminders(), runPlanBAlerts(), runHomeNudges(), getUsdToJmd(), wipeClosedAccounts()])
-    return NextResponse.json({ bookingJobs, tripJobs, ticketJobs, money, bookings, events, planB, homeNudges, usdToJmd: rate.rate, wipedAccounts: wiped })
+    return NextResponse.json({ bookingJobs, tripJobs, ticketJobs, money, points, bookings, events, planB, homeNudges, usdToJmd: rate.rate, wipedAccounts: wiped })
   } catch (error) {
     console.error('Reminder job failed:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })

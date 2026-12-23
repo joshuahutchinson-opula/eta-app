@@ -72,7 +72,9 @@ export default function ProfilePage() {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [rate, setRate] = useState<number | null>(null)
-  const [referral, setReferral] = useState<{ code: string; pointsPerReferral: number; invited: number; rewarded: number; pointsEarned: number } | null>(null)
+  const [referral, setReferral] = useState<{ code: string; link: string; shareText: string; friendBonus: number; inviterBonus: number; pointsPerReferral: number; invited: number; rewarded: number; pointsEarned: number; invitesLeftThisYear: number; friends: { id: string; name: string; progress: string }[] } | null>(null)
+  const [crewCode, setCrewCode] = useState('')
+  const [crewCodeMsg, setCrewCodeMsg] = useState<string | null>(null)
   const [inviteCopied, setInviteCopied] = useState(false)
 
   useEffect(() => {
@@ -211,8 +213,9 @@ export default function ProfilePage() {
 
   const shareInvite = async () => {
     if (!referral) return
-    const url = absoluteUrl(`/register?ref=${encodeURIComponent(referral.code)}`)
-    const text = t('m.invite.shareText', { code: referral.code, points: referral.pointsPerReferral })
+    // Spec 2: the message leads with the friend's benefit.
+    const url = referral.link || absoluteUrl(`/r/${encodeURIComponent(referral.code)}`)
+    const text = referral.shareText ? referral.shareText.replace(` ${url}`, '') : t('m.invite.shareText', { code: referral.code, points: referral.pointsPerReferral })
     if (navigator.share) {
       navigator.share({ title: 'ETA', text, url }).catch(() => {})
       return
@@ -220,6 +223,15 @@ export default function ProfilePage() {
     await navigator.clipboard?.writeText(`${text} ${url}`).catch(() => {})
     setInviteCopied(true)
     setTimeout(() => setInviteCopied(false), 1800)
+  }
+
+  // Forgot the link? A code can be added within 7 days of signing up, before any spending (Spec 2).
+  const addCrewCode = async () => {
+    if (!crewCode.trim()) return
+    const res = await fetch('/api/referrals', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ code: crewCode.trim() }) }).catch(() => null)
+    const data = await res?.json().catch(() => ({}))
+    setCrewCodeMsg(res?.ok ? (data?.status === 'REJECTED' ? 'This invite doesn’t qualify' : 'Code added. Spend $10 to unlock your bonus points.') : data?.error ?? 'Something went wrong — try again')
+    if (res?.ok) setCrewCode('')
   }
 
   // Per-type notification preferences live on the account; the device's own
@@ -485,11 +497,26 @@ export default function ProfilePage() {
                 <Icon name="share" size={16} /> {inviteCopied ? '✓' : t('m.invite.share')}
               </button>
             </div>
+            <p style={{ fontSize: '13px', color: 'var(--label-secondary)', marginTop: '10px' }}>
+              They get {referral.friendBonus} bonus points, you get {referral.inviterBonus}, when they spend their first $10.
+            </p>
             {referral.invited > 0 && (
               <p className="num-font" style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '10px' }}>
-                {t('m.invite.stats', { invited: referral.invited, rewarded: referral.rewarded, earned: referral.pointsEarned })}
+                {t('m.invite.stats', { invited: referral.invited, rewarded: referral.rewarded, earned: referral.pointsEarned })} · {referral.invitesLeftThisYear} invites left this year
               </p>
             )}
+            {referral.friends?.length > 0 && (
+              <ul style={{ listStyle: 'none', padding: 0, margin: '10px 0 0' }}>
+                {referral.friends.map(f => (
+                  <li key={f.id} style={{ fontSize: '14px', color: 'var(--label-primary)', padding: '6px 0', borderTop: '1px solid var(--separator)' }}>{f.name} · {f.progress}</li>
+                ))}
+              </ul>
+            )}
+            <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+              <input aria-label="Add a friend's code" placeholder="Have a code? Add it" value={crewCode} onChange={e => setCrewCode(e.target.value.toUpperCase())} style={{ flex: 1, padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--separator)', background: 'var(--system-bg-secondary)', fontSize: '15px' }} />
+              <button className="btn" onClick={addCrewCode} style={{ padding: '0 14px' }}>Add</button>
+            </div>
+            {crewCodeMsg && <p role="status" style={{ fontSize: '13px', color: 'var(--label-secondary)', marginTop: '6px' }}>{crewCodeMsg}</p>}
           </div>
         )}
 

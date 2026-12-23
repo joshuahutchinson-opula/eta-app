@@ -19,6 +19,9 @@ export interface HubStatus {
   percent: number
   pointsToNext: number
   next: string | null
+  /** Points earned in the last 3 days, not spendable yet (Spec 1). */
+  pendingPoints?: number
+  pendingReadyAt?: string | null
 }
 
 /** A sentence with one number in it, the number set in the mono face. */
@@ -53,6 +56,12 @@ export default function StatusCard({ status, activeVouchers, memberSince }: { st
             <span className="num" style={{ fontSize: '40px', lineHeight: 1 }}>{n(status.points)}</span>
             <span style={{ fontSize: '15px', fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{t('m.rw.pts')}</span>
           </p>
+
+          {(status.pendingPoints ?? 0) > 0 && (
+            <p style={{ margin: '6px 0 0', fontSize: '13px', color: 'rgba(255,255,255,0.85)' }}>
+              <span className="num">{n(status.pendingPoints ?? 0)}</span> pending{status.pendingReadyAt ? `, ready ${new Date(status.pendingReadyAt).toLocaleDateString(locale, { month: 'short', day: 'numeric' })}` : ''}
+            </p>
+          )}
 
           <div style={{ marginTop: '18px', display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '13px' }}>
             <span style={{ fontWeight: 600 }}>{labels.tier(tier.key)}</span>

@@ -24,7 +24,7 @@ describe("Spec 5 · Refunds and payouts", () => {
     const wt = await makeTicketType(week.id, { priceCents: 3000 })
     const a = await makeUser({ wallet: 100 })
     const ta = await buy(a.id, week.id, wt.id, now)
-    const earned = (await user(a.id)).points
+    const earned = (await user(a.id)).lifetimePoints
     expect(earned).toBeGreaterThan(0)
     expect(await refundable(ta, new Date(start.getTime() - 7 * DAY - HOUR))).toMatchObject({ ok: true })
     expect(await refundable(ta, new Date(start.getTime() - 7 * DAY + HOUR))).toMatchObject({ ok: false })
@@ -32,7 +32,7 @@ describe("Spec 5 · Refunds and payouts", () => {
     expect(await requestRefund(a.id, ta.id, new Date(start.getTime() - 8 * DAY))).toBe(3000)
     const after = await user(a.id)
     expect(after.walletBalance).toBeCloseTo(100, 10)
-    expect(after.points).toBe(0)
+    expect(after.lifetimePoints).toBe(0)
     expect(await prisma.transaction.count({ where: { userId: a.id, type: 'REFUND', rail: 'ETA Wallet', amount: 30 } })).toBe(1)
     // Twice: nothing more.
     await expect(requestRefund(a.id, ta.id, new Date(start.getTime() - 8 * DAY))).rejects.toMatchObject({ code: 'NO_REFUND' })
@@ -47,7 +47,7 @@ describe("Spec 5 · Refunds and payouts", () => {
     await expect(requestRefund(b.id, tb.id, new Date(start2.getTime() - 23 * HOUR))).rejects.toMatchObject({ code: 'NO_REFUND' })
     expect(await requestRefund(b.id, tb.id, new Date(start2.getTime() - 25 * HOUR))).toBe(2000)
     expect((await user(b.id)).walletBalance).toBeCloseTo(100, 10)
-    expect((await user(b.id)).points).toBe(0)
+    expect((await user(b.id)).lifetimePoints).toBe(0)
 
     // No refunds.
     const none = await makeEvent({ refundRule: 'NONE', startAt: new Date(now.getTime() + 30 * DAY) })
@@ -76,7 +76,7 @@ describe("Spec 5 · Refunds and payouts", () => {
     await expect(cancelEvent(ev.id)).rejects.toMatchObject({ code: 'ALREADY_CANCELLED' })
     for (const p of people) {
       expect((await user(p.id)).walletBalance).toBeCloseTo(100, 10)
-      expect((await user(p.id)).points).toBe(0)
+      expect((await user(p.id)).lifetimePoints).toBe(0)
       expect(await prisma.transaction.count({ where: { userId: p.id, type: 'REFUND' } })).toBe(1)
     }
     expect(await prisma.ticket.count({ where: { eventId: ev.id, status: 'REFUNDED' } })).toBe(3)

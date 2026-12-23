@@ -50,6 +50,7 @@ export const ADMIN_ACTIONS = [
   'refund_payment', 'adjust_points', 'pause_account', 'unpause_account',
   'approve_event', 'reject_event', 'approve_early_payout', 'decline_early_payout',
   'build_payout_batch', 'mark_payout_paid', 'resolve_problem', 'chargeback', 'release_topup', 'reject_topup', 'give_credit', 'retry_card_refund',
+  'approve_referral', 'reject_referral',
 ] as const
 export type AdminActionName = (typeof ADMIN_ACTIONS)[number]
 
@@ -67,6 +68,7 @@ const TARGET: Record<AdminActionName, string> = {
   approve_event: 'Event', reject_event: 'Event', approve_early_payout: 'EarlyPayout', decline_early_payout: 'EarlyPayout',
   build_payout_batch: 'Payout', mark_payout_paid: 'Payout', resolve_problem: 'PaymentProblem', chargeback: 'TopUp', release_topup: 'TopUp', reject_topup: 'TopUp',
   give_credit: 'User', retry_card_refund: 'CardRefund',
+  approve_referral: 'Referral', reject_referral: 'Referral',
 }
 
 /** Does this action wait for a second admin? */
@@ -128,14 +130,21 @@ async function execute(adminId: string, req: AdminRequest): Promise<unknown> {
       const points = Math.trunc(Number(req.data?.points))
       if (!Number.isFinite(points) || points === 0) throw new AdminError('Give the points to add or take away', 'BAD_INPUT', 400)
       // A new, reasoned ledger line; never an edit of an old one.
-      await prisma.$transaction([
-        prisma.pointsLedger.create({ data: { userId: req.targetId, points, kind: 'adjust', reason: `admin: ${req.reason}`.slice(0, 200), sourceType: 'admin_action' } }),
-        prisma.user.update({ where: { id: req.targetId }, data: { points: { increment: points } } }),
-      ])
+      await prisma.$transaction(async tx => {
+        await tx.pointsLedger.create({ data: { userId: req.targetId, points, kind: 'adjust', reason: `admin: ${req.reason}`.slice(0, 200), sourceType: 'admin_action' } })
+        const { syncPoints } = await import('@/lib/points-ledger')
+        await syncPoints(tx, req.targetId)
+      })
       return { points }
     }
     case 'pause_account': await prisma.user.update({ where: { id: req.targetId }, data: { pausedAt: new Date(), pausedReason: req.reason } }); return { paused: true }
-    case 'unpause_account': await prisma.user.update({ where: { id: req.targetId }, data: { pausedAt: null, pausedReason: null } }); return { paused: false }
+    case 'unpause_account': {
+      // Clears both pauses: Spec 6 (account) and Spec 1 fraud review (redeeming), and closes its alerts.
+      await prisma.user.update({ where: { id: req.targetId }, data: { pausedAt: null, pausedReason: null } })
+      const { clearAccount } = await import('@/lib/fraud')
+      await clearAccount(req.targetId)
+      return { paused: false }
+    }
     case 'approve_event': { const { approveEvent } = await import('@/lib/promoter'); return { status: (await approveEvent(req.targetId)).status } }
     case 'reject_event': {
       const r = await prisma.event.updateMany({ where: { id: req.targetId, status: 'IN_REVIEW' }, data: { status: 'DRAFT' } })
@@ -198,6 +207,14 @@ async function execute(adminId: string, req: AdminRequest): Promise<unknown> {
       const { giveCredit } = await import('@/lib/wallet-pay')
       await prisma.$transaction(tx => giveCredit(tx, req.targetId, cents, `ETA credit: ${req.reason}`))
       return { cents }
+    }
+    case 'approve_referral':
+    case 'reject_referral': {
+      // Spec 2: held referrals are approved (both bonuses paid) or rejected, with the reason.
+      const { decideHeldReferral } = await import('@/lib/referrals')
+      const ref = await decideHeldReferral(req.targetId, req.action === 'approve_referral', req.reason)
+      if (!ref) throw new AdminError('Referral not found', 'NOT_FOUND', 404)
+      return { status: ref.status }
     }
     case 'retry_card_refund': {
       const r = await prisma.cardRefund.findUnique({ where: { id: req.targetId }, include: { topUp: true } })

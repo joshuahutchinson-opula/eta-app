@@ -313,15 +313,14 @@ export async function payTicket(userId: string, ticketId: string, input: PayInpu
       }
       const cents = held.priceCents - discount
       const payment = cents > 0
-        ? await payFromWallet(tx, { userId, cents, description: `${ev.title} · ${held.type?.name ?? 'Ticket'}`, vendorId: ev.vendorId, ticketId: held.id })
+        ? await payFromWallet(tx, { userId, cents, description: `${ev.title} · ${held.type?.name ?? 'Ticket'}`, vendorId: ev.vendorId, ticketId: held.id, earnReason: 'ticket' })
         : null
       const r = await tx.ticket.updateMany({
         where: { id: held.id, status: 'HELD' },
         data: { status: 'CONFIRMED', holdUntil: null, discountCents: discount, paidCents: cents, totalPrice: cents / 100, promoCodeId: promoId, transactionId: payment?.id ?? null, tripId: await tripCovering(userId, jmDay(ev.startAt)) },
       })
       if (!r.count) throw new TicketError('Your hold ran out', 'HOLD_EXPIRED', 410)
-      // Points like any wallet payment; free tickets earn nothing.
-      if (cents > 0) await earn(tx, { userId, reason: 'ticket', points: Math.floor(cents / 100) * EARN.bookingPerDollar, sourceType: 'ticket', sourceId: held.id, city: ev.city, vendorId: ev.vendorId })
+      // Points like any wallet payment (payFromWallet); free tickets earn nothing.
       await tx.eventWaitlist.updateMany({ where: { eventId: ev.id, userId, status: { in: ['HOLDING', 'OFFERED'] } }, data: { status: 'BOUGHT' } })
       // A sell-back ticket: the person who sold it back gets a full refund.
       if (held.replacesId) {
@@ -357,14 +356,7 @@ async function refundInTx(tx: TxClient, t: Ticket, cents: number, why: string, n
     const ev = await tx.event.findUnique({ where: { id: t.eventId }, select: { title: true, vendorId: true } })
     await refundWallet(tx, { userId: t.userId, cents, paymentId: t.transactionId, vendorId: ev?.vendorId ?? null, description: `Refund · ${ev?.title ?? 'Ticket'} (${why})` })
   }
-  if (t.userId) {
-    const earned = await tx.pointsLedger.findFirst({ where: { userId: t.userId, reason: 'ticket', sourceId: t.id, kind: 'earn' }, select: { points: true } })
-    const take = earned && t.paidCents > 0 ? Math.floor((earned.points * cents) / t.paidCents) : 0
-    if (take > 0) {
-      const made = await tx.pointsLedger.createMany({ data: [{ userId: t.userId, points: -take, kind: 'refund', reason: 'ticket_refund', sourceType: 'ticket', sourceId: t.id }], skipDuplicates: true })
-      if (made.count) await tx.user.update({ where: { id: t.userId }, data: { points: { decrement: take } } })
-    }
-  }
+  // Points come back through refundWallet (Spec 1).
   return true
 }
 
@@ -469,9 +461,8 @@ export async function reserveTable(userId: string, eventId: string, typeId: stri
     return await prisma.$transaction(async tx => {
       const got = await tx.$executeRaw`UPDATE "TicketType" SET "taken" = "taken" + 1 WHERE "id" = ${type.id} AND "taken" + "reserved" < "quantity"`
       if (!got) throw new TicketError('No tables left', 'SOLD_OUT')
-      const pay = type.priceCents > 0 ? await payFromWallet(tx, { userId, amount: type.priceCents / 100, description: `${ev.title} · ${type.name}`, vendorId: ev.vendorId }) : null
+      const pay = type.priceCents > 0 ? await payFromWallet(tx, { userId, cents: type.priceCents, description: `${ev.title} · ${type.name}`, vendorId: ev.vendorId, earnReason: 'ticket' }) : null
       const table = await tx.eventTable.create({ data: { eventId, typeId, ownerId: userId, paidCents: type.priceCents, transactionId: pay?.id ?? null } })
-      if (type.priceCents > 0) await earn(tx, { userId, reason: 'ticket', points: Math.floor(type.priceCents / 100) * EARN.bookingPerDollar, sourceType: 'table', sourceId: table.id, city: ev.city, vendorId: ev.vendorId })
       return table
     })
   } catch (err) {

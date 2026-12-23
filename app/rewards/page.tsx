@@ -44,6 +44,8 @@ interface Hub {
   leaderboard: Board
   activeVouchers: number
   indoorSpots?: number
+  /** Bring Your Crew: the friend's progress until they qualify (Spec 2). */
+  crewProgress?: { text: string; spentCents: number; qualifyCents: number } | null
 }
 
 export default function RewardsHub() {
@@ -148,6 +150,15 @@ export default function RewardsHub() {
       ) : (
         <div className="rh-pad content-fade-in">
           <StatusCard status={status} activeVouchers={hub.activeVouchers} memberSince={user.createdAt ?? null} />
+
+          {hub.crewProgress && (
+            <div className="card" role="status" style={{ padding: '14px 16px', marginTop: '12px', cursor: 'default' }}>
+              <p style={{ fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{hub.crewProgress.text}</p>
+              <div className="rh-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((hub.crewProgress.spentCents / hub.crewProgress.qualifyCents) * 100))} style={{ marginTop: '10px' }}>
+                <i style={{ width: `${Math.min(100, Math.round((hub.crewProgress.spentCents / hub.crewProgress.qualifyCents) * 100))}%` }} />
+              </div>
+            </div>
+          )}
 
           <section className="rh-sec" aria-label={t('m.rw.boostsTitle')}>
             <p className="rh-eb">{t('m.rw.todayIn', { town: town.name })}</p>

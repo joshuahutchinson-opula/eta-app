@@ -210,3 +210,66 @@ All of this is behind `PAYMENTS_LIVE`, which stays off. With it off, every payin
   - Test wallets are funded through `setWallet()`, which makes a confirmed test top-up, so the ledger always adds up.
   - Two older tests now use real wallet payments.
   - `ledgerAddsUp()` checks that every wallet matches its lines and that the lines add up to zero.
+
+## Stage 8: Points (Spec 1) and Bring Your Crew (Spec 2)
+
+- **One way points move.** `lib/points-ledger.ts` writes every earn, spend, take-back, return and expiry as a PointsLedger line. `User.points` (available now) and `User.lifetimePoints` (tier) are caches, reset from the lines after every change. A cron step refreshes users whose pending points matured.
+- **Opening balances.** Migration `20261227000100_points_opening` writes each existing user's balance as an `opening` line (available) and an `opening_lifetime` line (tier only), so the caches match the ledger from day one.
+- **Only wallet spending earns.**
+  - `payFromWallet` earns for Scan & Pay, bookings, tickets and packages: 2 points per US$1 of card money, with tips and ETA credit left out and fractions dropped. Earns are pending for 3 days.
+  - Visits, streaks, reviews, story tags, quests, photo spots, secret spots and challenges no longer earn. Their code paths stay for badges and stamps, but `earn()` credits nothing for those reasons.
+  - Referrals no longer pay on a first visit: `rewardReferralOnFirstVisit` is gone.
+- **Boosts.** Quiet hours, rainy day and birthday (Explorer and up) each double the points. When more than one applies, only one counts. The extra points are a separate ledger line naming the boost.
+- **Limits.** Above 2,000 points from one payment or 5,000 a day, the extra isn't added and the account is flagged `points_limit`.
+- **Refund take-back is in proportion to the payment total, tip included.** Refunding $55 of a $110 payment ($100 plus a $10 tip) takes back half the points. If the points are still pending, the take-back line carries the same date, so the pending points are cancelled. Otherwise the balance can go below zero, and redeeming is refused until it's positive again.
+- **Tier drops** happen only through refunds. When one does, the customer gets "Your status is now X" with the reason, and `tierSeen` is lowered so the next tier-up moment shows again.
+- **12-month expiry.** If an account has no earn, spend or gift for 12 months, its available points expire in one `expire` line, with a notice. Lifetime points and tier are kept. It runs in the cron.
+- **Redeem and Give Back pause.** Spec 1's "redeeming paused" is a separate field, `User.redeemPausedAt`, from the Spec 6 account pause. A paused account can still pay and earn. These all set it, through `flagAccount`:
+  - new_account_burst;
+  - round_amounts;
+  - card_declines (top-ups are also paused for 24 hours);
+  - chargeback (this replaces Stage 7's full account pause);
+  - points_limit.
+
+  The admin action `unpause_account` clears both pauses, closes the alerts, and pays any Bring Your Crew bonuses that were waiting on that account.
+- **"Again and again" round amounts** means 4 or more payments that are whole multiples of US$10, to the same vendor, within 7 days.
+- **Vouchers.**
+  - The customer can cancel an unused voucher at `POST /api/rewards/redemptions/[code]/cancel`, and the points come straight back.
+  - Expired vouchers give their points back from the cron, with a notice.
+  - Both returns are one `return` line keyed to the voucher, so the points come back exactly once.
+  - Cancelled vouchers don't count toward a reward's caps.
+- **Give Back** needs at least 10 available points. Pending points can't be given.
+- **Rewards hub** shows the available points and the pending points with when they're ready ("120 pending, ready Dec 3"). Until the friend qualifies, the Bring Your Crew progress card shows too.
+- **Bring Your Crew** (`lib/referrals.ts`).
+  - **States:** JOINED, QUALIFIED, REWARDED, EXPIRED, HELD, CANCELLED and REJECTED. Old PENDING rows became JOINED, with 90 days from sign-up.
+  - **Joining:** the remembered link or typed code at sign-up (`/api/account/claim`), a code added in Profile (`POST /api/referrals`), or a trip link. All three follow the same rules.
+  - **Qualifying** happens inside the payment's transaction, under a row lock on the referral, so simultaneous payments pay once. Both bonuses are pending for 3 days. After the 3 days, the cron moves the referral to REWARDED and sends "ready to spend".
+  - **Bonuses keep their amounts.** The amounts promised when the friend joined are stored on the referral and honoured if the settings change later.
+  - **Refunds:** if refunds take the friend's spend under $10 inside the 3 days, the referral is Cancelled and two negative lines cancel both pending bonuses. After the 3 days, the bonuses stand.
+  - **Rejected** for any of these, checked when the friend joins and again when they qualify (a card or phone can be added later):
+    - same device (a shared session device id);
+    - a previous account on the friend's device;
+    - the same card (the top-up's `cardRef`);
+    - the same phone number;
+    - inviting yourself (emails that match once `+tags` and dots are removed).
+
+    Phone numbers are already unique per account, so the phone check compares every number on each account (phone and WhatsApp), digits only.
+  - **Held for review:**
+    - more than 5 qualified for one inviter in 7 days;
+    - this friend and at least 2 earlier friends of the same inviter each paid only one vendor, the same one;
+    - either account is paused.
+
+    Admins approve or reject with `approve_referral` / `reject_referral`.
+  - **Inviter cap:** past 25 paid referrals in 12 months, or if the inviter's account is closed, the friend still gets 200 and the inviter gets nothing. A capped inviter is told they've reached the yearly limit.
+  - **Notifications** follow the Spec 2 table, each with a once-key. Scan & Pay sends the "qualified" notices at once. For bookings, tickets and packages, the 5-minute cron sends them.
+  - **Expired or rejected:** the inviter is told "Maya's invite expired". When a referral is rejected, the friend is also told "This invite doesn't qualify", as the abuse table says.
+  - **Invite landing page** `/r/[code]`: "Jordan invited you: get 200 bonus points", and Sign up. It remembers the code on the phone for 30 days, and the last link opened wins.
+  - **Sign-up** has an optional "Friend's code" field.
+  - **Profile → Bring Your Crew:**
+    - the share message leads with the friend's benefit and uses the `/r/` link;
+    - each invite shows "Maya · $6 of $10 · 18 days left" or its state;
+    - it shows invites left this year;
+    - there's an "Add a code" field.
+- **Tests:**
+  - Older tests that read `points` right after paying now read `lifetimePoints`, because new points are pending.
+  - Tests that set tiers now write `opening_lifetime` lines instead of setting the cache.

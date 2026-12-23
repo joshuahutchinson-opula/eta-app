@@ -8,6 +8,7 @@
 // ETA credit is spent before card money. The user's row is locked first, so
 // two payments on one wallet run one after the other and can't overdraw it.
 import type { prisma } from '@/lib/prisma'
+import { earnForPurchase, takeBackForRefund, type BoostPlan } from '@/lib/points-ledger'
 import { ACC, feeBpsForVendor, heldUntil, lockUser, paymentParts, post, refundLines, splitPurchase, syncWallet, walletParts, type Line } from '@/lib/ledger'
 
 /** The client handed to prisma.$transaction callbacks (the extended client, minus its lifecycle methods). */
@@ -37,6 +38,10 @@ export interface ChargeInput {
   /** The currency the customer saw and the day's rate used (Spec 1: each payment records both). */
   currency?: 'USD' | 'JMD'
   rateMicro?: number | null
+  /** What the points are for (Spec 1: every wallet purchase earns the same way). */
+  earnReason?: 'payment' | 'booking' | 'ticket'
+  /** The boost that applies (planBoosts, worked out before the transaction). */
+  boosts?: BoostPlan | null
 }
 
 export async function payFromWallet(tx: TxClient, input: ChargeInput) {
@@ -89,6 +94,13 @@ export async function payFromWallet(tx: TxClient, input: ChargeInput) {
   }
   await post(tx, lines)
   await syncWallet(tx, input.userId)
+  // Points follow spending: card money only, tip and ETA credit excluded (Spec 1).
+  const eligibleCents = Math.max(0, purchaseCents - fromCredit)
+  const v = input.vendorId ? await tx.vendor.findUnique({ where: { id: input.vendorId }, select: { city: true } }) : null
+  await earnForPurchase(tx, { userId: input.userId, transactionId: row.id, eligibleCents, reason: input.earnReason ?? 'payment', vendorId: input.vendorId ?? null, city: v?.city ?? null, boosts: input.boosts ?? null })
+  // Bring Your Crew: the friend's first $10 of wallet spending (Spec 2).
+  const { trackReferralSpend } = await import('@/lib/referrals')
+  await trackReferralSpend(tx, input.userId, eligibleCents)
   return row
 }
 
@@ -131,6 +143,13 @@ export async function refundWallet(tx: TxClient, input: RefundInput) {
     const row = await make(take, p)
     first ??= row
     await post(tx, await refundLines(tx, { id: p, userId: input.userId }, take, row.id))
+    // A refund takes back the points that purchase earned, and can undo a Bring Your Crew qualification.
+    await takeBackForRefund(tx, { paymentId: p, refundId: row.id })
+    const paid = await tx.transaction.findUnique({ where: { id: p }, select: { amount: true, amountCents: true } })
+    const paidCents = Math.round((paid?.amount ?? 0) * 100)
+    const eligible = paidCents > 0 ? Math.floor((take * Math.max(0, Math.min(paid?.amountCents ?? paidCents, parts.cardCents))) / paidCents) : 0
+    const { referralRefund } = await import('@/lib/referrals')
+    await referralRefund(tx, input.userId, eligible)
     left -= take
   }
   if (left > 0) {

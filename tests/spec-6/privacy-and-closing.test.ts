@@ -30,6 +30,7 @@ describe('Spec 6 · Privacy and closing', () => {
     await prisma.ticket.create({ data: { userId: u.id, eventId: event.id, quantity: 1, unitPrice: 15, totalPrice: 15, code: ticketCode() } })
     await prisma.transaction.create({ data: { userId: u.id, vendorId: vendor.id, amount: 12, type: 'PAYMENT', status: 'COMPLETED' } })
     await prisma.pointsLedger.create({ data: { userId: u.id, points: 24, kind: 'earn', reason: 'payment' } })
+    await (await import('@/lib/points-ledger')).syncPoints(prisma, u.id)
     const t = await signIn(u)
     const r = await call(exportData, { token: t, body: {} })
     expect(r.status).toBe(200)

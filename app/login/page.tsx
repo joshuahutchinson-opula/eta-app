@@ -29,6 +29,8 @@ export default function LoginPage() {
   const [name, setName] = useState('')
   const [residence, setResidence] = useState<'VISITOR' | 'LOCAL' | null>(null)
   const [terms, setTerms] = useState(false)
+  // Bring Your Crew: a code typed at sign-up works the same as an invite link (Spec 2).
+  const [crewCode, setCrewCode] = useState('')
   const [ticket, setTicket] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -39,6 +41,7 @@ export default function LoginPage() {
 
   const done = async (token: string, user: Parameters<typeof signIn>[1]) => {
     signIn(token, user)
+    if (crewCode.trim()) rememberLink({ referralCode: crewCode.trim().toUpperCase() })
     await afterSignIn()
     router.replace(next ?? '/')
   }
@@ -174,6 +177,10 @@ export default function LoginPage() {
             <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', fontSize: '13px', color: 'var(--label-secondary)', marginBottom: '16px' }}>
               <input type="checkbox" checked={terms} onChange={e => setTerms(e.target.checked)} style={{ marginTop: '2px' }} />
               <span>I agree to the <Link href="/terms" style={{ color: 'var(--rum-text)' }}>{t('m.legal.terms')}</Link> and <Link href="/privacy" style={{ color: 'var(--rum-text)' }}>{t('m.legal.privacy')}</Link>.</span>
+            </label>
+            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '16px', cursor: 'text' }}>
+              <Icon name="users" size={18} />
+              <input autoCapitalize="characters" placeholder="Friend's code (optional)" aria-label="Friend's code (optional)" value={crewCode} onChange={e => setCrewCode(e.target.value)} style={field} />
             </label>
             <button className="btn btn-primary" onClick={finishSignUp} disabled={loading}>{loading ? patois.loadingHome : 'Create my account'}</button>
           </>

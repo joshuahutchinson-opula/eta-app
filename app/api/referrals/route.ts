@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { getReferralSummary } from '@/lib/referrals'
+import { applyReferralCode, getReferralSummary } from '@/lib/referrals'
+import { parseBody, z } from '@/lib/validate'
 import { requireUser } from '@/lib/auth-server'
 
 export const dynamic = 'force-dynamic'
@@ -14,6 +15,23 @@ export async function GET(request: Request) {
     return NextResponse.json(summary)
   } catch (error) {
     console.error('Error fetching referrals:', error)
+    return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
+  }
+}
+
+// POST { code } — add a Bring Your Crew code in Profile: within 7 days of
+// signing up and before any spending (Spec 2). The first code applied wins.
+export async function POST(request: Request) {
+  const auth = await requireUser(request)
+  if (!auth.ok) return auth.response
+  const parsed = await parseBody(request, z.object({ code: z.string().trim().min(2).max(32) }))
+  if (!parsed.ok) return parsed.response
+  try {
+    const r = await applyReferralCode(auth.user.id, parsed.data.code)
+    if (!r.ok) return NextResponse.json({ error: r.reason }, { status: r.reason === 'We can’t find that code' ? 404 : 409 })
+    return NextResponse.json(r)
+  } catch (error) {
+    console.error('Error adding referral code:', error)
     return NextResponse.json({ error: 'Something went wrong — try again' }, { status: 500 })
   }
 }

@@ -17,6 +17,7 @@ function mondayAfter(days: number): Date {
   const p = jmParts(at)
   return jmAt(`${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`, '12:00')
 }
+const flagAccountForTest = async (userId: string) => (await import('@/lib/points-ledger')).flagAccount(prisma, userId, 'chargeback', {})
 const sell = (userId: string, vendorId: string, cents: number, tipCents = 0) => prisma.$transaction(tx => payFromWallet(tx, { userId, cents, tipCents, vendorId, description: 'Sale' }))
 const withBank = (vendorId: string) => prisma.vendor.update({ where: { id: vendorId }, data: { bankAccountRef: `bank-${uid()}`, bankName: 'NCB', bankAccountLast4: '1234' } })
 
@@ -77,7 +78,81 @@ describe("Spec 1 · Payouts and fraud", () => {
     expect(st.salesCents + st.tipsCents - st.feesCents - st.refundsCents).toBe(st.payoutCents)
   })
 
-  it.todo("Each fraud signal in the table pauses redeeming, and clearing it lifts the pause.")
+  it("Each fraud signal in the table pauses redeeming, and clearing it lifts the pause.", async () => {
+    const admin = await makeUser({ role: 'ADMIN' })
+    const adminToken = await signIn(admin)
+    const { paymentSignals } = await import('@/lib/fraud')
+    const { chargeback } = await import('@/lib/wallet')
+    const { spend, SpendError, syncPoints } = await import('@/lib/points-ledger')
+    const paused = async (userId: string) => (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).redeemPausedAt !== null
+    const canRedeem = async (userId: string) => {
+      await prisma.pointsLedger.create({ data: { userId, points: 50, kind: 'adjust', reason: 'test', sourceId: `p-${uid()}` } })
+      await syncPoints(prisma, userId)
+      return prisma.$transaction(tx => spend(tx, { userId, reason: 'redeem', points: 10, sourceId: `s-${uid()}` })).then(() => true, e => { if (e instanceof SpendError && e.code === 'PAUSED') return false; throw e })
+    }
+    const clear = async (userId: string) => {
+      const r = await call(adminAct, { token: adminToken, headers: reason('Checked the cards with the customer'), body: { action: 'unpause_account', targetId: userId, reason: 'Checked the cards with the customer' } })
+      expect(r.status).toBe(200)
+    }
+    const signals: Record<string, string> = {}
+
+    // 1. More than 5 payments in an hour on a new account.
+    const burst = await makeUser({ wallet: 100 })
+    const v = await makeVendor()
+    for (let i = 0; i < 6; i++) await sell(burst.id, v.id, 150 + i)
+    signals.burst = (await paymentSignals(burst.id, v.id)).join()
+    // ...or $1,500 in a day.
+    const big = await makeUser({ wallet: 2000 })
+    await sell(big.id, (await makeVendor()).id, 150000)
+    signals.big = (await paymentSignals(big.id, null)).join()
+    // An account older than 14 days isn't flagged for the same.
+    const old = await makeUser({ wallet: 2000 })
+    await prisma.user.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 30 * DAY) } })
+    await sell(old.id, v.id, 150000)
+    expect(await paymentSignals(old.id, null)).toEqual([])
+
+    // 2. The same customer paying the same vendor round amounts again and again.
+    const round = await makeUser({ wallet: 200 })
+    const rv = await makeVendor()
+    for (let i = 0; i < 4; i++) await sell(round.id, rv.id, 2000)
+    signals.round = (await paymentSignals(round.id, rv.id)).join()
+    const alert = await prisma.fraudAlert.findFirstOrThrow({ where: { userId: round.id, kind: 'round_amounts' } })
+    expect(alert.detail).toMatchObject({ vendorId: rv.id })
+
+    // 3. A top-up card declined three times in a row: top-ups pause for 24 hours.
+    const declined = await makeUser()
+    for (let i = 0; i < 3; i++) {
+      const t = await startTopUp(declined.id, { amountCents: 5000, requestKey: `d-${uid()}` })
+      const tu = await prisma.topUp.findUniqueOrThrow({ where: { id: t.topUpId } })
+      await confirmTopUp(wipay().readConfirmation(testConfirmation({ topUpId: tu.id, wipayRef: `wp-${uid()}`, status: 'failed', totalCents: tu.amountCents + tu.feeCents, threeDS: 'Y' }))!)
+    }
+    const d = await prisma.user.findUniqueOrThrow({ where: { id: declined.id } })
+    expect(d.topUpsPausedUntil!.getTime()).toBeGreaterThan(Date.now() + 23 * 3600_000)
+
+    // 4. A chargeback.
+    const cb = await makeUser({ wallet: 100 })
+    const top = await prisma.topUp.findFirstOrThrow({ where: { userId: cb.id } })
+    await chargeback(top.id)
+
+    // 5. More points than the daily limit.
+    const many = await makeUser({ wallet: 3000 })
+    await sell(many.id, (await makeVendor()).id, 150000)
+
+    expect(signals).toEqual({ burst: 'new_account_burst', big: 'new_account_burst', round: 'round_amounts' })
+    for (const [u, kind] of [[burst, 'new_account_burst'], [big, 'new_account_burst'], [round, 'round_amounts'], [declined, 'card_declines'], [cb, 'chargeback'], [many, 'points_limit']] as const) {
+      expect(await prisma.fraudAlert.count({ where: { userId: u.id, kind, resolvedAt: null } })).toBe(1)
+      expect(await paused(u.id)).toBe(true)
+      // A paused account can still pay (and earn), but can't redeem or give.
+      expect(await canRedeem(u.id)).toBe(false)
+      await clear(u.id)
+      expect(await paused(u.id)).toBe(false)
+      expect(await prisma.fraudAlert.count({ where: { userId: u.id, resolvedAt: null } })).toBe(0)
+      expect(await canRedeem(u.id)).toBe(true)
+    }
+    // Paying while paused works.
+    await flagAccountForTest(burst.id)
+    await sell(burst.id, v.id, 500)
+  })
 
   it("Daily reconciliation: ETA's records match WiPay's report to the cent, or an admin is alerted.", async () => {
     const admin = await makeUser({ role: 'ADMIN' })

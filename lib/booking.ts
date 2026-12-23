@@ -264,9 +264,9 @@ export async function book(userId: string, input: BookInput, now = new Date()): 
 
 /** Takes money for a booking from the guest's wallet, and the points it earns. */
 async function chargeBooking(db: TxClient, b: Booking, cents: number, description: string) {
-  const tx = await payFromWallet(db, { userId: b.userId, amount: cents / 100, description, bookingId: b.id, vendorId: b.vendorId })
+  // Points are credited by payFromWallet, like every wallet payment (Spec 1).
+  const tx = await payFromWallet(db, { userId: b.userId, cents, description, bookingId: b.id, vendorId: b.vendorId, earnReason: 'booking' })
   await db.booking.update({ where: { id: b.id }, data: { paidCents: { increment: cents } } })
-  await earn(db, { userId: b.userId, reason: 'booking', points: Math.floor(cents / 100) * EARN.bookingPerDollar, sourceType: 'booking', sourceId: `${b.id}:${tx.id}`, vendorId: b.vendorId })
   return tx
 }
 
@@ -366,13 +366,7 @@ async function refundToWallet(db: TxClient, b: Booking, cents: number, why: stri
   if (cents <= 0) return
   await refundWallet(db, { userId: b.userId, cents, bookingId: b.id, vendorId: b.vendorId, description: `Refund · ${why}` })
   await db.booking.update({ where: { id: b.id }, data: { refundAmount: cents / 100 } })
-  // Points come back in proportion (Spec 1).
-  const earned = await db.pointsLedger.aggregate({ where: { userId: b.userId, sourceType: 'booking', sourceId: { startsWith: `${b.id}:` }, kind: 'earn' }, _sum: { points: true } })
-  const take = b.paidCents > 0 ? Math.floor(((earned._sum.points ?? 0) * cents) / b.paidCents) : 0
-  if (take > 0) {
-    const made = await db.pointsLedger.createMany({ data: [{ userId: b.userId, points: -take, kind: 'refund', reason: 'booking_refund', sourceType: 'booking', sourceId: b.id }], skipDuplicates: true })
-    if (made.count) await db.user.update({ where: { id: b.userId }, data: { points: { decrement: take } } })
-  }
+  // Points come back in proportion through refundWallet (Spec 1).
 }
 
 /** What cancelling would give back now (for the preview screens). */

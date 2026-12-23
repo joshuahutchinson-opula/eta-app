@@ -229,6 +229,9 @@ model User {
   topUpsPausedUntil       DateTime?
   // A trip-end or cancel refund held money back; it goes out when that closes.
   leftoverPending         Boolean                  @default(false)
+  // Spec 1 fraud signals: can still pay and earn, can't redeem or give until an admin clears it.
+  redeemPausedAt          DateTime?
+  redeemPausedReason      String?
   topUps                  TopUp[]
   challengeCompletions    ChallengeCompletion[]
   notifications           NotificationLog[]
@@ -1092,17 +1095,38 @@ model NotificationLog {
   @@unique([userId, key])
 }
 
+// Spec 2: Joined -> Qualified ($10 spent) -> Rewarded (3 days later); or
+// Expired (90 days), Held (abuse signal), Cancelled (refund in 3 days),
+// Rejected (same person or device). PENDING is the old name for Joined.
 enum ReferralStatus {
   PENDING
   REWARDED
+  JOINED
+  QUALIFIED
+  EXPIRED
+  HELD
+  CANCELLED
+  REJECTED
 }
 
 model Referral {
   id            String         @id @default(cuid())
-  status        ReferralStatus @default(PENDING)
+  status        ReferralStatus @default(JOINED)
+  // The inviter's bonus actually paid (0 when capped or closed).
   pointsAwarded Int            @default(0)
   createdAt     DateTime       @default(now())
   rewardedAt    DateTime?
+  // Spec 2: the friend's qualifying spend (wallet, tips excluded), the
+  // deadline, and when the bonuses were promised and become available.
+  spentCents    Int            @default(0)
+  expiresAt     DateTime?
+  qualifiedAt   DateTime?
+  availableAt   DateTime?
+  friendPoints  Int            @default(0)
+  inviterPoints Int            @default(0)
+  inviterCapped Boolean        @default(false)
+  reason        String?
+  closedAt      DateTime?
 
   referrerId String
   referrer   User   @relation("ReferralReferrer", fields: [referrerId], references: [id])
@@ -1271,6 +1295,7 @@ enum RedemptionStatus {
   ACTIVE
   USED
   EXPIRED
+  CANCELLED
 }
 
 // Points spent on a reward. The code (and its QR) is the voucher the
@@ -2268,24 +2293,31 @@ model CloseFriend {
 // reason is a code from lib/earn-config.ts; (userId, reason, sourceId) is
 // unique, so the same thing can't pay out twice.
 model PointsLedger {
-  id         String   @id @default(cuid())
-  points     Int
+  id            String    @id @default(cuid())
+  points        Int
+  // Spec 1: Pending until this time, then Available (null = available now).
+  availableAt   DateTime?
+  // The wallet payment that earned it, or the referral that paid it.
+  transactionId String?
+  referralId    String?
   // "earn" | "spend" | "donate"
-  kind       String
-  reason     String
-  sourceType String?
-  sourceId   String?
+  kind          String
+  reason        String
+  sourceType    String?
+  sourceId      String?
   // Where it was earned (vendor's town, or the user's), for the town leaderboard.
-  city       City?
-  vendorId   String?
-  isMock     Boolean  @default(false)
-  createdAt  DateTime @default(now())
+  city          City?
+  vendorId      String?
+  isMock        Boolean   @default(false)
+  createdAt     DateTime  @default(now())
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, reason, sourceId])
   @@index([userId, createdAt])
+  @@index([transactionId])
+  @@index([referralId])
   @@index([city, createdAt])
 }
 
@@ -2749,6 +2781,8 @@ model TopUp {
   status         TopUpStatus @default(PENDING)
   requestKey     String
   wipayRef       String?     @unique
+  // The card WiPay charged (a token or fingerprint), for the "same card" referral check.
+  cardRef        String?
   confirmedCents Int?
   threeDS        String?
   declineReason  String?
