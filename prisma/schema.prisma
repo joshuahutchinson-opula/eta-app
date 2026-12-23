@@ -223,6 +223,13 @@ model User {
   tripChanges             TripChange[]
   // Spec 1 Keep my balance: the wallet isn't refunded when a trip ends.
   keepWalletBalance       Boolean                  @default(false)
+  // ETA credit (apology, promo) inside walletBalance: spent first, never refunded to a card.
+  creditCents             Int                      @default(0)
+  // Three declined top-up cards in a row pause top-ups for 24 hours.
+  topUpsPausedUntil       DateTime?
+  // A trip-end or cancel refund held money back; it goes out when that closes.
+  leftoverPending         Boolean                  @default(false)
+  topUps                  TopUp[]
   challengeCompletions    ChallengeCompletion[]
   notifications           NotificationLog[]
   safetyShares            SafetyShare[]
@@ -385,6 +392,9 @@ model Vendor {
   registrationNo       String?
   bankChangedAt        DateTime?
   payoutHoldUntil      DateTime?
+  // ETA's fee for this vendor in basis points; null = the category rate.
+  feeBps               Int?
+  payouts              Payout[]
   // Name and location changes wait for ETA: { name?, lat?, lng?, neighborhood? }.
   pendingChanges       Json?
   bills                Bill[]
@@ -790,18 +800,29 @@ model Transaction {
   status      TransactionStatus @default(PENDING)
   createdAt   DateTime          @default(now())
 
-  userId     String
-  user       User     @relation(fields: [userId], references: [id])
-  vendorId   String?
-  vendor     Vendor?  @relation(fields: [vendorId], references: [id])
-  bookingId  String?
-  booking    Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  vendorId    String?
+  vendor      Vendor?  @relation(fields: [vendorId], references: [id])
+  bookingId   String?
+  booking     Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
   // The staff member who took the payment or made the refund (Spec 7).
-  staffId    String?
-  billId     String?
+  staffId     String?
+  billId      String?
   // The payment a REFUND row refunds.
-  refundOfId String?
+  refundOfId  String?
+  // Stage 7 money: exact cents, the currency shown and the day's rate used,
+  // and the request key that makes a double tap one payment.
+  amountCents Int?
+  tipCents    Int?
+  feeCents    Int?
+  currency    String   @default("USD")
+  rateMicro   Int?
+  requestKey  String?
+  ticketId    String?
+  topUpId     String?
 
+  @@unique([userId, requestKey])
   @@index([vendorId, createdAt])
 }
 
@@ -2684,4 +2705,135 @@ model TripPackage {
   bookings Booking[]
 
   @@index([userId])
+}
+
+// ---------- Stage 7: the money ledger (Spec 1) ----------
+
+// One line per movement of money; never edited. Every balance is the sum of
+// its lines. Accounts: wallet:<userId> (card money), credit:<userId> (ETA
+// credit), vendor:<vendorId>, eta:fees, eta:wipay (money in or out through
+// WiPay), eta:payouts (bank transfers to vendors), eta:adjust (ETA's own
+// money: legacy refunds, chargeback losses).
+model MoneyLine {
+  id            String    @id @default(cuid())
+  account       String
+  cents         Int
+  // topup | purchase | fee | share | tip | refund | card_refund | payout | credit | chargeback
+  kind          String
+  // Vendor lines are Held until this time, then Available.
+  availableAt   DateTime?
+  transactionId String?
+  topUpId       String?
+  payoutId      String?
+  createdAt     DateTime  @default(now())
+
+  @@index([account, createdAt])
+  @@index([transactionId])
+}
+
+enum TopUpStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  FAILED_3DS
+  REVIEW
+}
+
+// A card top-up through WiPay's checkout. Money reaches the wallet only
+// when WiPay confirms it (with 3D Secure).
+model TopUp {
+  id             String      @id @default(cuid())
+  amountCents    Int
+  // Card processing, paid by the customer on top (Spec 1 Decision 3).
+  feeCents       Int         @default(0)
+  status         TopUpStatus @default(PENDING)
+  requestKey     String
+  wipayRef       String?     @unique
+  confirmedCents Int?
+  threeDS        String?
+  declineReason  String?
+  // Sent back to this card so far (leftover refunds, newest top-up first).
+  refundedCents  Int         @default(0)
+  // "Top up $X and pay": the payment to finish once this is confirmed.
+  intent         Json?
+  intentResult   String?
+  chargedBack    Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+  confirmedAt    DateTime?
+
+  userId  String
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refunds CardRefund[]
+
+  @@unique([userId, requestKey])
+  @@index([userId, status, createdAt])
+}
+
+// Money going back to a card (or by bank transfer when WiPay can't refund it).
+model CardRefund {
+  id        String    @id @default(cuid())
+  userId    String
+  cents     Int
+  // SENT | FAILED | BANK_TRANSFER
+  status    String
+  reason    String
+  wipayRef  String?
+  error     String?
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+
+  // Null for money from before the ledger: it goes back by bank transfer.
+  topUpId String?
+  topUp   TopUp?  @relation(fields: [topUpId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// A vendor's weekly payout (Monday batch), marked paid with the bank reference.
+model Payout {
+  id        String    @id @default(cuid())
+  batchDay  String
+  cents     Int
+  // PENDING | PAID | WAITING_BANK
+  status    String    @default("PENDING")
+  reference String?
+  statement Json?
+  paidById  String?
+  createdAt DateTime  @default(now())
+  paidAt    DateTime?
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([vendorId, batchDay])
+}
+
+// The daily check of ETA's records against WiPay's report.
+model Reconciliation {
+  id         String   @id @default(cuid())
+  day        String   @unique
+  ourCents   Int
+  wipayCents Int
+  ok         Boolean
+  detail     Json
+  createdAt  DateTime @default(now())
+}
+
+// "Report a problem" on a receipt: to the vendor first, to ETA after 48 hours.
+// While open, the payment's amount is held back from leftover refunds.
+model PaymentProblem {
+  id            String    @id @default(cuid())
+  transactionId String
+  userId        String
+  vendorId      String?
+  note          String
+  // OPEN | RESOLVED
+  status        String    @default("OPEN")
+  escalatedAt   DateTime?
+  resolvedAt    DateTime?
+  resolution    String?
+  createdAt     DateTime  @default(now())
+
+  @@index([userId, status])
+  @@index([vendorId, status])
 }

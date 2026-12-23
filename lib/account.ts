@@ -10,6 +10,7 @@
 // refunded wallet stays refunded). After 30 days wipeClosedAccounts() wipes
 // name, email, phone, photo and location. Payment and booking records stay,
 // without the name; reviews and stories stay as "Former ETA member".
+import { refundWallet } from '@/lib/wallet-pay'
 import { prisma } from '@/lib/prisma'
 import { settings } from '@/lib/settings'
 import { parseTier, refundAmount } from '@/lib/cancellation'
@@ -89,15 +90,14 @@ export async function closeAccount(userId: string): Promise<{ refundedCents: num
     for (const b of items.bookings.filter(x => !x.engine)) {
       const done = await tx.booking.updateMany({ where: { id: b.id, status: { in: ['CONFIRMED', 'PENDING'] } }, data: { status: 'CANCELLED', cancelledAt: now, refundAmount: b.refundCents / 100 } })
       if (done.count && b.refundCents > 0) {
-        await tx.user.update({ where: { id: userId }, data: { walletBalance: { increment: b.refundCents / 100 } } })
-        await tx.transaction.create({ data: { userId, bookingId: b.id, amount: b.refundCents / 100, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${b.title} (account closed)` } })
+        await refundWallet(tx, { userId, cents: b.refundCents, bookingId: b.id, description: `Refund · ${b.title} (account closed)` })
       }
     }
     for (const t of items.tickets) {
       const done = await tx.ticket.updateMany({ where: { id: t.id, status: 'CONFIRMED' }, data: { status: 'CANCELLED', cancelledAt: now, refundAmount: t.refundCents / 100 } })
       if (done.count && t.refundCents > 0) {
-        await tx.user.update({ where: { id: userId }, data: { walletBalance: { increment: t.refundCents / 100 } } })
-        await tx.transaction.create({ data: { userId, amount: t.refundCents / 100, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${t.title} (account closed)` } })
+        const paid = await tx.ticket.findUnique({ where: { id: t.id }, select: { transactionId: true } })
+        await refundWallet(tx, { userId, cents: t.refundCents, paymentId: paid?.transactionId ?? null, description: `Refund · ${t.title} (account closed)` })
       }
     }
   })

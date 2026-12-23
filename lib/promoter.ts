@@ -7,6 +7,7 @@
 // ETA's 5%. Refunded tickets are never paid out. Early payouts (larger
 // promoters, ETA decides) never pass 50% of that event's sales. The payout
 // itself is sent by Stage 7's payouts; this works out what's owed and when.
+import { refundWallet } from '@/lib/wallet-pay'
 import type { Event, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { settings } from '@/lib/settings'
@@ -249,8 +250,7 @@ export async function cancelEvent(eventId: string, now = new Date(), why = 'canc
     await prisma.$transaction(async tx => {
       const d = await tx.eventTable.updateMany({ where: { id: tb.id, status: 'RESERVED' }, data: { status: 'REFUNDED', refundedAt: now } })
       if (!d.count || tb.paidCents <= 0) return
-      await tx.user.update({ where: { id: tb.ownerId }, data: { walletBalance: { increment: tb.paidCents / 100 } } })
-      await tx.transaction.create({ data: { userId: tb.ownerId, vendorId: ev.vendorId, amount: tb.paidCents / 100, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${ev.title} table (${why})` } })
+      await refundWallet(tx, { userId: tb.ownerId, cents: tb.paidCents, paymentId: tb.transactionId, vendorId: ev.vendorId, description: `Refund · ${ev.title} table (${why})` })
       refundedCents += tb.paidCents
     })
   }

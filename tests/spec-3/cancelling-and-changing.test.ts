@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { acceptBooking, book, cancelBooking, changeBooking, declineBooking, runBookingJobs } from '@/lib/booking'
 import { cancelTrip, createTrip } from '@/lib/trip'
 import { addJmDays, jmAt, jmDay } from '@/lib/jm-time'
-import { makeBookable, makeUser, makeVendor, withPaymentsLive } from '../helpers'
+import { makeBookable, makeUser, makeVendor, setWallet, withPaymentsLive } from '../helpers'
 
 const day = (n = 12) => addJmDays(jmDay(), n)
 const HOUR = 3600_000
@@ -59,7 +59,7 @@ describe("Spec 3 · Cancelling and changing", () => {
       expect(await wallet(g.id)).toBe(40)
       // A short wallet after accept lapses with nothing charged.
       const three = await book(g.id, { bookableId: req.id, day: day(14), time: '12:00', partySize: 1 })
-      await prisma.user.update({ where: { id: g.id }, data: { walletBalance: 0 } })
+      await setWallet(g.id, 0)
       const acc = await acceptBooking(v.id, three.id)
       expect(acc).toMatchObject({ status: 'REQUESTED', paidCents: 0 })
       await runBookingJobs(new Date(acc.payBy!.getTime() + 1000))

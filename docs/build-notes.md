@@ -141,3 +141,72 @@ Smart packages have no spec of their own ("they get their own spec later", Spec 
 - **The plan screen** (`/trips/[id]/plan`) is new. Stage 4 built the plan's API but no screen. It refreshes every 15 seconds and keeps a copy on the phone for offline use.
 - **Plan My Day** is renamed Smart packages in the app's text. Booking a generated option no longer charges one estimated price for the whole day; it books the package.
 - **Tests:** `tests/packages/` covers these rules. They aren't a spec checklist, so `spec:status` doesn't count them. In those tests the routing server is pointed at an unreachable local address, so no coordinates leave the machine.
+
+## Stage 7: Wallet and payments (Spec 1 money)
+
+All of this is behind `PAYMENTS_LIVE`, which stays off. With it off, every paying route answers `COMING_SOON` and the app shows "Coming soon".
+
+- **The money ledger** (`lib/ledger.ts`, `MoneyLine`).
+  - Every movement of money is a set of lines that add up to zero, and nothing is edited in place.
+  - Accounts: `wallet:<user>` (card money), `credit:<user>`, `vendor:<id>`, `eta:fees`, `eta:sales`, `eta:wipay`, `eta:payouts`, `eta:adjust`.
+  - `User.walletBalance` stays, because a lot of screens read it. It is now a cache, reset to the exact sum of the lines in the same transaction, after the user's row is locked (`SELECT … FOR UPDATE`). Two payments on one wallet run one after the other.
+  - The migration gives any balance from before the ledger an opening line, so every wallet adds up from day one.
+- **Paying from the wallet.**
+  - Every purchase (Scan & Pay, tickets, bookings, rides, packages) goes through `payFromWallet`. Every refund goes through `refundWallet`; nothing adds to `walletBalance` directly any more.
+  - A purchase is split into ETA's fee and the vendor's share: 5%, or 0% for transport, or the vendor's own `Vendor.feeBps` if set. Tips go 100% to the vendor.
+  - The vendor share and tip are Held for 7 days, then Available.
+  - `Transaction.fees` keeps its old meaning: fees added on top for the buyer, which is always 0. ETA's cut is in `Transaction.feeCents`.
+- **Scan & Pay.**
+  - Amounts are typed in the currency the guest sees. JMD is converted at the day's rate, and the payment records its currency and `rateMicro`.
+  - The app sends a `requestKey` per payment. `Transaction(userId, requestKey)` is unique, so a double tap or a retry returns the first payment (one payment, one set of points).
+  - Everyone at the business gets the notification "Paid $45 by Jordan H.". The Get Paid screen already polls today's payments.
+- **Topping up** (`lib/wallet.ts`).
+  - Quick amounts or any amount from $10. Card processing (3.75%, the WiPay rate in Settings) is added on top and paid by the customer.
+  - Limits: $2,000 in the wallet and $2,000 of top-ups a day. A top-up still waiting (under an hour old) counts toward both, so two at once can't get past a limit.
+  - Only a confirmed top-up whose 3D Secure result is `Y` reaches the wallet. A skipped or failed 3D Secure is refused.
+  - A repeated confirmation is ignored: the top-up moves from PENDING once, and the WiPay reference is unique.
+  - If WiPay confirms a different amount, the top-up waits for an admin (credit what WiPay confirmed, or refuse it).
+  - Three declined top-ups in a row pause top-ups for 24 hours.
+- **"Top up $X and pay"** tops up exactly the shortfall; the $10 minimum doesn't apply to it. The pay code is checked when the top-up starts, because it expires in 60 seconds, and the payment is saved on the top-up.
+  - If WiPay confirms within 10 minutes (the customer is still at the counter), the payment completes straight away.
+  - Later than that (the app was closed), the money lands but nothing is paid, and the customer is told to pay again.
+  - The spec gives both behaviours; the 10-minute line is my reading of where one ends and the other begins.
+- **Getting money back.**
+  - The leftover goes back newest top-up first, never more than each top-up. ETA credit is never refunded to a card.
+  - Money from before the ledger, with no top-up behind it, goes by bank transfer and shows in the admin queue.
+  - A top-up older than WiPay's card refund window (assumed 120 days; see the `// WIPAY:` note) also goes by bank transfer, and the customer is told.
+  - A card refund WiPay refuses is marked FAILED. The admin queue lets an admin send it again, or mark it as sent by hand.
+- **Held back.** Two kinds of money are held back from a leftover refund:
+  - A booking waiting for the vendor's answer that will charge pay-now or a deposit when accepted.
+  - A payment with an open "Report a problem".
+  - When a trip-end or cancel refund holds money, the person is marked `leftoverPending`. The rest goes out when the vendor accepts or declines, when the problem is resolved, or at the latest on the next cron run.
+- **A refund after the trip is over goes straight to the card.** "Over" means: a visitor whose trips have all ended or been cancelled and who isn't keeping a balance. A local's refund stays in the wallet.
+- **Refunds.**
+  - The vendor share, tip and ETA's fee are reversed in proportion to what's left of each part of the payment. ETA earns nothing on a refunded sale.
+  - The part paid with credit goes back to credit.
+  - Refunds after a payout take the vendor balance below zero, and the next sales fill it first.
+- **ETA credit** doesn't expire at launch. The spec says it "may expire", and nothing set an expiry.
+- **Chargebacks.** WiPay's chargeback notice isn't confirmed (see the `// WIPAY:` note), so for now an admin records a chargeback from the queue.
+  - The disputed amount comes out of the wallet if it's still there, and the account is paused and flagged.
+  - The pause is the existing Spec 6 pause, which also stops paying. Stage 8 separates out the Spec 1 "redeeming paused" state.
+- **Report a problem** is on each payment receipt. It goes to the business's owners and managers first, and to the admin queue if nobody answers in 48 hours.
+- **Payouts** (`lib/payouts.ts`).
+  - Every Monday (Jamaica time), each vendor with at least J$2,000 Available (converted at the day's rate) gets a PENDING payout, less any payout still waiting.
+  - A vendor without bank details, or inside the hold after a bank change, is left out and their balance waits.
+  - An admin marks a payout paid with the bank reference. That writes the payout line, which takes the balance to zero, and the statement: sales, tips, ETA fees, refunds, payout and reference, which add up.
+- **Reconciliation** runs daily for the day before. It compares ETA's confirmed top-ups and sent card refunds with WiPay's report, to the cent. A mismatch notifies and emails the admins and appears in the queue.
+- **Cron.** The scheduler should call `/api/cron/reminders` every 5 minutes, not 15, so the 11:59 pm leftover refund goes out within 5 minutes.
+- **WiPay adapter** (`lib/wipay.ts`).
+  - Test mode is the default. Its confirmations are signed, so forged ones are refused exactly like real ones.
+  - Live mode is `WIPAY_MODE=live` (hosted checkout). The `// WIPAY:` notes mark what must be confirmed with WiPay before going live.
+  - `/wallet/test-checkout` is the test mode's card page. Its route refuses to run outside test mode.
+- **Points on payments** are still credited straight away. Stage 8 moves them to "pending for 3 days" and adds the Spec 1 points rules.
+- **New screens:**
+  - `/wallet`: balance, top up, keep or refund my balance, and the last refund shown as "Refund sent" with its date.
+  - "Top up $X and pay" in Scan & Pay, and "Report a problem" on receipts.
+  - The business Money screen: balance Held and Available, payouts and statements.
+  - The admin queue's money section: payouts to mark paid, card refunds to retry, top-ups to review, problems, reconciliation mismatches. Events to check and early payouts are now shown there too (Stage 5 had them in the API only).
+- **Tests:**
+  - Test wallets are funded through `setWallet()`, which makes a confirmed test top-up, so the ledger always adds up.
+  - Two older tests now use real wallet payments.
+  - `ledgerAddsUp()` checks that every wallet matches its lines and that the lines add up to zero.

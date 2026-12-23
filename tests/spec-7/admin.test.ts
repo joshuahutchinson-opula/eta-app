@@ -5,10 +5,15 @@ import { POST as adminAct } from '@/app/api/biz/admin/actions/route'
 import { POST as decide } from '@/app/api/biz/admin/actions/[id]/route'
 import { POST as createCause } from '@/app/api/causes/route'
 import * as transactions from '@/app/api/transactions/route'
-import { addMember, call, makeUser, makeVendor, reason, signIn } from '../helpers'
+import { addMember, call, makeUser, makeVendor, reason, setWallet, signIn } from '../helpers'
+import { payFromWallet } from '@/lib/wallet-pay'
 
-const payment = async (userId: string, vendorId: string, amount: number) =>
-  prisma.transaction.create({ data: { userId, vendorId, amount, type: 'PAYMENT', status: 'COMPLETED', rail: 'ETA Wallet' } })
+// A real wallet payment (topped up, then paid), so refunds have ledger lines to reverse.
+const payment = async (userId: string, vendorId: string, amount: number) => {
+  const before = (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).walletBalance
+  await setWallet(userId, before + amount)
+  return prisma.$transaction(tx => payFromWallet(tx, { userId, cents: Math.round(amount * 100), vendorId, description: 'Test payment' }))
+}
 
 describe('Spec 7 · Admin', () => {
   it('Every admin action needs a reason and is logged with who did it.', async () => {

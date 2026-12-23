@@ -2,6 +2,7 @@
 // experience, offer a one-tap swap to an indoor one in the same town, same
 // day, around the same time, for the same party. Swaps only go to options
 // that cost the same or less; any difference goes back to the wallet.
+import { refundWallet } from '@/lib/wallet-pay'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { rainChance } from '@/lib/weather'
@@ -117,8 +118,7 @@ export async function swapToPlanB(userId: string, bookingId: string, experienceI
     })
     if (!done.count) throw new PlanBError('This booking can’t be swapped')
     if (option.refund > 0) {
-      await tx.user.update({ where: { id: userId }, data: { walletBalance: { increment: option.refund } } })
-      await tx.transaction.create({ data: { userId, bookingId: b.id, amount: option.refund, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Plan B: ${b.experience!.name} → ${option.name}` } })
+      await refundWallet(tx, { userId, cents: Math.round(option.refund * 100), bookingId: b.id, description: `Plan B: ${b.experience!.name} → ${option.name}` })
     }
     return { booking: await tx.booking.findUniqueOrThrow({ where: { id: b.id } }), from: b.experience!.name, to: option.name, refund: option.refund }
   })

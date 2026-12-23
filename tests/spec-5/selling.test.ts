@@ -24,6 +24,8 @@ describe("Spec 5 · Selling", () => {
     await prisma.user.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ name: `Rush ${tag} ${i}`, email: `rush-${tag}-${i}@example.test`, emailVerifiedAt: new Date(), walletBalance: 100 })) })
     const buyers = await prisma.user.findMany({ where: { email: { startsWith: `rush-${tag}-` } }, select: { id: true } })
     expect(buyers).toHaveLength(500)
+    // Their $100 each, as ledger lines (Spec 1: a balance is the sum of its lines).
+    await prisma.moneyLine.createMany({ data: buyers.flatMap(b => [{ account: `wallet:${b.id}`, cents: 10000, kind: 'topup' }, { account: 'eta:wipay', cents: -10000, kind: 'topup' }]) })
     const results = await withPaymentsLive(() => Promise.allSettled(buyers.map(b => holdTicket(b.id, ev.id, { typeId: type.id }))))
     const held = results.filter(r => r.status === 'fulfilled')
     const refused = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected')

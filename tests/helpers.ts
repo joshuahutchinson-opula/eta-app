@@ -24,7 +24,7 @@ export interface MakeUser {
 
 export async function makeUser(o: MakeUser = {}) {
   const id = uid()
-  return prisma.user.create({
+  const u = await prisma.user.create({
     data: {
       name: o.name ?? `Test Person${id}`,
       email: o.email ?? `t-${id}@example.test`,
@@ -32,7 +32,6 @@ export async function makeUser(o: MakeUser = {}) {
       emailVerifiedAt: o.emailVerified === false ? null : new Date(),
       phone: o.phoneVerified ? `+1876${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}` : null,
       phoneVerifiedAt: o.phoneVerified ? new Date() : null,
-      walletBalance: o.wallet ?? 0,
       dateOfBirth: o.dateOfBirth ?? null,
       ageConfirmedAt: o.ageConfirmed || o.idVerified ? new Date() : null,
       idVerifiedAt: o.idVerified ? new Date() : null,
@@ -41,6 +40,29 @@ export async function makeUser(o: MakeUser = {}) {
       password: o.password ?? null,
       travelerType: o.travelerType ?? 'VISITOR',
     },
+  })
+  if (o.wallet) await setWallet(u.id, o.wallet)
+  return o.wallet ? prisma.user.findUniqueOrThrow({ where: { id: u.id } }) : u
+}
+
+/**
+ * Sets a wallet's card money (dollars) the way money really gets there: a
+ * confirmed test top-up for any increase, an ETA adjustment for a decrease.
+ * The ledger stays the source of truth (Spec 1).
+ */
+export async function setWallet(userId: string, dollars: number, o: { at?: Date } = {}) {
+  const { ACC, syncWallet, walletParts } = await import('@/lib/ledger')
+  const want = Math.round(dollars * 100)
+  await prisma.$transaction(async tx => {
+    const now = (await walletParts(tx, userId)).cardCents
+    const diff = want - now
+    if (diff > 0) {
+      const t = await tx.topUp.create({ data: { userId, amountCents: diff, status: 'CONFIRMED', confirmedCents: diff, requestKey: `test-${uid()}`, wipayRef: `test-${uid()}`, threeDS: 'Y', confirmedAt: o.at ?? new Date(), createdAt: o.at ?? new Date() } })
+      await tx.moneyLine.createMany({ data: [{ account: ACC.wallet(userId), cents: diff, kind: 'topup', topUpId: t.id }, { account: ACC.wipay, cents: -diff, kind: 'topup', topUpId: t.id }] })
+    } else if (diff < 0) {
+      await tx.moneyLine.createMany({ data: [{ account: ACC.wallet(userId), cents: diff, kind: 'adjust' }, { account: ACC.adjust, cents: -diff, kind: 'adjust' }] })
+    }
+    await syncWallet(tx, userId)
   })
 }
 

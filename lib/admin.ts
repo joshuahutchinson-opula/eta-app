@@ -49,6 +49,7 @@ export const ADMIN_ACTIONS = [
   'check_licence', 'approve_change', 'reject_change',
   'refund_payment', 'adjust_points', 'pause_account', 'unpause_account',
   'approve_event', 'reject_event', 'approve_early_payout', 'decline_early_payout',
+  'build_payout_batch', 'mark_payout_paid', 'resolve_problem', 'chargeback', 'release_topup', 'reject_topup', 'give_credit', 'retry_card_refund',
 ] as const
 export type AdminActionName = (typeof ADMIN_ACTIONS)[number]
 
@@ -64,6 +65,8 @@ const TARGET: Record<AdminActionName, string> = {
   check_licence: 'Vendor', approve_change: 'Vendor', reject_change: 'Vendor',
   refund_payment: 'Transaction', adjust_points: 'User', pause_account: 'User', unpause_account: 'User',
   approve_event: 'Event', reject_event: 'Event', approve_early_payout: 'EarlyPayout', decline_early_payout: 'EarlyPayout',
+  build_payout_batch: 'Payout', mark_payout_paid: 'Payout', resolve_problem: 'PaymentProblem', chargeback: 'TopUp', release_topup: 'TopUp', reject_topup: 'TopUp',
+  give_credit: 'User', retry_card_refund: 'CardRefund',
 }
 
 /** Does this action wait for a second admin? */
@@ -143,6 +146,69 @@ async function execute(adminId: string, req: AdminRequest): Promise<unknown> {
     case 'decline_early_payout': {
       const { decideEarlyPayout } = await import('@/lib/promoter')
       return { status: (await decideEarlyPayout(adminId, req.targetId, req.action === 'approve_early_payout')).status }
+    }
+    // ── Spec 1 money ──
+    case 'build_payout_batch': {
+      const { buildPayoutBatch } = await import('@/lib/payouts')
+      return buildPayoutBatch(new Date(), { anyDay: true })
+    }
+    case 'mark_payout_paid': {
+      const ref = String(req.data?.reference ?? '').trim()
+      if (!ref) throw new AdminError('Add the bank transfer reference', 'REFERENCE_REQUIRED', 400)
+      const { markPayoutPaid } = await import('@/lib/payouts')
+      const p = await markPayoutPaid(req.targetId, ref, adminId)
+      return { status: p.status, statement: p.statement }
+    }
+    case 'resolve_problem': {
+      const { resolveProblem } = await import('@/lib/wallet')
+      return { status: (await resolveProblem(req.targetId, req.reason))?.status ?? 'NOT_FOUND' }
+    }
+    case 'chargeback': {
+      const { chargeback } = await import('@/lib/wallet')
+      return chargeback(req.targetId)
+    }
+    case 'release_topup':
+    case 'reject_topup': {
+      // A top-up WiPay confirmed for a different amount (Spec 1): credit what WiPay confirmed, or refuse it.
+      const t = await prisma.topUp.findUnique({ where: { id: req.targetId } })
+      if (!t || t.status !== 'REVIEW') throw new AdminError('This top-up isn’t waiting for review', 'BAD_STATE', 409)
+      if (req.action === 'reject_topup') {
+        await prisma.topUp.updateMany({ where: { id: t.id, status: 'REVIEW' }, data: { status: 'DECLINED', declineReason: `Rejected by ETA: ${req.reason}` } })
+        return { status: 'DECLINED' }
+      }
+      const { ACC, lockUser, post, syncWallet } = await import('@/lib/ledger')
+      const { topUpFeeCents } = await import('@/lib/wallet')
+      // What reaches the wallet: what WiPay confirmed, less the card processing for that amount.
+      const confirmed = t.confirmedCents ?? 0
+      let cents = confirmed
+      while (cents > 0 && cents + (await topUpFeeCents(cents)) > confirmed) cents--
+      await prisma.$transaction(async tx => {
+        const ok = await tx.topUp.updateMany({ where: { id: t.id, status: 'REVIEW' }, data: { status: 'CONFIRMED', amountCents: cents, confirmedCents: cents, feeCents: confirmed - cents } })
+        if (!ok.count) return
+        await lockUser(tx, t.userId)
+        await tx.transaction.create({ data: { userId: t.userId, amount: cents / 100, amountCents: cents, type: 'TOPUP', status: 'COMPLETED', rail: 'card', description: 'Top-up (checked by ETA)', topUpId: t.id } })
+        await post(tx, [{ account: ACC.wallet(t.userId), cents, kind: 'topup', topUpId: t.id }, { account: ACC.wipay, cents: -cents, kind: 'topup', topUpId: t.id }])
+        await syncWallet(tx, t.userId)
+      })
+      return { status: 'CONFIRMED', cents }
+    }
+    case 'give_credit': {
+      const cents = Math.round(Number(req.data?.cents))
+      if (!Number.isFinite(cents) || cents <= 0 || cents > 50000) throw new AdminError('Credit is between 1 cent and US$500', 'BAD_AMOUNT', 400)
+      const { giveCredit } = await import('@/lib/wallet-pay')
+      await prisma.$transaction(tx => giveCredit(tx, req.targetId, cents, `ETA credit: ${req.reason}`))
+      return { cents }
+    }
+    case 'retry_card_refund': {
+      const r = await prisma.cardRefund.findUnique({ where: { id: req.targetId }, include: { topUp: true } })
+      if (!r || r.status !== 'FAILED' || !r.topUp) throw new AdminError('This refund isn’t waiting to be sent', 'BAD_STATE', 409)
+      const { wipay } = await import('@/lib/wipay')
+      const out = await wipay().refundCard({ wipayRef: r.topUp.wipayRef ?? '', cents: r.cents, topUpId: r.topUp.id, confirmedAt: r.topUp.confirmedAt ?? r.topUp.createdAt })
+      // Marked sent by hand (refunded from WiPay's dashboard) with data.reference, or sent now through the API.
+      const manual = String(req.data?.reference ?? '').trim()
+      if (out.ok || manual) await prisma.cardRefund.update({ where: { id: r.id }, data: { status: 'SENT', wipayRef: out.ok ? out.ref : manual, sentAt: new Date(), error: null } })
+      else if (out.tooOld) await prisma.cardRefund.update({ where: { id: r.id }, data: { status: 'BANK_TRANSFER', error: out.error } })
+      return { status: out.ok || manual ? 'SENT' : out.tooOld ? 'BANK_TRANSFER' : 'FAILED' }
     }
   }
 }

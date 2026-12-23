@@ -13,7 +13,12 @@ import { applyVendorPayment, assertNotPaidTwice } from '@/lib/booking'
 import { settings } from '@/lib/settings'
 import { shortName } from '@/lib/privacy'
 import { BizError, cantPayReason } from '@/lib/biz'
-import { payFromWallet, WalletError } from '@/lib/wallet-pay'
+import { payFromWallet, refundWallet, WalletError } from '@/lib/wallet-pay'
+import { lockUser, paymentParts } from '@/lib/ledger'
+import { convert, formatCents } from '@/lib/money'
+import { getUsdToJmd } from '@/lib/exchange-rate'
+import { notifyUser } from '@/lib/notify'
+import { afterWalletRefund } from '@/lib/wallet'
 
 function secret(): string {
   const s = process.env.JWT_SECRET
@@ -74,37 +79,97 @@ export async function scanPayCode(code: string): Promise<ScanResult> {
   return { vendor: { id: v.id, name: v.name, neighborhood: v.neighborhood, image: v.images[0] ?? null }, bill }
 }
 
+export interface PayVendorInput {
+  userId: string
+  vendorId: string
+  staffId: string | null
+  billId?: string | null
+  /** What the customer typed, in the currency they see. Ignored with a bill. */
+  amountCents?: number
+  tipCents?: number
+  currency?: 'USD' | 'JMD'
+  /** One payment per key: a double tap or a retry returns the first payment. */
+  requestKey?: string | null
+}
+
 /**
- * Pays the business from the guest's wallet. With a bill the amount is the
- * bill's (whatever the guest's screen sends is ignored); without one the
- * guest typed it. Amounts are US dollars here until Stage 7's ledger.
+ * Pays the business from the guest's wallet (Spec 1 "Paying a vendor"). With
+ * a bill the amount is the bill's; otherwise the guest typed it, in US or
+ * Jamaican dollars (converted at the day's rate, both recorded). The wallet
+ * is checked and charged in one step; the same request key never pays twice.
  */
-export async function payWithCode(input: { userId: string; code: string; amount?: number; tip?: number }) {
-  const c = readPayCode(input.code)
-  const scan = await scanPayCode(input.code)
+export async function payVendor(input: PayVendorInput) {
   const w = await settings('wallet')
-  const tip = Math.round((input.tip ?? 0) * 100) / 100
-  const amount = scan.bill ? scan.bill.amountCents / 100 : Math.round((input.amount ?? 0) * 100) / 100
-  const cents = Math.round(amount * 100)
+  const currency = input.currency ?? 'USD'
+  const rate = currency === 'JMD' ? await getUsdToJmd() : null
+  const toUsd = (c: number) => (rate ? convert(c, 'JMD', 'USD', rate.rateMicro) : c)
+  if (input.requestKey) {
+    const done = await prisma.transaction.findUnique({ where: { userId_requestKey: { userId: input.userId, requestKey: input.requestKey } } })
+    if (done) return { tx: done, repeated: true }
+  }
+  let cents: number
+  if (input.billId) {
+    const bill = await prisma.bill.findUnique({ where: { id: input.billId } })
+    if (!bill || bill.vendorId !== input.vendorId || bill.status !== 'OPEN') throw new PayCodeError('This bill has already been paid or cancelled', 'BILL_CLOSED')
+    cents = bill.amountCents
+  } else {
+    cents = toUsd(Math.round(input.amountCents ?? 0))
+  }
+  const tipCents = toUsd(Math.max(0, Math.round(input.tipCents ?? 0)))
   if (cents < w.minPaymentCents || cents > w.maxPaymentCents) {
     throw new WalletError(`Payments are between US$${w.minPaymentCents / 100} and US$${w.maxPaymentCents / 100}`)
   }
+  const v = await prisma.vendor.findUniqueOrThrow({ where: { id: input.vendorId }, select: { id: true, name: true, state: true } })
+  const why = cantPayReason(v)
+  if (why) throw new PayCodeError(why, 'NOT_PAYABLE')
   // Paying twice is blocked: today's booking here is already paid in full (Spec 3).
-  await assertNotPaidTwice(input.userId, scan.vendor.id)
-  const tx = await prisma.$transaction(async db => {
-    if (scan.bill) {
-      // Claim the bill so it can't be paid twice.
-      const claimed = await db.bill.updateMany({ where: { id: scan.bill.id, status: 'OPEN' }, data: { status: 'PAID', paidById: input.userId, paidAt: new Date() } })
-      if (!claimed.count) throw new PayCodeError('This bill has already been paid', 'BILL_CLOSED')
+  await assertNotPaidTwice(input.userId, v.id)
+  try {
+    const tx = await prisma.$transaction(async db => {
+      if (input.billId) {
+        // Claim the bill so it can't be paid twice.
+        const claimed = await db.bill.updateMany({ where: { id: input.billId, status: 'OPEN' }, data: { status: 'PAID', paidById: input.userId, paidAt: new Date() } })
+        if (!claimed.count) throw new PayCodeError('This bill has already been paid', 'BILL_CLOSED')
+      }
+      const row = await payFromWallet(db, { userId: input.userId, cents, tipCents, description: v.name, vendorId: v.id, staffId: input.staffId, billId: input.billId ?? null, requestKey: input.requestKey ?? null, currency, rateMicro: rate?.rateMicro ?? null })
+      if (input.billId) await db.bill.update({ where: { id: input.billId }, data: { transactionId: row.id } })
+      // Paying this vendor that day completes the guest's booking here and counts toward its balance.
+      const bookingId = await applyVendorPayment(db, input.userId, v.id, cents)
+      if (bookingId) await db.transaction.update({ where: { id: row.id }, data: { bookingId } })
+      return row
+    })
+    notifyVendorPaid(tx.id).catch(err => console.error('Vendor paid notice failed:', err))
+    return { tx, repeated: false }
+  } catch (e) {
+    // Two taps racing: the second hits the unique request key; hand back the first.
+    if ((e as { code?: string }).code === 'P2002' && input.requestKey) {
+      const done = await prisma.transaction.findUnique({ where: { userId_requestKey: { userId: input.userId, requestKey: input.requestKey } } })
+      if (done) return { tx: done, repeated: true }
     }
-    const row = await payFromWallet(db, { userId: input.userId, amount: Math.round((amount + tip) * 100) / 100, tip, description: scan.vendor.name, vendorId: scan.vendor.id, staffId: c.s, billId: scan.bill?.id ?? null })
-    if (scan.bill) await db.bill.update({ where: { id: scan.bill.id }, data: { transactionId: row.id } })
-    // Paying this vendor that day completes the guest's booking here and counts toward its balance.
-    const bookingId = await applyVendorPayment(db, input.userId, scan.vendor.id, cents)
-    if (bookingId) await db.transaction.update({ where: { id: row.id }, data: { bookingId } })
-    return row
+    throw e
+  }
+}
+
+/** Scan & Pay with the vendor's live code: the code names the vendor (and staff member, and any bill). */
+export async function payWithCode(input: { userId: string; code: string; amount?: number; tip?: number; amountCents?: number; tipCents?: number; currency?: 'USD' | 'JMD'; requestKey?: string | null }) {
+  const c = readPayCode(input.code)
+  const scan = await scanPayCode(input.code)
+  const r = await payVendor({
+    userId: input.userId, vendorId: scan.vendor.id, staffId: c.s, billId: scan.bill?.id ?? null,
+    amountCents: input.amountCents ?? Math.round((input.amount ?? 0) * 100),
+    tipCents: input.tipCents ?? Math.round((input.tip ?? 0) * 100),
+    currency: input.currency, requestKey: input.requestKey,
   })
-  return { tx, vendor: scan.vendor, amount, tip }
+  return { ...r, vendor: scan.vendor, amount: (r.tx.amountCents ?? Math.round(r.tx.amount * 100)) / 100, tip: r.tx.tip }
+}
+
+/** "Paid $45.00 by Jordan H.": a notification to everyone at the business. */
+export async function notifyVendorPaid(transactionId: string) {
+  const t = await prisma.transaction.findUnique({ where: { id: transactionId }, include: { user: { select: { name: true } } } })
+  if (!t?.vendorId) return
+  const members = await prisma.businessMember.findMany({ where: { vendorId: t.vendorId, removedAt: null }, select: { userId: true } })
+  const title = `Paid ${formatCents(Math.round(t.amount * 100), 'USD')} by ${shortName(t.user.name) ?? 'a guest'}`
+  await Promise.all(members.map(m => notifyUser(m.userId, 'bookings', `paid:${t.id}:${m.userId}`, { title, body: 'ETA Wallet payment', url: `/biz/${t.vendorId}` }, { whatsapp: false })))
 }
 
 // ── Make a bill ──────────────────────────────────────────────────────────
@@ -155,10 +220,11 @@ export async function paymentsSince(vendorId: string, since: Date) {
 // ── Refunds ──────────────────────────────────────────────────────────────
 
 /**
- * Refunds all or part of a payment to the guest's wallet. Vendors can do it
- * for business.vendorRefundDays; managers up to their limit (checked by the
- * caller). Stage 7 moves this onto the ledger (waiting money first, then the
- * next payout; ETA's fee returned on a full refund).
+ * Refunds all or part of a payment to the guest's wallet (Spec 1 Refunds).
+ * Vendors can do it for business.vendorRefundDays; managers up to their
+ * limit (checked by the caller); ETA admins any time. The vendor share, tip
+ * and ETA's fee come back in proportion. If the guest's trip is over, the
+ * money goes straight on to their card.
  */
 export async function refundPayment(input: { transactionId: string; amountCents: number; byUserId: string; reason?: string; byAdmin?: boolean; vendorId?: string }) {
   const t = await prisma.transaction.findUnique({ where: { id: input.transactionId } })
@@ -168,14 +234,15 @@ export async function refundPayment(input: { transactionId: string; amountCents:
     const days = (await settings('business')).vendorRefundDays
     if (Date.now() - t.createdAt.getTime() > days * 86_400_000) throw new BizError(`Payments can be refunded for ${days} days`, 'TOO_LATE')
   }
-  const already = await prisma.transaction.aggregate({ where: { refundOfId: t.id, type: 'REFUND' }, _sum: { amount: true } })
-  const left = Math.round((t.amount - (already._sum.amount ?? 0)) * 100)
   const cents = Math.round(input.amountCents)
-  if (cents <= 0 || cents > left) throw new BizError(left > 0 ? `You can refund up to US$${(left / 100).toFixed(2)}` : 'This payment is already fully refunded', 'BAD_AMOUNT', 400)
-  return prisma.$transaction(async db => {
-    await db.user.update({ where: { id: t.userId }, data: { walletBalance: { increment: cents / 100 } } })
-    return db.transaction.create({
-      data: { userId: t.userId, vendorId: t.vendorId, amount: cents / 100, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${t.description ?? ''}`.trim(), staffId: input.byUserId, refundOfId: t.id },
-    })
+  const row = await prisma.$transaction(async db => {
+    await lockUser(db, t.userId)
+    const parts = await paymentParts(db, t.id)
+    const left = parts.cardCents + parts.creditCents
+    if (cents <= 0 || cents > left) throw new BizError(left > 0 ? `You can refund up to US$${(left / 100).toFixed(2)}` : 'This payment is already fully refunded', 'BAD_AMOUNT', 400)
+    const r = await refundWallet(db, { userId: t.userId, cents, paymentId: t.id, vendorId: t.vendorId, staffId: input.byUserId, description: `Refund · ${t.description ?? ''}`.trim() })
+    return r!
   })
+  await afterWalletRefund(t.userId, t.id, cents).catch(err => console.error('After-refund step failed:', err))
+  return row
 }

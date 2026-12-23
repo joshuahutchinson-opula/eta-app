@@ -1,6 +1,7 @@
 // lib/biz.ts — the Business App's rules (Spec 7): who may do what inside a
 // business (the staff roles table, enforced here on the server), the business
 // states (seen, paid and booked only while LIVE), joining and approval.
+import { refundWallet } from '@/lib/wallet-pay'
 import crypto from 'node:crypto'
 import { NextResponse } from 'next/server'
 import type { BusinessMember, BusinessRole, BusinessState, Vendor } from '@prisma/client'
@@ -210,7 +211,7 @@ export async function removeBusiness(vendorId: string, reason: string): Promise<
       select: { id: true, userId: true, totalPrice: true, status: true, transactions: { where: { type: 'PAYMENT', status: 'COMPLETED' }, select: { amount: true } } },
     }),
     // Older tickets (before ticket types); newer ones go through cancelEvent below.
-    prisma.ticket.findMany({ where: { status: 'CONFIRMED', typeId: null, userId: { not: null }, event: { vendorId, startAt: { gt: now } } }, select: { id: true, userId: true, totalPrice: true, event: { select: { title: true } } } }),
+    prisma.ticket.findMany({ where: { status: 'CONFIRMED', typeId: null, userId: { not: null }, event: { vendorId, startAt: { gt: now } } }, select: { id: true, userId: true, totalPrice: true, transactionId: true, event: { select: { title: true } } } }),
   ])
   const name = (await prisma.vendor.findUniqueOrThrow({ where: { id: vendorId }, select: { name: true } })).name
   await prisma.$transaction(async tx => {
@@ -219,15 +220,13 @@ export async function removeBusiness(vendorId: string, reason: string): Promise<
       const paid = b.transactions.reduce((s, t) => s + t.amount, 0)
       const done = await tx.booking.updateMany({ where: { id: b.id, status: { in: ['CONFIRMED', 'PENDING'] } }, data: { status: 'CANCELLED', cancelledAt: now, refundAmount: paid } })
       if (done.count && paid > 0) {
-        await tx.user.update({ where: { id: b.userId }, data: { walletBalance: { increment: paid } } })
-        await tx.transaction.create({ data: { userId: b.userId, bookingId: b.id, vendorId, amount: paid, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${name} (removed from ETA)` } })
+        await refundWallet(tx, { userId: b.userId, cents: Math.round(paid * 100), bookingId: b.id, vendorId, description: `Refund · ${name} (removed from ETA)` })
       }
     }
     for (const t of tickets) {
       const done = await tx.ticket.updateMany({ where: { id: t.id, status: 'CONFIRMED' }, data: { status: 'CANCELLED', cancelledAt: now, refundAmount: t.totalPrice } })
       if (done.count && t.totalPrice > 0) {
-        await tx.user.update({ where: { id: t.userId! }, data: { walletBalance: { increment: t.totalPrice } } })
-        await tx.transaction.create({ data: { userId: t.userId!, vendorId, amount: t.totalPrice, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${t.event.title} (cancelled)` } })
+        await refundWallet(tx, { userId: t.userId!, cents: Math.round(t.totalPrice * 100), paymentId: t.transactionId, vendorId, description: `Refund · ${t.event.title} (cancelled)` })
       }
     }
     await tx.vendor.update({ where: { id: vendorId }, data: { state: 'REMOVED', stateReason: reason, stateChangedAt: now, removedAt: now, live: false, open: false } })

@@ -15,7 +15,17 @@ type Queue = {
   fraud: { accounts: Array<{ id: string; name: string; email: string; pausedReason: string | null }>; businesses: Array<{ id: string; name: string; stateReason: string | null; fraudReview: boolean }>; alerts: Array<{ id: string; kind: string; userId: string }> }
   reports: Array<{ id: string; targetType: string; targetId: string; reason: string }>
   support: Array<{ id: string; kind: string; userId: string | null; note: string | null }>
+  events: Array<{ id: string; title: string; promoterName: string | null; startAt: string; submittedAt: string | null }>
+  earlyPayouts: Array<{ id: string; cents: number; createdAt: string; event: { title: string; startAt: string } }>
+  money: {
+    payouts: Array<{ id: string; batchDay: string; cents: number; vendor: { name: string; bankName: string | null; bankAccountLast4: string | null } }>
+    cardRefunds: Array<{ id: string; userId: string; cents: number; status: string; error: string | null; createdAt: string }>
+    topUpReviews: Array<{ id: string; userId: string; amountCents: number; feeCents: number; confirmedCents: number | null; createdAt: string }>
+    problems: Array<{ id: string; transactionId: string; vendorId: string | null; note: string; createdAt: string }>
+    reconciliation: Array<{ id: string; day: string; ourCents: number; wipayCents: number }>
+  }
 }
+const usd = (c: number) => `US$${(c / 100).toFixed(2)}`
 
 const age = (iso: string) => `${Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000))} d`
 
@@ -106,6 +116,51 @@ export default function AdminQueue() {
           <div style={{ marginTop: 8 }}><button className="btn" onClick={() => run('unpause_account', u.id)}>Unpause</button></div>
         </div>
       ))}
+
+      <H target="1 working day">Events to check</H>
+      {q?.events.map(e => (
+        <div key={e.id} className="card" style={card}>
+          <strong>{e.title}</strong>{e.promoterName ? ` · ${e.promoterName}` : ''} · {new Date(e.startAt).toLocaleString('en-US', { timeZone: 'America/Jamaica', dateStyle: 'medium', timeStyle: 'short' })}
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><button className="btn btn-primary" onClick={() => run('approve_event', e.id)}>Approve</button><button className="btn" onClick={() => run('reject_event', e.id)}>Send back</button></div>
+        </div>
+      ))}
+      {q?.earlyPayouts.map(p => (
+        <div key={p.id} className="card" style={card}>
+          Early payout · <strong>{usd(p.cents)}</strong> · {p.event.title}
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><button className="btn btn-primary" onClick={() => run('approve_early_payout', p.id)}>Approve</button><button className="btn" onClick={() => run('decline_early_payout', p.id)}>Decline</button></div>
+        </div>
+      ))}
+
+      <H target="Monday">Money</H>
+      <button className="btn" style={{ marginBottom: 8 }} onClick={() => run('build_payout_batch', 'batch')}>Build this week’s payout batch</button>
+      {q?.money.payouts.map(p => (
+        <div key={p.id} className="card" style={card}>
+          Payout · <strong>{p.vendor.name}</strong> · {usd(p.cents)} · {p.vendor.bankName ?? 'bank'} ••{p.vendor.bankAccountLast4 ?? '—'} · batch {p.batchDay}
+          <div style={{ marginTop: 8 }}><button className="btn btn-primary" onClick={() => { const reference = window.prompt('Bank transfer reference'); if (reference) run('mark_payout_paid', p.id, { reference }) }}>Mark paid</button></div>
+        </div>
+      ))}
+      {q?.money.cardRefunds.map(r => (
+        <div key={r.id} className="card" style={card}>
+          Card refund {r.status === 'FAILED' ? 'failed to send' : 'needs a bank transfer'} · {usd(r.cents)} · {r.userId}{r.error ? ` · ${r.error}` : ''}
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            {r.status === 'FAILED' && <button className="btn" onClick={() => run('retry_card_refund', r.id)}>Send again</button>}
+            <button className="btn" onClick={() => { const reference = window.prompt('Reference of the refund sent by hand'); if (reference) run('retry_card_refund', r.id, { reference }) }}>Sent by hand</button>
+          </div>
+        </div>
+      ))}
+      {q?.money.topUpReviews.map(t => (
+        <div key={t.id} className="card" style={card}>
+          Top-up amount differs · asked {usd(t.amountCents + t.feeCents)}, WiPay confirmed {usd(t.confirmedCents ?? 0)} · {t.userId}
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><button className="btn btn-primary" onClick={() => run('release_topup', t.id)}>Credit what WiPay confirmed</button><button className="btn" onClick={() => run('reject_topup', t.id)}>Refuse</button></div>
+        </div>
+      ))}
+      {q?.money.problems.map(p => (
+        <div key={p.id} className="card" style={card}>
+          Problem not answered in 48 h · payment {p.transactionId}: “{p.note}”
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><button className="btn" onClick={() => { const cents = window.prompt('Refund how much, in US cents? (blank for none)'); if (cents) run('refund_payment', p.transactionId, { amountCents: Number(cents) }) }}>Refund</button><button className="btn" onClick={() => run('resolve_problem', p.id)}>Resolve</button></div>
+        </div>
+      ))}
+      {q?.money.reconciliation.map(r => <div key={r.id} className="card" style={card}>Reconciliation {r.day} doesn’t match · ETA {usd(r.ourCents)} · WiPay {usd(r.wipayCents)}</div>)}
 
       <H target="1 working day">Reports</H>
       {q?.reports.map(r => <div key={r.id} className="card" style={card}>{r.targetType.toLowerCase()} {r.targetId}: {r.reason}</div>)}

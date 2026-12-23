@@ -34,6 +34,7 @@ import { currentRate, useCurrency } from '@/lib/currency'
 import { LocationError, submitVisit, type VisitResult } from '@/lib/visit-client'
 import { hapticBookingConfirmed, triggerHaptic } from '@/lib/haptics'
 import ComingSoon from '@/components/ComingSoon'
+import { useFlags } from '@/lib/flags-client'
 
 type Stage = 'scan' | 'checking' | 'pay'
 
@@ -52,6 +53,7 @@ const TIP_PRESETS = [10, 15, 20]
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫']
 /** Shown greyed out until real payments exist. */
 const SOON_RAILS = ['Lynk', 'Stripe', 'JAM-DEX'] as const
+function newRequestKey() { return `pay-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` }
 const isCredit = (type: Transaction['type']) => type === 'REWARD' || type === 'TOPUP' || type === 'REFUND'
 
 export default function ScanAndPayPage() {
@@ -78,6 +80,9 @@ export default function ScanAndPayPage() {
   const [customTip, setCustomTip] = useState('')
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState<string | null>(null)
+  // One key per payment on this screen: a double tap or a retry pays once (Spec 1).
+  const requestKey = useRef<string>(newRequestKey())
+  const { paymentsLive } = useFlags()
   const [transactions, setTransactions] = useState<Transaction[] | null>(null)
   const [txFailed, setTxFailed] = useState(false)
   const viaRef = useRef<'explore' | undefined>(undefined)
@@ -164,6 +169,27 @@ export default function ScanAndPayPage() {
     triggerHaptic('selection')
   }
 
+  // Amounts go in the currency the guest sees; the server converts at the day's rate and records both.
+  const payBody = () => {
+    const shown = (usd: number) => Math.round((currency === 'JMD' ? usd * currentRate() : usd) * 100)
+    return { code: payCode, ...(bill ? {} : { amountCents: Math.round(entered * 100) }), tipCents: shown(tip), currency, requestKey: requestKey.current, rail: 'ETA Wallet' }
+  }
+
+  // "Top up $X and pay": the wallet is short, so the card covers exactly the difference and the payment completes once WiPay confirms.
+  const topUpAndPay = async () => {
+    if (!user || !vendor || !base || paying || !payCode) return
+    setPaying(true)
+    setPayError(null)
+    try {
+      const data = await apiJson<{ checkoutUrl: string | null }>('/api/pay/topup', { method: 'POST', body: payBody() })
+      if (data.checkoutUrl) window.location.href = data.checkoutUrl
+    } catch (e) {
+      setPayError(e instanceof ApiError || e instanceof Error ? errorText(e) : patois.errorPaymentFailed)
+    } finally {
+      setPaying(false)
+    }
+  }
+
   const pay = async () => {
     if (!user || !vendor || !base || paying || !walletOk || !payCode) return
     setPaying(true)
@@ -171,7 +197,7 @@ export default function ScanAndPayPage() {
     try {
       const data = await apiJson<{ transactionId: string; points: number | null; walletBalance: number | null }>('/api/pay', {
         method: 'POST',
-        body: { code: payCode, ...(bill ? {} : { amount: base }), tip, rail: 'ETA Wallet' }
+        body: payBody()
       })
       const updated = { ...user, ...(typeof data.points === 'number' ? { points: data.points } : {}), ...(typeof data.walletBalance === 'number' ? { walletBalance: data.walletBalance } : {}) }
       setCurrentUser(updated)
@@ -189,6 +215,7 @@ export default function ScanAndPayPage() {
   }
 
   const reset = () => {
+    requestKey.current = newRequestKey()
     setStage('scan')
     setVendor(null)
     setPayCode(null)
@@ -344,7 +371,9 @@ export default function ScanAndPayPage() {
             <button className="btn btn-primary" style={{ width: '100%', minHeight: '52px', marginBottom: '8px' }} onClick={pay} disabled={paying || !base || !walletOk || !payCode}>
               {paying ? patois.loadingPayment : base ? <>{t('m.sp.payNow', { name: vendor.name })} · <Price usd={total} style={{ color: 'white' }} /></> : t('m.sp.enterAmount')}
             </button>
-            {base > 0 && !walletOk && <ComingSoon k="m.soon.payments" style={{ marginBottom: '10px' }} />}
+            {base > 0 && !walletOk && (paymentsLive && payCode
+              ? <button className="btn btn-secondary" style={{ width: '100%', minHeight: '48px', marginBottom: '10px' }} onClick={topUpAndPay} disabled={paying}>Top up <Price usd={Math.max(0, Math.round((total - balance) * 100) / 100)} /> and pay</button>
+              : <ComingSoon k="m.soon.payments" style={{ marginBottom: '10px' }} />)}
             <button className="btn btn-tertiary" style={{ width: '100%' }} onClick={reset}>{visit ? t('m.sp.done') : t('m.scan.again')}</button>
           </section>
         )}
@@ -357,7 +386,7 @@ export default function ScanAndPayPage() {
                 <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--label-secondary)' }}>{t('m.hub.balance')}</span>
                 <Price usd={balance} style={{ fontSize: '30px', fontWeight: 700, color: 'var(--label-primary)' }} />
               </span>
-              <Icon name="wallet" size={28} style={{ color: 'var(--rum-text)' }} />
+              <Link href="/wallet" className="btn btn-secondary" style={{ minHeight: '40px', padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Icon name="wallet" size={18} /> Wallet</Link>
             </div>
 
             {heading(t('m.hub.activity'), t('m.hub.history'))}

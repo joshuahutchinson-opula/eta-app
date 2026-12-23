@@ -14,7 +14,7 @@
 import crypto from 'node:crypto'
 import { Prisma, type Event, type Ticket, type TicketType } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { payFromWallet, WalletError, type TxClient } from '@/lib/wallet-pay'
+import { payFromWallet, refundWallet, WalletError, type TxClient } from '@/lib/wallet-pay'
 import { earn, EARN } from '@/lib/points-ledger'
 import { atLeast } from '@/lib/rewardTiers'
 import { paymentsLive } from '@/lib/flags'
@@ -313,7 +313,7 @@ export async function payTicket(userId: string, ticketId: string, input: PayInpu
       }
       const cents = held.priceCents - discount
       const payment = cents > 0
-        ? await payFromWallet(tx, { userId, amount: cents / 100, description: `${ev.title} · ${held.type?.name ?? 'Ticket'}`, vendorId: ev.vendorId })
+        ? await payFromWallet(tx, { userId, cents, description: `${ev.title} · ${held.type?.name ?? 'Ticket'}`, vendorId: ev.vendorId, ticketId: held.id })
         : null
       const r = await tx.ticket.updateMany({
         where: { id: held.id, status: 'HELD' },
@@ -354,9 +354,8 @@ async function refundInTx(tx: TxClient, t: Ticket, cents: number, why: string, n
   const r = await tx.ticket.updateMany({ where: { id: t.id, status: { in: ['CONFIRMED', 'USED', 'UNUSED'] } }, data: { status: 'REFUNDED', refundedAt: now, refundCents: cents, refundAmount: cents / 100, cancelledAt: now, sellBackAt: null, sellBackHeldBy: null, sellBackOfferTo: null } })
   if (!r.count) return false
   if (cents > 0 && t.userId) {
-    await tx.user.update({ where: { id: t.userId }, data: { walletBalance: { increment: cents / 100 } } })
     const ev = await tx.event.findUnique({ where: { id: t.eventId }, select: { title: true, vendorId: true } })
-    await tx.transaction.create({ data: { userId: t.userId, vendorId: ev?.vendorId ?? null, amount: cents / 100, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${ev?.title ?? 'Ticket'} (${why})` } })
+    await refundWallet(tx, { userId: t.userId, cents, paymentId: t.transactionId, vendorId: ev?.vendorId ?? null, description: `Refund · ${ev?.title ?? 'Ticket'} (${why})` })
   }
   if (t.userId) {
     const earned = await tx.pointsLedger.findFirst({ where: { userId: t.userId, reason: 'ticket', sourceId: t.id, kind: 'earn' }, select: { points: true } })

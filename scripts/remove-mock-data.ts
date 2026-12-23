@@ -56,7 +56,11 @@ async function wipeActivity(tx: Tx, ids: string[]) {
   await tx.transaction.deleteMany({ where: { OR: [{ userId: { in: ids } }, { bookingId: { in: bookings } }] } })
   await tx.trip.updateMany({ where: { bookingId: { in: bookings } }, data: { bookingId: null } })
   await tx.booking.deleteMany({ where: { id: { in: bookings } } })
-  await tx.user.updateMany({ where: { id: { in: ids } }, data: { points: 0, lifetimePoints: 0, walletBalance: 0 } })
+  // Wallets back to zero through the ledger (Spec 1: a balance is the sum of its lines).
+  const wallets = await tx.moneyLine.groupBy({ by: ['account'], where: { account: { in: ids.flatMap(id => [`wallet:${id}`, `credit:${id}`]) } }, _sum: { cents: true } })
+  const lines = wallets.filter(w => (w._sum.cents ?? 0) !== 0).flatMap(w => [{ account: w.account, cents: -(w._sum.cents ?? 0), kind: 'adjust' }, { account: 'eta:adjust', cents: w._sum.cents ?? 0, kind: 'adjust' }])
+  if (lines.length) await tx.moneyLine.createMany({ data: lines })
+  await tx.user.updateMany({ where: { id: { in: ids } }, data: { points: 0, lifetimePoints: 0, walletBalance: 0, creditCents: 0 } })
 }
 
 async function main() {

@@ -28,6 +28,15 @@ export async function GET(request: Request) {
     prisma.event.findMany({ where: { status: 'IN_REVIEW' }, orderBy: { submittedAt: 'asc' }, select: { id: true, title: true, promoterName: true, startAt: true, submittedAt: true, vendorId: true } }),
     prisma.earlyPayout.findMany({ where: { status: 'REQUESTED' }, orderBy: { createdAt: 'asc' }, include: { event: { select: { title: true, startAt: true } } } }),
   ])
+  // Spec 1 money: payouts to send, card refunds that failed to send or need a bank transfer,
+  // top-ups held for review, problems the vendor didn't answer in 48 hours, reconciliation mismatches.
+  const [payouts, cardRefunds, topUpReviews, problems, reconciliation] = await Promise.all([
+    prisma.payout.findMany({ where: { status: 'PENDING' }, orderBy: { createdAt: 'asc' }, include: { vendor: { select: { name: true, bankName: true, bankAccountLast4: true } } } }),
+    prisma.cardRefund.findMany({ where: { status: { in: ['FAILED', 'BANK_TRANSFER'] } }, orderBy: { createdAt: 'asc' }, take: 100 }),
+    prisma.topUp.findMany({ where: { status: 'REVIEW' }, orderBy: { createdAt: 'asc' }, take: 100 }),
+    prisma.paymentProblem.findMany({ where: { status: 'OPEN', escalatedAt: { not: null } }, orderBy: { createdAt: 'asc' }, take: 100 }),
+    prisma.reconciliation.findMany({ where: { ok: false }, orderBy: { day: 'desc' }, take: 30 }),
+  ])
   const apps = await Promise.all(applications.map(async a => ({ ...a, missing: await approvalMissing(a.id) })))
   return NextResponse.json({
     targets,
@@ -36,6 +45,7 @@ export async function GET(request: Request) {
     content: changes,
     events,
     earlyPayouts,
+    money: { payouts, cardRefunds, topUpReviews, problems, reconciliation },
     fraud: { accounts: fraudUsers, businesses: fraudBusinesses, alerts: fraudAlerts },
     reports,
     support: cases,

@@ -14,7 +14,7 @@ import { prisma } from '@/lib/prisma'
 import { settings } from '@/lib/settings'
 import { paymentsLive } from '@/lib/flags'
 import { addJmDays, formatJm, jmAt, jmDay, jmDayEnd, jmTime } from '@/lib/jm-time'
-import { payFromWallet, WalletError, type TxClient } from '@/lib/wallet-pay'
+import { payFromWallet, refundWallet, WalletError, type TxClient } from '@/lib/wallet-pay'
 import { earn, EARN } from '@/lib/points-ledger'
 import { cantBookReason, pauseBusiness } from '@/lib/biz'
 import { shortName } from '@/lib/privacy'
@@ -303,7 +303,10 @@ export async function acceptBooking(vendorId: string, id: string, now = new Date
     if (!claimed.count) throw new BookingError('This request has already been answered', 'ANSWERED')
   }
   await bookingNotice(id, 'accepted')
-  return prisma.booking.findUniqueOrThrow({ where: { id } })
+  const answered = await prisma.booking.findUniqueOrThrow({ where: { id } })
+  // Money held back from a leftover refund for this request is free now (Spec 1).
+  await releaseHeldFor(answered.userId)
+  return answered
 }
 
 /** The guest tops up after an accept and pays what's due: the booking is confirmed. */
@@ -322,7 +325,10 @@ export async function payAcceptedBooking(userId: string, id: string) {
     throw e
   }
   await bookingNotice(id, 'accepted')
-  return prisma.booking.findUniqueOrThrow({ where: { id } })
+  const answered = await prisma.booking.findUniqueOrThrow({ where: { id } })
+  // Money held back from a leftover refund for this request is free now (Spec 1).
+  await releaseHeldFor(answered.userId)
+  return answered
 }
 
 const dueNow = (b: Pick<Booking, 'payment' | 'priceCents' | 'depositCents' | 'paidCents'>) =>
@@ -345,15 +351,20 @@ export async function declineBooking(id: string, reason: 'VENDOR' | 'NO_REPLY' |
     return true
   })
   if (done) await bookingNotice(id, reason === 'SUGGESTED' ? 'suggested' : reason === 'NO_REPLY' ? 'no_reply' : reason === 'LAPSED' ? 'lapsed' : 'declined')
+  if (done) await releaseHeldFor(b.userId)
   return prisma.booking.findUniqueOrThrow({ where: { id } })
+}
+
+async function releaseHeldFor(userId: string) {
+  const { releaseHeld } = await import('@/lib/wallet')
+  await releaseHeld(userId).catch(err => console.error('Releasing held money failed:', err))
 }
 
 // ── Cancelling and changing ──────────────────────────────────────────────
 
 async function refundToWallet(db: TxClient, b: Booking, cents: number, why: string) {
   if (cents <= 0) return
-  await db.user.update({ where: { id: b.userId }, data: { walletBalance: { increment: cents / 100 } } })
-  await db.transaction.create({ data: { userId: b.userId, bookingId: b.id, vendorId: b.vendorId, amount: cents / 100, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${why}` } })
+  await refundWallet(db, { userId: b.userId, cents, bookingId: b.id, vendorId: b.vendorId, description: `Refund · ${why}` })
   await db.booking.update({ where: { id: b.id }, data: { refundAmount: cents / 100 } })
   // Points come back in proportion (Spec 1).
   const earned = await db.pointsLedger.aggregate({ where: { userId: b.userId, sourceType: 'booking', sourceId: { startsWith: `${b.id}:` }, kind: 'earn' }, _sum: { points: true } })

@@ -3,6 +3,7 @@
 // stay's cancellation tier (lib/cancellation.ts), goes back to the ETA
 // Wallet (placeholder payments) as a REFUND transaction, and the booking
 // becomes CANCELLED. A booked crew trip is cancelled with it.
+import { refundWallet } from '@/lib/wallet-pay'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/auth-server'
@@ -77,9 +78,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
       if (b.trip) await tx.trip.update({ where: { id: b.trip.id }, data: { status: 'CANCELLED' } })
       let refundTransactionId: string | null = null
       for (const r of refunds) {
-        await tx.user.update({ where: { id: r.userId }, data: { walletBalance: { increment: r.refund } } })
-        const row = await tx.transaction.create({ data: { userId: r.userId, bookingId: b.id, amount: r.refund, type: 'REFUND', status: 'COMPLETED', rail: 'ETA Wallet', description: `Refund · ${title}` } })
-        if (r.userId === auth.user.id) refundTransactionId = row.id
+        const row = await refundWallet(tx, { userId: r.userId, cents: Math.round(r.refund * 100), bookingId: b.id, description: `Refund · ${title}` })
+        if (r.userId === auth.user.id) refundTransactionId = row?.id ?? null
       }
       const user = await tx.user.findUnique({ where: { id: auth.user.id }, select: { walletBalance: true } })
       return { refund, refundTransactionId, walletBalance: user?.walletBalance ?? null }

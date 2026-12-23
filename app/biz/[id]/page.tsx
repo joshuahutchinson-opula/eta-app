@@ -279,6 +279,7 @@ export default function TodayScreen({ params }: { params: { id: string } }) {
       <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 20 }}>
         {can('edit_listing') && <Link className="btn" href={`/biz/${params.id}/listing`}>Listing</Link>}
         {(can('edit_listing') || can('door')) && <Link className="btn" href={`/biz/${params.id}/events`}>Events</Link>}
+        {can('see_money') && <Link className="btn" href={`/biz/${params.id}/money`}>Money</Link>}
         {can('owner') && <Link className="btn" href={`/biz/${params.id}/team`}>Team, bank and agreement</Link>}
       </nav>
     </main>
