@@ -23,6 +23,8 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   block?: boolean
   loading?: boolean
   children?: ReactNode
+  /** A shorter label shown below 420 px, when the full one won't fit. */
+  short?: string
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
@@ -38,12 +40,13 @@ function iconNode(icon: ButtonProps['icon'], size: number) {
   return typeof icon === 'string' ? <Icon name={icon} size={size} /> : icon
 }
 
-export function Button({ variant = 'main', size = 'lg', icon, kbd, href, external, block, loading, children, className, disabled, onClick, type, ...rest }: ButtonProps) {
-  const c = cls('ui-btn', variant, size !== 'lg' && size, block && 'block', className)
+export function Button({ variant = 'main', size = 'lg', icon, kbd, href, external, block, loading, children, className, disabled, onClick, type, short, ...rest }: ButtonProps) {
+  const c = cls('ui-btn', variant, size !== 'lg' && size, block && 'block', short && 'has-short', className)
   const inner = (
     <>
       {loading ? <span className="ui-spin" aria-hidden="true" /> : iconNode(icon, size === 'sm' ? 16 : 18)}
-      {children}
+      {children !== undefined && children !== null && children !== false && <span className="ui-btn-l">{children}</span>}
+      {short && <span className="ui-btn-s" aria-hidden="true">{short}</span>}
       {kbd && <Kbd>{kbd}</Kbd>}
     </>
   )

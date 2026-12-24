@@ -111,7 +111,35 @@
   --shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(17, 17, 26, 0.08);
   --shadow-pop: 0 24px 60px rgba(0, 0, 0, 0.22);
   --wide: 900px;
+
+  /* Spacing: only these steps. Cards pad 16 / 20 / 24 by size. */
+  --s4: 4px; --s8: 8px; --s12: 12px; --s16: 16px; --s20: 20px; --s24: 24px; --s32: 32px; --s40: 40px; --s56: 56px; --s72: 72px;
+  /* Page side padding: 16 phone, 24 from 900 to 1279, 40 from 1280. Content is 1280 at most. */
+  --page-x: 16px;
+  --page-max: 1280px;
+  /* Between sections: 24 phone, 40 web. */
+  --section-gap: 24px;
+
+  /* Type: one scale, each size with its line height. */
+  --t12: 12px; --l12: 16px;
+  --t13: 13px; --l13: 18px;
+  --t15: 15px; --l15: 22px;
+  --t17: 17px; --l17: 24px;
+  --t20: 20px; --l20: 26px;
+  --t24: 24px; --l24: 30px;
+  --t30: 30px; --l30: 36px;
+  --t40: 40px; --l40: 44px;
+  --t56: 56px; --l56: 60px;
+  /* Large headings run slightly tighter. */
+  --track-30: -0.02em; --track-40: -0.03em; --track-56: -0.04em;
+  /* Phone tap targets. */
+  --tap: 44px;
 }
+@media (min-width: 900px) { :root { --page-x: 24px; --section-gap: 40px; } }
+@media (min-width: 1280px) { :root { --page-x: 40px; } }
+
+/* Numbers line up in columns everywhere (Inter has tabular figures). */
+body { font-variant-numeric: tabular-nums; }
 
 [data-theme="dark"] {
   --fill: #2C2C2E;

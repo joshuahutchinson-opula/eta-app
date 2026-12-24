@@ -35,8 +35,8 @@ export function CardHeader({ title, sub, action, level = 2 }: { title: ReactNode
   return (
     <div className="ui-card-h">
       <div style={{ minWidth: 0 }}>
-        <H style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>{title}</H>
-        {sub && <div className="ui-small">{sub}</div>}
+        <H className="ui-clamp2" style={{ margin: 0, fontSize: 'var(--t17)', lineHeight: 'var(--l17)', fontWeight: 800 }}>{title}</H>
+        {sub && <div className="ui-small ui-line" title={typeof sub === 'string' ? sub : undefined}>{sub}</div>}
       </div>
       {action}
     </div>
@@ -71,7 +71,7 @@ export function ListRow({ title, sub, time, lead, trail, chevron, href, onClick,
       {lead && <span className="ui-row-lead">{lead}</span>}
       <span className="ui-row-main">
         <span className="ui-row-title">{title}</span>
-        {sub && <span className="ui-row-sub">{sub}</span>}
+        {sub && <span className="ui-row-sub" title={typeof sub === 'string' ? sub : undefined}>{sub}</span>}
       </span>
       {(trail || chevron) && <span className="ui-row-trail">{trail}{chevron && <Icon name="chevronRight" size={18} />}</span>}
     </>

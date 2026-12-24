@@ -27,7 +27,7 @@ export function Chip({ children, on, onClick, href, icon, count, size = 'md', cl
   const inner = (
     <>
       {icon && (typeof icon === 'string' ? <Icon name={icon} size={size === 'sm' ? 14 : 16} /> : icon)}
-      {children}
+      <span className="ui-btn-l">{children}</span>
       {count !== undefined && <span className="ui-count">{count}</span>}
     </>
   )

@@ -13,7 +13,7 @@ export function StatTile({ label, value, sub, delta, lift, icon, className }: {
   const dir = delta ? (delta.trim().startsWith('-') || delta.trim().startsWith('−') ? 'down' : 'up') : null
   return (
     <div className={cls('ui-stat', lift && 'lift', className)}>
-      <span className="ui-small">{label}</span>
+      <span className="ui-small ui-line" title={typeof label === 'string' ? label : undefined}>{label}</span>
       <div className="ui-stat-v">{value}{icon}</div>
       {(sub || delta) && <span className="ui-small">{sub}{sub && delta ? ' · ' : ''}{delta && <span className={cls('ui-stat-d', dir)}>{delta}</span>}</span>}
     </div>
