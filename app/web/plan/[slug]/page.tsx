@@ -1,4 +1,5 @@
 // app/web/plan/[slug]/page.tsx — B7 read-only shared itinerary
+import StoreButtons from '@/components/web/StoreButtons'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -70,7 +71,7 @@ export default async function SharedPlanPage({ params }: { params: { slug: strin
           <h2>Want this booked, with your crew and points?</h2>
           <p>The ETA app turns a plan like this into a bookable trip with split payments.</p>
         </div>
-        <Link href="/web/get-the-app" className="w-btn" style={{ background: '#fff', color: '#14120E' }}>Get the app</Link>
+        <StoreButtons />
       </div>
     </div>
   )

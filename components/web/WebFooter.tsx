@@ -1,5 +1,6 @@
 // components/web/WebFooter.tsx
 import Link from 'next/link'
+import StoreButtons from '@/components/web/StoreButtons'
 import { t, type Lang } from '@/lib/i18n'
 
 export default function WebFooter({ lang }: { lang: Lang }) {
@@ -11,6 +12,7 @@ export default function WebFooter({ lang }: { lang: Lang }) {
             <img className="w-logo-light" src="/logo.png" alt="ETA" />
             <img className="w-logo-dark" src="/logo-dark.png" alt="ETA" />
             <p className="w-muted" style={{ fontSize: 14, lineHeight: 1.6 }}>{t(lang, 'footer.tagline')}</p>
+            <div style={{ marginTop: 16 }}><StoreButtons size="sm" signIn={false} /></div>
           </div>
           <div className="w-footer-cols">
             <div className="w-footer-col">
@@ -20,7 +22,7 @@ export default function WebFooter({ lang }: { lang: Lang }) {
               <Link href="/web/photo-spots">{t(lang, 'nav.photoSpots')}</Link>
               <Link href="/web/guides">{t(lang, 'nav.guides')}</Link>
               <Link href="/web/plan">{t(lang, 'nav.planDay')}</Link>
-              <Link href="/web/get-the-app">{t(lang, 'nav.getApp')}</Link>
+              <Link href="/login">Sign in</Link>
             </div>
             <div className="w-footer-col">
               <h4>{t(lang, 'footer.vendors')}</h4>

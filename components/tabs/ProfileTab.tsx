@@ -329,7 +329,7 @@ export default function ProfilePage() {
     { label: 'Sign-in and security', icon: 'lock', href: '/account/security' },
     { label: 'Privacy', icon: 'shield', href: '/account/privacy' },
     // The business side is its own app (Spec 7); this only opens it.
-    ...(user && (user.role === 'VENDOR' || user.role === 'ADMIN') ? [{ label: 'ETA Business', icon: 'marketplace', href: '/biz' }] : []),
+    ...(user && (user.role === 'VENDOR' || user.role === 'ADMIN') ? [{ label: 'ETA Business', icon: 'marketplace', href: '/biz' }] : [{ label: 'Add your business', icon: 'marketplace', href: '/web/for-vendors' }]),
     { label: t('m.profile.settings'), icon: 'settings', onClick: openSettings }
   ]
 

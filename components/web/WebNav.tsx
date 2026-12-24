@@ -3,6 +3,7 @@
 
 import type { Lang } from '@/lib/i18n'
 import { useEffect, useState, useTransition } from 'react'
+import StoreButtons from '@/components/web/StoreButtons'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useLang } from '@/lib/i18n-client'
@@ -95,7 +96,7 @@ export default function WebNav() {
             <button type="button" aria-pressed={lang === 'de'} onClick={() => switchLang('de')}>DE</button>
             <button type="button" aria-pressed={lang === 'fr'} onClick={() => switchLang('fr')}>FR</button>
           </div>
-          <Link href="/web/get-the-app" className="w-btn w-btn-primary w-btn-sm">{t('nav.getApp')}</Link>
+          <StoreButtons size="sm" />
         </div>
       </div>
     </header>

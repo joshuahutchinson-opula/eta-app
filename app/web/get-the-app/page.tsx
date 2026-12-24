@@ -1,89 +1,121 @@
-// app/web/get-the-app/page.tsx — A9 Get the App.
-// Launch status: pre-launch. The app is not in the App Store or Google
-// Play (no store listing exists anywhere in the project and the ETA
-// landing design says "launching first in Negril"), so this is a real
-// waitlist backed by WaitlistEntry — not store badges pointing nowhere.
-// Screenshots in /public/web/screens are captures of the live mobile app.
+// app/web/get-the-app/page.tsx — Get ETA: three ways in, one account
+// (docs/mockups/redesign/SiteGetApp.dc.html). On the web: Sign in or sign up
+// (then the three first questions). iPhone and Android: the store buttons,
+// which read "Coming soon" and keep the waitlist below until the store links
+// are set in lib/store-links.ts. Then "Web or app?": what each does.
+// Screenshots in /public/web/screens are captures of the app.
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import WaitlistForm from '@/components/web/WaitlistForm'
+import { StoreButton, storesLive } from '@/components/web/StoreButtons'
 import { getServerLang } from '@/lib/i18n-server'
 import { t } from '@/lib/i18n'
 
 export const metadata: Metadata = {
-  title: 'Get the ETA app',
-  description: 'ETA is launching first in Negril, Jamaica. Join the waitlist for the app that plans your trip around a feeling.'
+  title: 'Get ETA',
+  description: 'Three ways in, one account. Start on the web today; your trip, wallet and points follow you to the ETA app on your phone.'
 }
 
-// Captured from the current app (November 2026).
-const SCREENS = [
-  { src: '/web/screens/home.png', caption: 'Home — featured places open now, in your town' },
-  { src: '/web/screens/experiences.png', caption: 'Experiences — what’s on next, and smart packages' },
-  { src: '/web/screens/marketplace.png', caption: 'Market — B.O.N members, dishes of the day, deals right now' },
-  { src: '/web/screens/vendor.png', caption: 'Vendor — open now, directions, Scan & Pay, reviews' }
+const STEPS: Array<[string, string]> = [
+  ['The website', 'Sign in'],
+  ['Log in or sign up', 'Apple, Google or email code'],
+  ['Visiting, or home?', 'Question 1'],
+  ['When are you here?', 'Question 2'],
+  ['What’s the vibe?', 'Question 3'],
+  ['Your Home', 'Signed in']
 ]
 
-const COMPARE: Array<{ feature: string; web: boolean; app: boolean }> = [
-  { feature: 'Browse every vendor, experience and photo spot', web: true, app: true },
-  { feature: 'Destination guides and best-of lists', web: true, app: true },
-  { feature: 'Plan a day and share a link', web: true, app: true },
-  { feature: 'Mood survey that builds a bundled itinerary', web: false, app: true },
-  { feature: 'Book experiences and split the cost with your crew', web: false, app: true },
-  { feature: 'Live map with who’s there right now', web: false, app: true },
-  { feature: 'Pay vendors and earn points toward reward tiers', web: false, app: true },
-  { feature: 'Alerts when a saved vendor goes live or drops a deal', web: false, app: true },
-  { feature: 'Offline access to your booked trip', web: false, app: true }
+const COMPARE: Array<{ feature: string; web: boolean }> = [
+  { feature: 'Browse places, experiences, photo spots and guides', web: true },
+  { feature: 'Plan a day and share it', web: true },
+  { feature: 'Book experiences and tables, buy tickets', web: true },
+  { feature: 'Top up your wallet, split with your crew', web: true },
+  { feature: 'Points, rewards and your passport', web: true },
+  { feature: 'Pay at the counter with Scan & Pay', web: false },
+  { feature: 'Live ticket QR at the door', web: false },
+  { feature: 'Explore mode and check-ins', web: false },
+  { feature: 'Offline access to your booked trip', web: false }
 ]
 
 export default function GetTheAppPage() {
   const lang = getServerLang()
+  const live = storesLive()
   return (
     <div className="w-container">
-      <section style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.1fr) minmax(0, 1fr)', gap: 56, alignItems: 'center', padding: '56px 0 0' }}>
-        <div>
-          <p className="w-eyebrow">Coming soon to iOS & Android</p>
-          <h1 className="w-page-title" style={{ fontSize: 56 }}>{t(lang, 'app.title')}</h1>
-          <p className="w-page-dek" style={{ marginBottom: 28 }}>{t(lang, 'app.dek')}</p>
-          <WaitlistForm type="traveler" source="get-the-app" label={t(lang, 'app.email')} placeholder={t(lang, 'app.email')} button={t(lang, 'app.join')} success={t(lang, 'app.joined')} />
-          <p className="w-faint" style={{ fontSize: 13, marginTop: 14 }}>
-            In Negril now? The app already runs in your phone’s browser — <Link href="/" className="w-link-arrow" style={{ fontSize: 13 }}>open it here</Link>.
-          </p>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 20 }}>
-          {SCREENS.slice(0, 2).map((s, i) => (
-            <img key={s.src} src={s.src} alt={s.caption} style={{ width: 240, borderRadius: 32, boxShadow: 'var(--w-shadow-lift)', border: '6px solid var(--w-ink)', transform: i === 1 ? 'translateY(40px)' : undefined }} />
-          ))}
-        </div>
+      <section style={{ padding: '56px 0 0', maxWidth: 760 }}>
+        <p className="w-eyebrow">Get ETA</p>
+        <h1 className="w-page-title" style={{ fontSize: 64, lineHeight: 1.02 }}>Three ways in. One account.</h1>
+        <p className="w-page-dek">Start on the web today. Your trip, wallet and points follow you to the app on your phone.</p>
       </section>
 
-      <section className="w-section" style={{ paddingTop: 96 }}>
-        <h2 className="w-section-title" style={{ marginBottom: 24 }}>Inside the app</h2>
-        <div className="w-grid-4">
-          {SCREENS.map(s => (
-            <figure key={s.src} style={{ margin: 0 }}>
-              <img src={s.src} alt={s.caption} loading="lazy" style={{ width: '100%', borderRadius: 24, border: '1px solid var(--w-line)', boxShadow: 'var(--w-shadow)' }} />
-              <figcaption className="w-muted" style={{ fontSize: 14, marginTop: 12, lineHeight: 1.5 }}>{s.caption}</figcaption>
-            </figure>
-          ))}
-        </div>
+      <section className="w-ways">
+        <article className="w-way">
+          <div className="w-way-media">
+            <img src="/media/seven-mile-beach.jpg" alt="" />
+            <span className="w-way-chip"><b>ETA</b><span><strong>Your trip, in your browser</strong><small>Book, pay and plan</small></span></span>
+          </div>
+          <div className="w-way-body">
+            <p className="w-eyebrow">On the web</p>
+            <h2>Sign in or sign up</h2>
+            <p className="w-muted">Book, pay from your wallet, plan with your crew and track your trip, right here in your browser. New here? Three quick questions and you’re set.</p>
+            <Link href="/login?mode=signup&next=/" className="w-btn w-btn-primary w-way-go">Sign in or sign up →</Link>
+          </div>
+        </article>
+        <article className="w-way">
+          <div className="w-way-media phones">
+            <img src="/web/screens/home.png" alt="ETA Home on iPhone" />
+            <img src="/web/screens/experiences.png" alt="ETA Experiences on iPhone" />
+          </div>
+          <div className="w-way-body">
+            <p className="w-eyebrow">iPhone</p>
+            <h2>The ETA app on iPhone</h2>
+            <p className="w-muted">Scan &amp; Pay at the counter, live tickets at the door, and the Explore map that lifts the fog as you walk.</p>
+            <StoreButton store="ios" />
+            {!live && <p className="w-faint w-way-note">Coming soon · we’ll email you when it’s live</p>}
+          </div>
+        </article>
+        <article className="w-way">
+          <div className="w-way-media phones">
+            <img src="/web/screens/marketplace.png" alt="ETA Market on Android" />
+            <img src="/web/screens/vendor.png" alt="A place on ETA, on Android" />
+          </div>
+          <div className="w-way-body">
+            <p className="w-eyebrow">Android</p>
+            <h2>The ETA app on Android</h2>
+            <p className="w-muted">The same app, same account and same wallet. Sign in on your phone and your trip is already there.</p>
+            <StoreButton store="android" />
+            {!live && <p className="w-faint w-way-note">Coming soon · we’ll email you when it’s live</p>}
+          </div>
+        </article>
       </section>
+
+      <section className="w-steps" aria-label="What happens after Sign in">
+        <ol>
+          {STEPS.map(([h, s]) => <li key={h}><b>{h}</b><small>{s}</small></li>)}
+        </ol>
+        <p className="w-faint" style={{ fontSize: 14 }}>What happens after Sign in.</p>
+      </section>
+
+      {!live && (
+        <section id="waitlist" className="w-section" style={{ paddingBottom: 0, maxWidth: 640 }}>
+          <h2 className="w-section-title" style={{ marginBottom: 8 }}>{t(lang, 'app.title')}</h2>
+          <p className="w-muted" style={{ marginBottom: 20 }}>{t(lang, 'app.dek')}</p>
+          <WaitlistForm type="traveler" source="get-the-app" label={t(lang, 'app.email')} placeholder={t(lang, 'app.email')} button={t(lang, 'app.join')} success={t(lang, 'app.joined')} />
+        </section>
+      )}
 
       <section className="w-section">
-        <h2 className="w-section-title" style={{ marginBottom: 20 }}>{t(lang, 'app.compareTitle')}</h2>
-        <table style={{ width: '100%', maxWidth: 860, borderCollapse: 'collapse', fontSize: 16 }}>
+        <h2 className="w-section-title" style={{ marginBottom: 20 }}>Web or app?</h2>
+        <table className="w-compare">
           <thead>
-            <tr style={{ textAlign: 'left' }}>
-              <th scope="col" style={{ padding: '12px 0', borderBottom: '1px solid var(--w-line)' }}> </th>
-              <th scope="col" style={{ padding: '12px 16px', borderBottom: '1px solid var(--w-line)', width: 120 }}>Web</th>
-              <th scope="col" style={{ padding: '12px 16px', borderBottom: '1px solid var(--w-line)', width: 120 }}>App</th>
-            </tr>
+            <tr><th scope="col"><span className="w-sr">Feature</span></th><th scope="col">ETA on the web</th><th scope="col">The app</th></tr>
           </thead>
           <tbody>
             {COMPARE.map(row => (
               <tr key={row.feature}>
-                <th scope="row" style={{ padding: '14px 0', borderBottom: '1px solid var(--w-line)', fontWeight: 500, textAlign: 'left' }}>{row.feature}</th>
-                <td style={{ padding: '14px 16px', borderBottom: '1px solid var(--w-line)', color: row.web ? 'var(--w-open)' : 'var(--w-ink-3)', fontWeight: 700 }}>{row.web ? '✓' : '—'}<span className="w-sr">{row.web ? 'Yes' : 'No'}</span></td>
-                <td style={{ padding: '14px 16px', borderBottom: '1px solid var(--w-line)', color: 'var(--w-open)', fontWeight: 700 }}>✓<span className="w-sr">Yes</span></td>
+                <th scope="row">{row.feature}</th>
+                <td className={row.web ? 'yes' : 'phone'}>{row.web ? <>✓<span className="w-sr">Yes</span></> : 'On your phone'}</td>
+                <td className="yes">✓<span className="w-sr">Yes</span></td>
               </tr>
             ))}
           </tbody>
