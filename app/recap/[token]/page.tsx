@@ -9,12 +9,14 @@ import RecapView from '@/components/RecapView'
 import Icon from '@/lib/icons'
 import { useLang } from '@/lib/i18n-client'
 import type { TripRecapData } from '@/lib/trip-recap'
+import { Button, useWide } from '@/components/ui'
 
 export default function SharedRecapPage() {
   const { token } = useParams() as { token: string }
   const { t } = useLang()
   const [recap, setRecap] = useState<TripRecapData | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error' | 'gone'>('loading')
+  const wide = useWide()
 
   const load = useCallback(async () => {
     setState('loading')
@@ -30,6 +32,15 @@ export default function SharedRecapPage() {
   }, [token])
 
   useEffect(() => { load() }, [load])
+
+  if (wide && state === 'ready' && recap) {
+    const first = recap.name.split(' ')[0]
+    return (
+      <main className="rc-web">
+        <RecapView recap={recap} web linkPlaces={false} eyebrow={`Trip recap · shared by ${first}`} cta={<><b>Going to Jamaica? Do it the way {first} did.</b><Button variant="outline" href="/register">Join ETA</Button></>} />
+      </main>
+    )
+  }
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', padding: '24px 16px 40px' }}>

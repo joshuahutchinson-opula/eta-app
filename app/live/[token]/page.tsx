@@ -9,6 +9,8 @@ import { useParams } from 'next/navigation'
 import Icon from '@/lib/icons'
 import { useLang } from '@/lib/i18n-client'
 import { directionsUrl } from '@/lib/calendar'
+import { SystemCard, SystemSkeleton } from '@/components/SystemCard'
+import { Button, useWide } from '@/components/ui'
 
 const TripMap = dynamic(() => import('@/components/TripMap'), { ssr: false })
 
@@ -19,6 +21,7 @@ export default function LiveLocationPage() {
   const { t, lang } = useLang()
   const [live, setLive] = useState<Live | null>(null)
   const [missing, setMissing] = useState(false)
+  const wide = useWide()
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/safety/share/${token}`, { cache: 'no-store' }).catch(() => null)
@@ -35,6 +38,31 @@ export default function LiveLocationPage() {
 
   const time = live ? new Date(live.updatedAt).toLocaleTimeString(lang === 'en' ? 'en-US' : lang, { hour: 'numeric', minute: '2-digit' }) : ''
   const hasPos = live?.active && live.lat !== null && live.lng !== null
+
+  if (wide) {
+    if (missing) return <SystemCard status icon="mapPin" tone="grey" title={t('m.live.notFound')} />
+    if (!live) return <SystemSkeleton />
+    return (
+      <main className="sy-web">
+        <article className="sy-card">
+          <h1 className="sy-title" style={{ fontSize: 22 }}>{t('m.live.title', { name: live.name })}</h1>
+          {live.active
+            ? <p role="status" className="sy-text"><span className="live-dot" /> {t('m.live.updated', { time })} · refreshes every 15 s</p>
+            : <p role="status" className="sy-text">{t('m.live.ended', { name: live.name })}</p>}
+          {hasPos && (
+            <div className="sy-map">
+              <TripMap stops={[{ name: live.name, lat: live.lat, lng: live.lng }]} currentIndex={0} user={null} fallbackCenter={[live.lat!, live.lng!]} />
+            </div>
+          )}
+          <div className="sy-actions">
+            <Button variant="main" size="lg" href="tel:119">Call 119</Button>
+            {hasPos && <Button variant="quiet" size="lg" icon="navigate" href={directionsUrl({ lat: live.lat, lng: live.lng })!}>{t('m.live.openMaps')}</Button>}
+          </div>
+          <p className="ui-small">{t('m.live.emergency')}</p>
+        </article>
+      </main>
+    )
+  }
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', display: 'flex', flexDirection: 'column' }}>

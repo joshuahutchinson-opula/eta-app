@@ -8,6 +8,7 @@
 
 import SearchOverlay from './SearchOverlay'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import Icon from '@/lib/icons'
@@ -123,7 +124,7 @@ export function GuestTopBar() {
             )}
             <Link href="/rewards" className="gw-pill pts" aria-label={`${me.points.toLocaleString('en-US')} points`}><Icon name="star" size={15} />{me.points.toLocaleString('en-US')}</Link>
             <Link href="/wallet" className="gw-pill wallet" aria-label={`Wallet ${format(me.walletBalance)}`}><Icon name="wallet" size={15} />{format(me.walletBalance).replace(/\.00$/, '')}</Link>
-            <button type="button" className="ui-iconbtn sm" aria-label={notes?.unread ? `Notifications, ${notes.unread} new` : 'Notifications'} aria-expanded={pop === 'bell'} onClick={openBell} style={{ background: 'var(--bg)' }}>
+            <button type="button" className="ui-iconbtn sm" aria-label={notes?.unread ? `Notifications, ${notes.unread} new` : 'Notifications'} aria-expanded={pop === 'bell'} onClick={openBell} style={pop === 'bell' ? { background: 'var(--ink)', color: 'var(--card)' } : { background: 'var(--bg)' }}>
               <Icon name="bell" size={19} />{notes?.unread ? <span className="ui-dot" aria-hidden="true" /> : null}
             </button>
             <button type="button" className="gw-acct" aria-label="Account" aria-haspopup="menu" aria-expanded={pop === 'acct'} onClick={() => setPop(p => (p === 'acct' ? null : 'acct'))}>
@@ -139,6 +140,8 @@ export function GuestTopBar() {
           </>
         )}
       </span>
+
+      {pop && typeof document !== 'undefined' && createPortal(<div className="gw-scrim" aria-hidden="true" />, document.body)}
 
       {pop === 'loc' && (
         <Popover left={112} width={440} label="Choose a town">

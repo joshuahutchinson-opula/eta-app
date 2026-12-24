@@ -22,7 +22,7 @@ import type { EventItem } from '@/lib/events'
 import { cacheForOffline, readOffline, saveOffline } from '@/lib/offline'
 import Img from '@/components/Img'
 import Price from '@/components/Price'
-import { Button, Chip, EmptyState, ErrorBox, Skeleton, useWide } from '@/components/ui'
+import { Button, Chip, EmptyState, ErrorBox, Skeleton, SignedOutCard, useMe, useWide } from '@/components/ui'
 import { useLabels } from '@/lib/labels'
 
 type Tab = SavedKind | 'lists'
@@ -48,6 +48,7 @@ export default function SavedPage() {
   const [error, setError] = useState<string | null>(null)
   const signedIn = typeof window !== 'undefined' && Boolean(getCurrentUser())
   const wide = useWide()
+  const { me: who, ready: whoReady } = useMe()
   const labels = useLabels()
   const [kind, setKind] = useState<'all' | SavedKind>('all')
   const [naming, setNaming] = useState(false)
@@ -195,6 +196,7 @@ export default function SavedPage() {
   )
 
   if (wide) {
+    if (whoReady && !who) return <main className="xe"><div className="gw-page"><h1 className="xe-h1">Saved</h1><SignedOutCard icon="bookmark" title="Log in to see what you saved" /></div></main>
     type Tile = { key: string; kind: SavedKind; id: string; href: string; img: string | null; title: string; sub: React.ReactNode; rating?: number | null; bon?: boolean }
     const tiles: Tile[] = [
       ...(vendors ?? []).map(v => ({ key: `v${v.id}`, kind: 'vendors' as const, id: v.id, href: `/vendor/${v.id}`, img: v.images[0] ?? null, title: v.name, sub: <>{labels.category(v.category)} · {v.priceRange}</>, rating: v.rating, bon: v.isPremium })),

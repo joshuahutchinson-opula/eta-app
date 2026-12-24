@@ -9,7 +9,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import Icon from '@/lib/icons'
-import { Button, Card, Chip, ErrorBox, HandoffCard, Skeleton, useMe, useWide } from '@/components/ui'
+import { Button, Card, Chip, ErrorBox, HandoffCard, SignedOutCard, Skeleton, useMe, useWide } from '@/components/ui'
 import Price from '@/components/Price'
 import BackButton from '@/components/BackButton'
 import ComingSoon from '@/components/ComingSoon'
@@ -51,7 +51,7 @@ function WalletScreen() {
   const [note, setNote] = useState<string | null>(null)
   const wide = useWide()
   const router = useRouter()
-  const { me } = useMe()
+  const { me, ready: meReady } = useMe()
   const [pick, setPick] = useState<number | 'other'>(25000)
   const [txs, setTxs] = useState<Tx[] | null>(null)
   const [kind, setKind] = useState<'all' | 'pay' | 'top' | 'ref'>('all')
@@ -112,6 +112,7 @@ function WalletScreen() {
   const customCents = Math.round((parseFloat(custom) || 0) * 100)
 
   if (wide) {
+    if (meReady && !me) return <main className="xe"><div className="gw-page"><h1 className="xe-h1">Wallet</h1><SignedOutCard icon="wallet" title="Log in to see your wallet" text="Sign in to view your balance, top up and see what you paid. You come straight back here." /></div></main>
     const pickCents = pick === 'other' ? customCents : pick
     const paused = Boolean(view?.topUpsPausedUntil && Date.parse(view.topUpsPausedUntil) > Date.now())
     const credit = (t: Tx['type']) => t === 'REWARD' || t === 'TOPUP' || t === 'REFUND'

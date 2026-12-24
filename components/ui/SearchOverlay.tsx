@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import Icon from '@/lib/icons'
 import Img from '@/components/Img'
+import { Chip, Chips } from './Chip'
 import { useRegion } from '@/components/RegionProvider'
 import { useLabels } from '@/lib/labels'
 import { useEventFormat } from '@/lib/events'
@@ -70,7 +71,13 @@ export default function SearchOverlay({ open, onClose }: { open: boolean; onClos
   const total = res ? res.vendors.length + res.experiences.length + res.events.length + res.photoSpots.length + res.stays.length : 0
   const all = `/search?q=${encodeURIComponent(q.trim())}`
 
-  const go = (href: string) => { onClose(); setQ(''); router.push(href) }
+  const [recent, setRecent] = useState<string[]>([])
+  useEffect(() => { if (open) setRecent(readRecent()) }, [open])
+  const go = (href: string) => {
+    const query = q.trim()
+    if (query.length >= 2) saveRecent(query)
+    onClose(); setQ(''); router.push(href)
+  }
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); onClose() }
     else if (e.key === 'ArrowDown') { e.preventDefault(); setAt(i => Math.min(flat.length, i + 1)) }
@@ -91,7 +98,23 @@ export default function SearchOverlay({ open, onClose }: { open: boolean; onClos
           <span className="ui-small">in {town.name}</span>
         </label>
         <div className="so-list" id="so-list" role="listbox" ref={list}>
-          {q.trim().length < 2 ? <p className="so-hint">Type to search {town.name}. <span className="ui-kbd">↑</span> <span className="ui-kbd">↓</span> to move, <span className="ui-kbd">Enter</span> to open, <span className="ui-kbd">Esc</span> to close.</p>
+          {q.trim().length < 2 ? (
+            <div className="so-start">
+              <p className="so-gt">Jump to</p>
+              <Chips>{JUMP.map(j => <Chip key={j.label} size="sm" onClick={() => (j.q ? setQ(j.q) : go(j.href!))}>{j.label}</Chip>)}</Chips>
+              {recent.length > 0 && (
+                <>
+                  <p className="so-gt">Recent</p>
+                  {recent.map(r => (
+                    <button key={r} type="button" className="so-recent" onClick={() => setQ(r)}>
+                      <Icon name="clock" size={16} /><span className="ui-grow">{r}</span><Icon name="chevronRight" size={14} />
+                    </button>
+                  ))}
+                </>
+              )}
+              <p className="so-hint">Type to search places, dishes on menus, experiences, events, photo spots and stays in {town.name}. <span className="ui-kbd">↑</span> <span className="ui-kbd">↓</span> to move, <span className="ui-kbd">Enter</span> to open, <span className="ui-kbd">Esc</span> to close.</p>
+            </div>
+          )
             : busy && !res ? <p className="so-hint">Searching…</p>
             : flat.length === 0 ? <p className="so-hint">Nothing for “{q.trim()}” in {town.name}. Try another word.</p>
             : groups.map(g => (
@@ -117,4 +140,21 @@ export default function SearchOverlay({ open, onClose }: { open: boolean; onClos
     </div>,
     document.body
   )
+}
+
+// Before typing: quick jumps, and the last searches made in this browser.
+const JUMP: Array<{ label: string; q?: string; href?: string }> = [
+  { label: 'Jerk', q: 'jerk' },
+  { label: 'Beach bars', q: 'beach bar' },
+  { label: 'Tonight', href: '/events' },
+  { label: 'Photo spots', href: '/photospot' },
+  { label: 'Stays', href: '/accommodations' },
+  { label: 'Tours', href: '/experiences' }
+]
+const RECENT_KEY = 'eta_recent_searches'
+function readRecent(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 3) : [] } catch { return [] }
+}
+function saveRecent(query: string) {
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify([query, ...readRecent().filter(x => x.toLowerCase() !== query.toLowerCase())].slice(0, 3))) } catch {}
 }

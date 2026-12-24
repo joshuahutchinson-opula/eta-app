@@ -7,12 +7,15 @@ import Icon from '@/lib/icons'
 import { useErrorText, useLang } from '@/lib/i18n-client'
 import { getCurrentUser, setCurrentUser } from '@/lib/auth-client'
 import { responseError } from '@/lib/errors'
+import { SystemCard, SystemSkeleton } from '@/components/SystemCard'
+import { Button, useWide } from '@/components/ui'
 
 export default function VerifyEmailPage() {
   const { t } = useLang()
   const errorText = useErrorText()
   const [state, setState] = useState<'checking' | 'done' | 'failed'>('checking')
   const [error, setError] = useState<string | null>(null)
+  const wide = useWide()
 
   useEffect(() => {
     const token = new URLSearchParams(window.location.search).get('token')
@@ -28,6 +31,13 @@ export default function VerifyEmailPage() {
       })
       .catch(e => { setError(errorText(e)); setState('failed') })
   }, [errorText])
+
+  if (wide) {
+    if (state === 'checking') return <SystemSkeleton />
+    return state === 'done'
+      ? <SystemCard status icon="check" tone="ok" title="Email confirmed" text={t('m.verify.done')}><Button variant="main" size="lg" href="/">{t('m.verify.continue')}</Button></SystemCard>
+      : <SystemCard status icon="close" tone="bad" title={t('m.verify.failed')} text={error ?? undefined}><Button variant="main" size="lg" href="/profile">{t('m.verify.resend')}</Button></SystemCard>
+  }
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>

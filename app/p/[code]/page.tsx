@@ -22,6 +22,8 @@ import { handToArrival } from '@/lib/arrival-client'
 import { addTrip, allTrips, refreshTrips, setTravelerType, updateTrip } from '@/lib/stage-client'
 import { addDays, jamaicaDayKey } from '@/lib/trip-dates'
 import type { CityCode } from '@/lib/regions'
+import { LandingCard, LandingSkeleton } from '@/components/LandingCard'
+import { Button, EmptyState, useWide } from '@/components/ui'
 
 interface Preview { code: string; name: string; kind: 'HOTEL' | 'VILLA'; city: string; perk: { id: string; name: string; description: string } | null }
 
@@ -37,6 +39,7 @@ export default function PartnerLanding() {
   const [busy, setBusy] = useState(false)
   const signedIn = typeof window !== 'undefined' && Boolean(getCurrentUser())
   const [autoGo, setAutoGo] = useState(false)
+  const wide = useWide()
   useEffect(() => { setAutoGo(new URLSearchParams(window.location.search).get('go') === '1') }, [])
 
   useEffect(() => {
@@ -89,6 +92,44 @@ export default function PartnerLanding() {
   useEffect(() => {
     if (autoGo && preview && signedIn && !busy && !voucher) { setAutoGo(false); claim() }
   }, [autoGo, preview, signedIn]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (wide) {
+    if (error && !preview) return (
+      <main className="ld-web"><div className="ld-card"><EmptyState icon="home" title={error} action={<Button variant="main" href="/">{t('m.stories.backHome')}</Button>} /></div></main>
+    )
+    if (!preview) return <LandingSkeleton />
+    const town = townFor(preview.city).name
+    const next = encodeURIComponent(`/p/${preview.code}?go=1`)
+    return (
+      <LandingCard spot="mayfield" eyebrow={`${t('m.partner.welcomeFrom')} · ${preview.name}`} title={`Welcome to ${preview.name}`}>
+        <p className="ld-text">{t('m.partner.regionSet', { town })}</p>
+        {preview.perk && (
+          <div className="ld-perk">
+            <Icon name="gift" size={18} />
+            <span>{preview.perk.name}<small>{preview.perk.description}</small></span>
+          </div>
+        )}
+        {voucher && (
+          <div className="ld-voucher">
+            <QRCode value={voucher} size={170} />
+            <p className="num-font ld-code">{voucher}</p>
+            <p className="ld-note">{t('m.rewards.showVendor')}</p>
+          </div>
+        )}
+        {error && <p role="alert" className="ld-error">{error}</p>}
+        {voucher ? (
+          <Button variant="main" size="lg" onClick={() => { markOnboarded(); router.push('/') }}>{t('m.arrival.explore', { town })}</Button>
+        ) : signedIn ? (
+          <Button variant="main" size="lg" onClick={claim} loading={busy}>{preview.perk ? t('m.arrival.claim') : t('m.partner.continue')}</Button>
+        ) : (
+          <>
+            <Button variant="main" size="lg" href={`/register?next=${next}`}>{preview.perk ? t('m.arrival.loginToClaim') : t('m.partner.continue')}</Button>
+            <Button variant="quiet" size="lg" href={`/login?next=${next}`}>{t('m.profile.login')}</Button>
+          </>
+        )}
+      </LandingCard>
+    )
+  }
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', padding: '24px 16px' }}>

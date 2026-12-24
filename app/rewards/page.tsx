@@ -34,7 +34,7 @@ import { useLabels } from '@/lib/labels'
 import { triggerHaptic } from '@/lib/haptics'
 import { REWARD_TIERS } from '@/lib/rewardTiers'
 import type { RewardItem } from '@/lib/rewards'
-import { Button, Card, ErrorBox, Skeleton, useWide } from '@/components/ui'
+import { Button, Card, ErrorBox, Skeleton, SignedOutCard, useMe, useWide } from '@/components/ui'
 import { absoluteUrl } from '@/lib/site-url'
 import { authHeaders } from '@/lib/api-client'
 
@@ -61,6 +61,7 @@ export default function RewardsHub() {
   const [failed, setFailed] = useState(false)
   const [catalog, setCatalog] = useState<RewardItem[] | null>(null)
   const wide = useWide()
+  const { me: who, ready: whoReady } = useMe()
   const [referral, setReferral] = useState<{ code: string; link: string; friendBonus: number; inviterBonus: number; invited: number; rewarded: number; pointsEarned: number; invitesLeftThisYear: number } | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -101,6 +102,7 @@ export default function RewardsHub() {
   if (!mounted) return <main className="rw"><Dock /></main>
 
   if (wide) {
+    if (whoReady && !who) return <main className="xe"><div className="gw-page"><h1 className="xe-h1">Rewards</h1><SignedOutCard icon="star" title="Log in to see your points" /></div></main>
     const status: HubStatus | null = user && hub?.status ? { ...hub.status, points: user.points, lifetimePoints: user.lifetimePoints ?? hub.status.lifetimePoints } : null
     const month = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : lang, { month: 'long', timeZone: 'America/Jamaica' })
     const life = status?.lifetimePoints ?? 0

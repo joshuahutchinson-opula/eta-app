@@ -8,8 +8,10 @@ import { AUTH_EVENT, getCurrentUser, isVerified, type CurrentUser } from '@/lib/
 import { apiJson } from '@/lib/api-client'
 import { useErrorText, useLang } from '@/lib/i18n-client'
 import { useFlags } from '@/lib/flags-client'
+import { Button } from '@/components/ui/Button'
 
-export default function VerifyEmailBanner({ padded = true }: { padded?: boolean }) {
+/** web: the gold strip under the guest web top bar (GuestChrome), shown on every page. */
+export default function VerifyEmailBanner({ padded = true, web = false }: { padded?: boolean; web?: boolean }) {
   const { t } = useLang()
   const errorText = useErrorText()
   const flags = useFlags()
@@ -40,6 +42,14 @@ export default function VerifyEmailBanner({ padded = true }: { padded?: boolean 
       setState('idle')
     }
   }
+
+  if (web) return (
+    <div className="gw-verify" role="status">
+      <Icon name="bell" size={18} />
+      <span className="ui-grow">{t('m.verify.bannerTitle')} {t('m.verify.bannerBody', { email: user.email })}{error && <span role="alert" className="ui-field-error" style={{ display: 'block' }}>{error}</span>}</span>
+      {state === 'sent' ? <span>{t('m.verify.resent')}</span> : <Button variant="outline" size="sm" onClick={resend} loading={state === 'busy'}>{t('m.verify.resend')}</Button>}
+    </div>
+  )
 
   return (
     <div style={{ padding: padded ? '12px 16px 0' : 0 }}>

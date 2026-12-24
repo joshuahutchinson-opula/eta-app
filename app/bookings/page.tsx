@@ -29,7 +29,7 @@ import { cacheForOffline, readOffline, saveOffline, saveReceiptsOffline } from '
 import { absoluteUrl } from '@/lib/site-url'
 import { triggerHaptic } from '@/lib/haptics'
 import type { SlotState } from '@/lib/slots'
-import { Button, EmptyState, ErrorBox, HandoffCard, Segmented, Skeleton, StatusTag, useWide } from '@/components/ui'
+import { Button, EmptyState, ErrorBox, HandoffCard, Segmented, Skeleton, StatusTag, SignedOutCard, useMe, useWide } from '@/components/ui'
 
 interface BookingRow {
   id: string
@@ -102,6 +102,7 @@ export default function MyBookingsPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [sheetError, setSheetError] = useState<string | null>(null)
   const wide = useWide()
+  const { me: who, ready: whoReady } = useMe()
   const [view, setView] = useState<'up' | 'past' | 'off'>('up')
 
   const locale = lang === 'en' ? 'en-US' : lang
@@ -451,6 +452,7 @@ export default function MyBookingsPage() {
   const nothing = all.length === 0 && tickets.length === 0 && reservations.length === 0
 
   if (wide) {
+    if (whoReady && !who) return <main className="xe"><div className="gw-page"><h1 className="xe-h1">Bookings</h1><SignedOutCard icon="ticket" title="Log in to see your bookings" /></div></main>
     type Row = { key: string; day: string; at: number; time: string; img: string | null; icon?: 'party'; title: string; sub: ReactNode; tag: ReactNode; actions: ReactNode; when: 'up' | 'past' | 'off' }
     const clockOf = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TZ }).replace(/\s?[AP]M$/, '')
     const bookingRow = (b: BookingRow): Row => {

@@ -15,6 +15,7 @@ import { useTripMode } from '@/lib/trip-mode'
 import { shareOrCopy } from '@/lib/share'
 import { ApiError } from '@/lib/errors'
 import type { TripRecapData } from '@/lib/trip-recap'
+import { Button, useWide } from '@/components/ui'
 
 export default function MyRecapPage() {
   const { t } = useLang()
@@ -23,6 +24,7 @@ export default function MyRecapPage() {
   const [recap, setRecap] = useState<TripRecapData | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error' | 'login' | 'noTrip'>('loading')
   const [shareMsg, setShareMsg] = useState<string | null>(null)
+  const wide = useWide()
 
   const query = trip.start && trip.end ? `?start=${trip.start}&end=${trip.end}` : ''
 
@@ -48,6 +50,14 @@ export default function MyRecapPage() {
     } catch (e) {
       setShareMsg(errorText(e))
     }
+  }
+
+  if (wide && state === 'ready' && recap) {
+    return (
+      <main className="rc-web">
+        <RecapView recap={recap} web eyebrow="Your trip recap" cta={<><b>Share it with the crew, or anyone you like.</b><Button variant="outline" icon="share" onClick={share}>{shareMsg ?? t('m.events.share')}</Button></>} />
+      </main>
+    )
   }
 
   return (

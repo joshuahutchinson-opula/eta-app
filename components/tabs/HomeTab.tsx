@@ -263,7 +263,6 @@ export default function HomePage() {
             prompts={<>
               {stage.ready && <div className="stage-top"><StagePrompts result={result} trips={stage.trips} legCity={result.legCity} />{!signedIn && <GuestCard />}{result.stage === 'browsing' && <BrowsingCard />}</div>}
               <RegionMismatchPrompt />
-              <VerifyEmailBanner />
               {result.stage === 'local' && <LocalsSection key={`locals-${refreshKey}`} />}
               {failed && <ErrorState onRetry={refresh} />}
             </>}

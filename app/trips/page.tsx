@@ -23,7 +23,7 @@ import { answerChange, deleteTrip, refreshTrips, STAGE_EVENT, allTrips, type Tri
 import { jamaicaDayKey } from '@/lib/trip-dates'
 import { townFor } from '@/lib/regions'
 import { triggerHaptic } from '@/lib/haptics'
-import { Avatar, Button, Card, StatusTag, useWide } from '@/components/ui'
+import { Avatar, Button, Card, EmptyState, StatusTag, SignedOutCard, useMe, useWide } from '@/components/ui'
 import { spotMedia } from '@/lib/spot-media'
 
 interface Stats { places: number; explored: number; photos: string[] }
@@ -37,6 +37,7 @@ export default function TripsPage() {
   const [msg, setMsg] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<TripView | null>(null)
   const wide = useWide()
+  const { me: who, ready: whoReady } = useMe()
 
   useEffect(() => {
     const read = () => setTrips(allTrips())
@@ -74,6 +75,7 @@ export default function TripsPage() {
   }
 
   if (wide) {
+    if (whoReady && !who) return <main className="xe"><div className="gw-page"><h1 className="xe-h1">Trips</h1><SignedOutCard icon="calendar" title="Log in to see your trips" /></div></main>
     const now = upcoming.filter(x => x.start <= today)
     const later = upcoming.filter(x => x.start > today)
     const name = (trip: TripView) => [townFor(trip.city).name, ...trip.legs.slice(1).map(l => townFor(l.city).name)].join(' → ')
@@ -97,7 +99,7 @@ export default function TripsPage() {
             </Card>
           ))}
           <p className="wh-eyebrow tr-eb">{t('m.trips.upcoming')}</p>
-          {later.length === 0 ? <p className="ui-small">{t('m.trips.noneUpcoming')}</p> : later.map(trip => (
+          {later.length === 0 ? (now.length === 0 ? <Card className="tr-empty"><EmptyState icon="calendar" title="No trips yet" text="Add your dates and Home fills with what’s on while you’re here." action={<Button size="lg" onClick={() => openPlanTrip({})}>{t('m.trips.plan')}</Button>} /></Card> : <p className="ui-small">{t('m.trips.noneUpcoming')}</p>) : later.map(trip => (
             <Card key={trip.id} className="tr-row">
               <span className="tr-thumb"><Img src={spotMedia(trip.city === 'NEGRIL' ? 'lighthouse' : 'blueHole').photo} alt="" width={220} height={160} sizes="110px" /></span>
               <span className="tr-row-t">

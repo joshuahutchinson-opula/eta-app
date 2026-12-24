@@ -17,6 +17,8 @@ import { markOnboarded } from '@/lib/onboarding'
 import { refreshTrips } from '@/lib/stage-client'
 import { isCityCode, townFor } from '@/lib/regions'
 import { hapticBookingConfirmed } from '@/lib/haptics'
+import { LandingCard, LandingSkeleton } from '@/components/LandingCard'
+import { Avatar, Button, EmptyState, useWide } from '@/components/ui'
 
 interface Preview { code: string; city: string; start: string; end: string; stayName: string | null; owner: { name: string; avatarUrl: string | null }; people: number }
 
@@ -30,6 +32,7 @@ export default function JoinTrip() {
   const [trip, setTrip] = useState<Preview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const wide = useWide()
 
   useEffect(() => {
     apiJson<Preview>(`/api/travel-trips/join?code=${encodeURIComponent(code)}`).then(setTrip).catch(e => setError(errorText(e)))
@@ -51,6 +54,26 @@ export default function JoinTrip() {
     } finally {
       setBusy(false)
     }
+  }
+
+  if (wide) {
+    if (!trip && error) return (
+      <main className="ld-web"><div className="ld-card"><EmptyState icon="plane" title={error} action={<Button variant="main" href="/">{t('m.stories.backHome')}</Button>} /></div></main>
+    )
+    if (!trip) return <LandingSkeleton />
+    const town = townFor(trip.city).name
+    const first = trip.owner.name.split(' ')[0]
+    return (
+      <LandingCard spot="boobyCay" eyebrow={t('m.trips.joinEyebrow')} title={`Join ${first}’s ${town} trip`}>
+        <p className="ld-text"><span className="num-font">{town} · {range(trip.start, trip.end)}</span>{trip.stayName ? ` · stay: ${trip.stayName}` : ''}. Joining copies the dates and town onto your trip.</p>
+        <div className="ld-who">
+          <Avatar name={trip.owner.name} src={trip.owner.avatarUrl} size={32} />
+          <span>{t('m.trips.joinFrom', { name: trip.owner.name })} · {t('m.trips.going', { n: trip.people })}</span>
+        </div>
+        {error && <p role="alert" className="ld-error">{error}</p>}
+        <Button variant="main" size="lg" onClick={join} loading={busy}>{t('m.trips.join')}</Button>
+      </LandingCard>
+    )
   }
 
   return (

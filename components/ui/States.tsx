@@ -5,6 +5,7 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import Icon from '@/lib/icons'
+import { usePathname } from 'next/navigation'
 import { Button, cls } from './Button'
 
 /** Grey blocks in the shape of the content. No spinners for lists. */
@@ -83,6 +84,22 @@ export function OfflineBar({ text = 'Offline · showing what was saved on this d
 /** No permission: the section is hidden for that role; a shared link to it shows this. */
 export function NoAccess({ text = 'Ask the owner for access.' }: { text?: string }) {
   return <EmptyState icon="lock" title="You don’t have access to this" text={text} />
+}
+
+/** A members page opened while signed out (web): sign up or log in, and come straight back. */
+export function SignedOutCard({ icon, title, text = 'Sign in to see it. You come straight back here.' }: { icon: string; title: string; text?: string }) {
+  const next = encodeURIComponent(usePathname() ?? '/')
+  return (
+    <div className="sy-card sy-inline">
+      <span className="sy-icon gold" aria-hidden="true"><Icon name={icon} size={26} /></span>
+      <h2 className="sy-title">{title}</h2>
+      <p className="sy-text">{text}</p>
+      <div className="sy-actions">
+        <Button size="lg" href={`/login?mode=signup&next=${next}`}>Sign up</Button>
+        <Button variant="quiet" size="lg" href={`/login?next=${next}`}>Log in</Button>
+      </div>
+    </div>
+  )
 }
 
 /** Payments switched off (PAYMENTS_LIVE): Get paid and Make a bill say so; bookings and free tickets still work. */

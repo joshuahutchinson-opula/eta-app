@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { GuestTopBar } from './GuestTopBar'
 import { GuestFooter } from './GuestFooter'
+import VerifyEmailBanner from '@/components/VerifyEmailBanner'
 
 const NO_CHROME = [/^\/biz(\/|$)/, /^\/web(\/|$)/, /^\/dev(\/|$)/, /^\/onboarding(\/|$)/]
 const NO_FOOTER = [/^\/explore/, /^\/experiences\/browse/, /^\/login/, /^\/register/, /^\/forgot-password/, /^\/reset-password/, /^\/search/, /^\/stories/,
@@ -29,6 +30,7 @@ export function GuestChrome({ children }: { children: ReactNode }) {
   return (
     <>
       <GuestTopBar />
+      <VerifyEmailBanner web />
       <div className="gw-body" data-width={FULL_WIDTH.some(r => r.test(pathname)) ? 'full' : 'column'}>{children}</div>
       {footer && <GuestFooter />}
     </>

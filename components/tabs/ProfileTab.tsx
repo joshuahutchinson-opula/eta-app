@@ -61,7 +61,6 @@ export default function ProfilePage() {
             </nav>
             <div className="ac-main">
               <span id="profile" className="ac-anchor" />
-              <VerifyEmailBanner padded={false} />
               <ProfileCard a={a} web />
               <SecuritySection a={a} />
               <WebSection id="notifications" title="Notifications">
