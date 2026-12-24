@@ -37,7 +37,18 @@ const LANG_NAME: Record<Lang, string> = { en: 'English', es: 'Español', de: 'De
 
 type Pop = 'loc' | 'acct' | 'bell' | 'lang' | null
 
-interface Note { id: string; title: string | null; body: string | null; url: string | null; readAt: string | null; createdAt: string }
+interface Note { id: string; type: string | null; title: string | null; body: string | null; url: string | null; readAt: string | null; createdAt: string }
+
+/** One icon and colour per notification type (lib/notify.ts types; GuestWebShell mock-up). */
+const NOTE_LOOK: Record<string, { icon: string; tone: 'gold' | 'rum' | 'ok' | 'grey' }> = {
+  live: { icon: 'star', tone: 'gold' },
+  deals: { icon: 'gift', tone: 'gold' },
+  events: { icon: 'ticket', tone: 'rum' },
+  bookings: { icon: 'calendar', tone: 'rum' },
+  crew: { icon: 'users', tone: 'ok' },
+  trips: { icon: 'plane', tone: 'grey' }
+}
+const noteLook = (type: string | null) => NOTE_LOOK[type ?? ''] ?? { icon: 'bell', tone: 'grey' as const }
 
 function ago(iso: string) {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
@@ -202,8 +213,8 @@ export function GuestTopBar() {
             {!notes && <div style={{ padding: 18 }} className="ui-small">Loading…</div>}
             {notes && !notes.items.length && <div style={{ padding: 18 }} className="ui-small">Nothing yet. Booking updates, crew news and deals near you land here.</div>}
             {notes?.items.slice(0, 8).map(n => (
-              <Link key={n.id} href={n.url || '/notifications'} className="ui-row" style={{ alignItems: 'flex-start' }}>
-                <span className="ui-row-lead" style={{ width: 36, height: 36, borderRadius: 18, background: n.readAt ? 'var(--fill)' : 'var(--rum-soft)', color: n.readAt ? 'var(--ink2)' : 'var(--rum-text)' }}><Icon name="bell" size={16} /></span>
+              <Link key={n.id} href={n.url || '/notifications'} className={cls('ui-row', 'gw-note', !n.readAt && 'new')} style={{ alignItems: 'flex-start' }}>
+                <span className={`gw-note-ic ${noteLook(n.type).tone}`} aria-hidden="true"><Icon name={noteLook(n.type).icon} size={19} /></span>
                 <span className="ui-row-main"><span className="ui-row-title" style={{ fontSize: 15, whiteSpace: 'normal' }}>{n.title}</span>{n.body && <span className="ui-row-sub" style={{ whiteSpace: 'normal' }}>{n.body}</span>}</span>
                 <span className="ui-small" style={{ flex: 'none' }}>{ago(n.createdAt)}</span>
               </Link>
