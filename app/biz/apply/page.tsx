@@ -6,6 +6,7 @@
 // web the steps sit on the left and a preview of the guest card on the
 // right. The application itself needs a pin, a phone, hours and one photo
 // (the apply API); the money to-dos can wait until after.
+import { spotMedia } from '@/lib/spot-media'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -212,7 +213,7 @@ export default function Join() {
   return (
     <div className="biz-join">
       <aside className="biz-join-side ui-wide-only">
-        <img src="/biz/join.jpg" alt="" />
+        <img src={spotMedia('westEnd').photo} alt="" />
         <div className="biz-join-side-in">
           <b className="biz-join-brand">ETA <span>for businesses</span></b>
           <h2>Five steps. About 10 minutes.</h2>

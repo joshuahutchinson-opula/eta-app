@@ -28,17 +28,25 @@ import { startTrip } from '@/lib/stage-actions'
 import { inJamaica } from '@/lib/places-geo'
 import { triggerHaptic } from '@/lib/haptics'
 import { nightsBetween } from '@/components/RangeCalendar'
+import { spotMedia, type SpotKey } from '@/lib/spot-media'
 
 type Step = 1 | 2 | 3
 type Who = 'visit' | 'home'
 
-const BG: Record<Step, string> = { 1: 'negril-lighthouse', 2: 'ricks-cafe-sunset', 3: 'west-end-cliffs' }
+const BG: Record<Step, SpotKey> = { 1: 'lighthouse', 2: 'ricks', 3: 'westEnd' }
 const POPULAR_TOWNS: CityCode[] = ['NEGRIL', 'MONTEGO_BAY', 'OCHO_RIOS', 'KINGSTON', 'PORT_ANTONIO', 'TREASURE_BEACH', 'RUNAWAY_BAY', 'FALMOUTH']
-const VIBE_CARD: Record<Vibe, { media: string; video: boolean; sub: string }> = {
-  Party: { media: 'pushcart', video: false, sub: 'Out Til Sunrise · Rum & Bass' },
-  Chill: { media: 'seven-mile-beach', video: true, sub: 'R&R · Hangover Cures' },
-  Adventure: { media: 'ricks-cafe-sunset', video: true, sub: 'Water Life · Solo Missions' },
-  Romance: { media: 'blue-hole-mineral-spring', video: true, sub: 'Golden Hour · Sunset Chaser' }
+const VIBE_CARD: Record<Vibe, { media: SpotKey; sub: string }> = {
+  Party: { media: 'boobyCay', sub: 'Out Til Sunrise · Rum & Bass' },
+  Chill: { media: 'sevenMile', sub: 'R&R · Hangover Cures' },
+  Adventure: { media: 'ricks', sub: 'Water Life · Solo Missions' },
+  Romance: { media: 'blueHole', sub: 'Golden Hour · Sunset Chaser' }
+}
+
+/** A spot's video over its photo (or just the photo). */
+function SpotFill({ spot, cover = true }: { spot: SpotKey; cover?: boolean }) {
+  const m = spotMedia(spot)
+  const style: React.CSSProperties = cover ? { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } : { width: '100%', height: '100%', objectFit: 'cover' }
+  return m.video ? <SmartVideo src={m.video} poster={m.photo} style={style} /> : <img src={m.photo} alt="" style={style} />
 }
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10)
@@ -160,7 +168,7 @@ export default function OnboardingPage() {
   return (
     <main className="onb">
       <div className="onb-bg" aria-hidden>
-        <SmartVideo key={BG[step]} src={`/media/${BG[step]}.mp4`} poster={`/media/${BG[step]}.jpg`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        <SpotFill key={BG[step]} spot={BG[step]} cover={false} />
       </div>
       <div className="onb-shade" aria-hidden />
 
@@ -180,11 +188,11 @@ export default function OnboardingPage() {
         {step === 1 && (
           <div className="onb-cards two">
             {([
-              ['visit', 'I’m visiting', 'Trip mode: countdown, your day, recap', 'seven-mile-beach', true],
-              ['home', 'I live in Jamaica', 'Local perks, Yaadie prices, points for bringing visitors', 'border-bottle', false]
-            ] as const).map(([k, h, s, media, video], i) => (
+              ['visit', 'I’m visiting', 'Trip mode: countdown, your day, recap', 'sevenMile'],
+              ['home', 'I live in Jamaica', 'Local perks, Yaadie prices, points for bringing visitors', 'mayfield']
+            ] as const).map(([k, h, s, media], i) => (
               <button key={k} type="button" className={`onb-card${who === k ? ' on' : ''}`} aria-pressed={who === k} onClick={() => { triggerHaptic('selection'); setWho(k) }}>
-                {video ? <SmartVideo src={`/media/${media}.mp4`} poster={`/media/${media}.jpg`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : <img src={`/media/${media}.jpg`} alt="" />}
+                <SpotFill spot={media} />
                 {wide && <span className="onb-key">{i + 1}</span>}
                 <span className="onb-tick">{who === k && <Icon name="check" size={16} />}</span>
                 <span className="onb-card-t"><b>{h}</b><small>{s}</small></span>
@@ -238,7 +246,7 @@ export default function OnboardingPage() {
               const c = VIBE_CARD[v]
               return (
                 <button key={v} type="button" className={`onb-card${on ? ' on' : ''}`} aria-pressed={on} onClick={() => { triggerHaptic('selection'); setVibes(vs => (on ? vs.filter(x => x !== v) : [...vs, v])) }}>
-                  {c.video ? <SmartVideo src={`/media/${c.media}.mp4`} poster={`/media/${c.media}.jpg`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : <img src={`/media/${c.media}.jpg`} alt="" />}
+                  <SpotFill spot={c.media} />
                   {wide && <span className="onb-key">{i + 1}</span>}
                   <span className="onb-tick">{on && <Icon name="check" size={16} />}</span>
                   <span className="onb-card-t"><b>{v}</b><small>{c.sub}</small></span>

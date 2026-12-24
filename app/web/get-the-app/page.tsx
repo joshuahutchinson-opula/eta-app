@@ -9,6 +9,7 @@ import Link from 'next/link'
 import WaitlistForm from '@/components/web/WaitlistForm'
 import { StoreButton, storesLive } from '@/components/web/StoreButtons'
 import { getServerLang } from '@/lib/i18n-server'
+import { spotMedia } from '@/lib/spot-media'
 import { t } from '@/lib/i18n'
 
 export const metadata: Metadata = {
@@ -51,7 +52,7 @@ export default function GetTheAppPage() {
       <section className="w-ways">
         <article className="w-way">
           <div className="w-way-media">
-            <img src="/media/seven-mile-beach.jpg" alt="" />
+            <img src={spotMedia('sevenMile').photo} alt="" />
             <span className="w-way-chip"><b>ETA</b><span><strong>Your trip, in your browser</strong><small>Book, pay and plan</small></span></span>
           </div>
           <div className="w-way-body">
