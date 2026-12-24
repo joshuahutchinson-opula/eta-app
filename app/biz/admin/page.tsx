@@ -93,7 +93,7 @@ export default function AdminQueue() {
       <aside className="biz-side">
         <div className="ui-hstack" style={{ padding: '8px 6px 18px' }}>
           <span className="biz-admin-logo">ETA</span>
-          <span><b style={{ display: 'block' }}>ETA Admin</b><span className="ui-small">{me ? `${me.name.split(' ')[0]} · admin` : 'admin'}</span></span>
+          <span><b style={{ display: 'block' }}>ETA Admin</b><span className="ui-small">{me?.role === 'ADMIN' ? `${me.name.split(' ')[0]} · admin` : 'Admins only'}</span></span>
         </div>
         <nav className="ui-stack" style={{ gap: 2 }} aria-label="ETA admin">
           {nav.map(n => (

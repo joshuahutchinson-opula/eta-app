@@ -20,7 +20,7 @@ export function guestChrome(pathname: string): { bar: boolean; footer: boolean }
 }
 
 /** Browse pages use the full 1280 px; the rest read best in one centred column. */
-const FULL_WIDTH = [/^\/$/, /^\/experiences(\/browse)?$/, /^\/marketplace/, /^\/events$/, /^\/vendors/, /^\/search/, /^\/saved/, /^\/stories/, /^\/rewards$/]
+const FULL_WIDTH = [/^\/$/, /^\/experiences(\/browse)?$/, /^\/marketplace/, /^\/events$/, /^\/vendors/, /^\/search/, /^\/saved/, /^\/stories/, /^\/rewards$/, /^\/explore/, /^\/pay/]
 
 export function GuestChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/'
