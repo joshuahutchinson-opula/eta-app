@@ -25,6 +25,7 @@ import { categoryStyle } from '@/lib/vendor-style'
 import { useEventFormat, type EventItem } from '@/lib/events'
 import type { MapPhotoSpot, MapVendor } from '@/lib/map-types'
 import PlanDiscoverSwitch, { type TabMode } from './PlanDiscoverSwitch'
+import { Button, Chip, Chips, EmptyState, Segmented, useWide } from '@/components/ui'
 
 const CATEGORIES = ['FOOD', 'DRINKS', 'ACTIVITY', 'WELLNESS', 'BEACH', 'EVENTS']
 const EVENT_COLOR = '#AF52DE'
@@ -61,6 +62,10 @@ export default function DiscoverView({ vendors, photoSpots, mode, onModeChange }
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [index, setIndex] = useState(0)
   const track = useRef<HTMLDivElement>(null)
+  const wide = useWide()
+  // Wide screens: a type filter above the list (the phone keeps its category sheet).
+  const [kind, setKind] = useState<Place['type'] | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
 
   useEffect(() => {
     if (!ready) return
@@ -76,7 +81,7 @@ export default function DiscoverView({ vendors, photoSpots, mode, onModeChange }
     ...events.filter(e => e.lat !== null && e.lng !== null).map(e => ({ key: `event:${e.id}`, type: 'event' as const, id: e.id, name: e.title, image: e.imageUrl ?? e.vendor?.images?.[0] ?? null, category: 'EVENTS', hours: null, startAt: e.startAt, lat: e.lat!, lng: e.lng! }))
   ], [vendors, photoSpots, events, city])
 
-  const shown = useMemo(() => allPlaces.filter(p => !category || p.category === category), [allPlaces, category])
+  const shown = useMemo(() => allPlaces.filter(p => (!category || p.category === category) && (!kind || p.type === kind)), [allPlaces, category, kind])
 
   // Nearest first: from you, or the town centre until we have your position.
   const from = pos ?? { lat: town.lat, lng: town.lng }
@@ -105,10 +110,10 @@ export default function DiscoverView({ vendors, photoSpots, mode, onModeChange }
     color: p.type === 'event' ? EVENT_COLOR : p.type === 'photospot' ? SPOT_COLOR : categoryStyle(p.category ?? 'OTHER').color,
     size: p.type === 'photospot' ? 14 : 18,
     label: p.name,
-    selected: current?.key === p.key,
-    onClick: () => show(p.key)
+    selected: (wide ? picked : current?.key) === p.key,
+    onClick: () => (wide ? setPicked(p.key) : show(p.key))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  })), [shown, current?.key, places])
+  })), [shown, current?.key, places, wide, picked])
 
   const onScroll = () => {
     const el = track.current
@@ -127,6 +132,72 @@ export default function DiscoverView({ vendors, photoSpots, mode, onModeChange }
   }
   const hrefOf = (p: Place) => (p.type === 'vendor' ? `/vendor/${p.id}?from=experiences` : p.type === 'event' ? `/events/${p.id}` : `/photospot/${p.id}`)
   const kindLine = (p: Place) => (p.type === 'vendor' ? labels.category(p.category ?? '') : p.type === 'event' ? when(p.startAt!) : t('m.exp.photoSpot'))
+
+  if (wide) {
+    const sel = places.find(p => p.key === picked) ?? null
+    const KINDS: Array<{ v: Place['type'] | null; label: string }> = [
+      { v: null, label: 'All' }, { v: 'vendor', label: 'Places' }, { v: 'event', label: t('m.events.eyebrow') }, { v: 'photospot', label: 'Photo spots' }
+    ]
+    const tag = (p: Place) => (p.type === 'vendor' ? 'Place' : p.type === 'event' ? 'Event' : 'Photo spot')
+    return (
+      <main className="xdv">
+        <aside className="xdv-side">
+          <div className="xdv-head">
+            <h1 className="xdv-h1">Discover {town.name}</h1>
+            <Segmented label="Plan or discover" value={mode} onChange={v => onModeChange(v as TabMode)} options={[{ value: 'plan', label: 'Plan' }, { value: 'discover', label: 'Discover' }]} />
+          </div>
+          <Chips label="Show">
+            {KINDS.map(k => <Chip key={k.label} on={kind === k.v} onClick={() => { setKind(k.v); setPicked(null) }}>{k.label}</Chip>)}
+          </Chips>
+          <p className="ui-small xdv-count">{places.length} nearest in {town.name}{pos ? ' · from where you are' : ''}</p>
+          {places.length === 0 ? (
+            <EmptyState compact icon="mapPin" title="Nothing here yet" text="Try another filter." />
+          ) : (
+            <div className="xdv-list">
+              {places.map(p => {
+                const line = [kindLine(p), pos ? formatDistance(p.km) : null, p.type === 'vendor' ? hoursLine(p.hours) : null].filter(Boolean).join(' · ')
+                return (
+                  <button key={p.key} type="button" className={`xdv-row${picked === p.key ? ' on' : ''}`} onClick={() => setPicked(p.key)}>
+                    <span className="xdv-img">{p.image ? <Img src={p.image} alt="" width={168} height={168} sizes="84px" /> : <Icon name={p.type === 'event' ? 'party' : p.type === 'photospot' ? 'camera' : 'mapPin'} size={22} />}</span>
+                    <span className="xdv-t"><b>{p.name}</b><small>{line}</small><span className="xdv-tag">{tag(p)}</span></span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </aside>
+        <div className="xdv-map">
+          <EtaMap
+            key={city}
+            live
+            detailed
+            labelsFromZoom={15.5}
+            center={sel ? { lat: sel.lat, lng: sel.lng } : { lat: town.lat, lng: town.lng }}
+            zoom={14}
+            fitTo={sel ? [{ lat: sel.lat, lng: sel.lng }] : [{ lat: town.lat, lng: town.lng }]}
+            markers={markers}
+            onPosition={onPosition}
+            label={t('m.xd.nearby')}
+          />
+          <div className="xdv-legend"><span><i style={{ background: categoryStyle('FOOD').color }} />Places</span><span><i style={{ background: SPOT_COLOR }} />Photo spots</span><span><i style={{ background: EVENT_COLOR }} />{t('m.events.eyebrow')}</span></div>
+          <Link href="/explore" className="xdv-explore"><Icon name="compass" size={16} /> {t('m.ex.open')}</Link>
+          {sel && (
+            <div className="xdv-pop">
+              <span className="xdv-pop-img">{sel.image && <Img src={sel.image} alt="" width={520} height={240} sizes="260px" />}</span>
+              <div className="xdv-pop-t">
+                <b>{sel.name}</b>
+                <small>{[kindLine(sel), pos ? formatDistance(sel.km) : null, sel.type === 'vendor' ? hoursLine(sel.hours) : null].filter(Boolean).join(' · ')}</small>
+                <div className="xdv-pop-go">
+                  <Button size="sm" href={hrefOf(sel)}>Open</Button>
+                  {(() => { const nav = directionsUrl({ lat: sel.lat, lng: sel.lng }, 'driving'); return nav ? <a className="ui-btn outline sm" href={nav} target="_blank" rel="noopener noreferrer"><Icon name="navigate" size={14} /> {t('m.xd.go')}</a> : null })()}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main style={{ position: 'fixed', inset: 0, background: 'var(--system-bg)', overflow: 'hidden' }}>

@@ -42,6 +42,8 @@ import type { DictKey } from '@/lib/i18n'
 import { useFlags } from '@/lib/flags-client'
 import ComingSoon from '@/components/ComingSoon'
 import type { Moment, MomentsData } from '@/lib/moments'
+import { Card, Segmented } from '@/components/ui'
+import { SectionTop } from '@/components/home/WebHome'
 
 export interface YourTripRow {
   name: string
@@ -65,7 +67,7 @@ function readPrefs(): { mood?: string | null; time?: string; crew?: number } {
 const SLIDE_MS = 6000
 const FACE_TONES = ['#C4654F', '#2E7D8C', '#3B3F6B']
 
-export default function MomentsHome({ onPlan, onMap, yourTrip }: { onPlan: () => void; onMap: () => void; yourTrip: YourTripRow | null }) {
+export default function MomentsHome({ onPlan, onMap, yourTrip, web }: { onPlan: () => void; onMap: () => void; yourTrip: YourTripRow | null; web?: { plan: React.ReactNode; events: React.ReactNode; browse: React.ReactNode } | null }) {
   const router = useRouter()
   const { t, lang } = useLang()
   const flags = useFlags()
@@ -237,19 +239,8 @@ export default function MomentsHome({ onPlan, onMap, yourTrip }: { onPlan: () =>
   const parties = data?.parties.items ?? []
   const faces = useMemo(() => FACE_TONES, [])
 
-  return (
-    <main className="mo">
-      <header className="mo-top">
-        <h1>{t('m.mo.title')}</h1>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <RegionPill />
-          <button aria-label={t('m.mk.map')} className="mk-icon-btn press" onClick={() => { triggerHaptic('light'); onMap() }}><MkIcon name="map" /></button>
-          <Link href="/search" aria-label={t('m.mo.search')} className="mk-icon-btn press" onClick={() => triggerHaptic('light')}><Icon name="search" size={18} /></Link>
-        </div>
-      </header>
-
-      <div className="mo-body">
-        {/* THE MOMENT */}
+  const momentBlock = (
+    <>
         {!data ? (
           failed ? <ErrorState onRetry={load} /> : (
             <div aria-hidden>
@@ -277,6 +268,10 @@ export default function MomentsHome({ onPlan, onMap, yourTrip }: { onPlan: () =>
                 })}
                 {/* Tap the picture to open it */}
                 <button className="mo-open" data-morph-open aria-label={current.title} onClick={() => { triggerHaptic('light'); router.push(href(current)) }} />
+                {web && n > 1 && <>
+                  <button className="xw-arrow prev" aria-label="Previous" onClick={() => go(-1)}><Icon name="chevronLeft" size={18} /></button>
+                  <button className="xw-arrow next" aria-label="Next" onClick={() => go(1)}><Icon name="chevronRight" size={18} /></button>
+                </>}
 
                 {n > 1 && (
                   <div className="mo-bars" aria-hidden>
@@ -326,6 +321,59 @@ export default function MomentsHome({ onPlan, onMap, yourTrip }: { onPlan: () =>
             )}
           </div>
         )}
+
+    </>
+  )
+
+  if (web) {
+    return (
+      <main className="mo mo-web">
+        <div className="gw-page">
+          <header className="xw-top">
+            <div>
+              <h1 className="xw-h1">{t('m.mo.title')}</h1>
+              <p className="ui-small">Changes with the time of day and the weather.{data ? ` Now: ${t(ebKey, { town: town.name })}.` : ''}</p>
+            </div>
+            <Segmented label="Plan or discover" size="lg" value="plan" onChange={v => { if (v === 'discover') onMap() }} options={[{ value: 'plan', label: 'Plan' }, { value: 'discover', label: 'Discover' }]} />
+          </header>
+          <section className="xw-hero">
+            <div className="xw-moment">{momentBlock}</div>
+            {web.plan}
+          </section>
+          {yourTrip && (
+            <Card className="xw-trip" onClick={() => yourTrip.onOpen()}>
+              <span className="xw-trip-img">{yourTrip.image ? <Img src={yourTrip.image} alt="" width={112} height={112} sizes="56px" /> : <Icon name="route" size={20} />}</span>
+              <span className="xw-trip-t"><b>{t('m.home.yourTrip')} · {yourTrip.name}</b><small>{yourTrip.status}</small></span>
+              <span className="ui-btn outline sm">Open trip</span>
+            </Card>
+          )}
+          {nextGroups.map(g => (
+            <section key={g.key} aria-label={g.title}>
+              <SectionTop eyebrow={g.eyebrow} title={g.title} href="/events" link="See all today" />
+              <div className="xw-tiles">{nextTiles(g.items.slice(0, 5))}</div>
+            </section>
+          ))}
+          <section className="wh-events">{web.events}</section>
+          {web.browse}
+        </div>
+        <ReserveSheet moment={reserve} onClose={() => setReserve(null)} onReserved={load} />
+      </main>
+    )
+  }
+
+  return (
+    <main className="mo">
+      <header className="mo-top">
+        <h1>{t('m.mo.title')}</h1>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <RegionPill />
+          <button aria-label={t('m.mk.map')} className="mk-icon-btn press" onClick={() => { triggerHaptic('light'); onMap() }}><MkIcon name="map" /></button>
+          <Link href="/search" aria-label={t('m.mo.search')} className="mk-icon-btn press" onClick={() => triggerHaptic('light')}><Icon name="search" size={18} /></Link>
+        </div>
+      </header>
+
+      <div className="mo-body">
+        {momentBlock}
 
         {/* PLAN MY DAY */}
         <button className="mo-plan press" onClick={() => { triggerHaptic('light'); onPlan() }}>

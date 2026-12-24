@@ -13,6 +13,7 @@ import { useLang } from '@/lib/i18n-client'
 import { triggerHaptic } from '@/lib/haptics'
 import { BADGE_LABEL, type OptionBadge } from '@/lib/plan'
 import type { RouteMapStop } from '@/components/RouteMap'
+import { Button, Card, EmptyState, useWide } from '@/components/ui'
 
 const RouteMap = dynamic(() => import('@/components/RouteMap'), { ssr: false })
 
@@ -45,6 +46,7 @@ export default function ResultsCarousel({ eyebrow, options, notice, fallbackCent
   const { t } = useLang()
   const track = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
+  const wide = useWide()
   const current = options[Math.min(index, Math.max(0, options.length - 1))]
   const title = t(options.length === 3 ? 'm.res.title3' : 'm.res.titleAny')
 
@@ -68,6 +70,56 @@ export default function ResultsCarousel({ eyebrow, options, notice, fallbackCent
       <Icon name={dir < 0 ? 'back' : 'chevronRight'} size={16} />
     </button>
   )
+
+  if (wide) {
+    const letters = 'ABCDEFGH'
+    return (
+      <main className="xr">
+        <div className="gw-page">
+          <button type="button" className="xe-back" onClick={onBack}><Icon name="chevronLeft" size={16} /> {t('m.mo.title')}</button>
+          <p className="wh-eyebrow">{t('m.mo.plan')}</p>
+          <div className="xr-head">
+            <h1 className="xe-h1">{title}</h1>
+            <Button variant="outline" onClick={onBack}>Change answers</Button>
+          </div>
+          <div className="xr-answers">{eyebrow.split(' · ').filter(Boolean).map(x => <span key={x}>{x}</span>)}</div>
+          {notice && <p role="status" className="ui-small">{notice}</p>}
+          {options.length === 0 ? (
+            <EmptyState icon="search" title={t('m.exp.noMatch')} action={<div className="xr-acts"><Button variant="outline" onClick={onBack}>{t('m.exp.tryVibes')}</Button><Button onClick={onRetry}>{t('m.res.again')}</Button></div>} />
+          ) : (
+            <div className="xr-grid">
+              {options.map((o, i) => (
+                <Card key={o.id} className={`xr-card${i === 0 ? ' best' : ''}`}>
+                  <span className="xr-img">
+                    {o.image && <Img src={o.image} alt="" width={800} height={440} sizes="33vw" priority={i === 0} />}
+                    <span className="xr-tag">Option {letters[i]}{o.badge ? ` · ${t(BADGE_LABEL[o.badge])}` : ''}</span>
+                  </span>
+                  <div className="xr-body">
+                    <div className="xr-name"><h2>{o.name}</h2>{o.duration && <small className="num">{o.duration}</small>}</div>
+                    <div className="xr-map">{o.stops.length > 0 && <RouteMap stops={o.stops} fallbackCenter={fallbackCenter} label={t('m.exp.stops', { n: o.stops.length })} />}</div>
+                    <ol className="xr-stops">{o.stops.map((s, j) => <li key={s.name + j}><span className="num">{j + 1}</span>{s.name}</li>)}</ol>
+                    {o.why && <p className="xr-why"><Icon name="sparkle" size={15} /> {o.why}</p>}
+                    <div className="xr-foot">
+                      <span className="xr-price"><Price usd={o.price} className="xr-price-n" /> <small>{t('m.res.pp')}{o.pts ? ` · ${t('m.onb.pts', { n: o.pts })}` : ''}</small></span>
+                      <Button size="sm" onClick={() => onSeeRoute(o)}>{t('m.res.seeRoute')}</Button>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+          {options.length > 0 && (
+            <Card className="xr-crew">
+              <Icon name="users" size={22} />
+              <span className="xr-crew-t"><b>Plan it with the crew</b><small>Send all {options.length} to your crew. Everyone votes, and the top pick wins.</small></span>
+              <Button loading={busy} onClick={() => onCrewVote(options[0])}>{t('m.res.crewVote')}</Button>
+            </Card>
+          )}
+          {error && <p role="alert" className="xe-err">{error}</p>}
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main className="screen-push-in" style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: 'calc(96px + env(safe-area-inset-bottom, 0px))' }}>

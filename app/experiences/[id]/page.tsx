@@ -180,7 +180,9 @@ export default function ExperienceDetailPage() {
     meeting: hasMeeting ? { text: exp.meetingPoint, lat: exp.meetingLat, lng: exp.meetingLng } : null,
     cancellation: { tier: exp.cancellationTier, note: exp.cancellationPolicy },
     price: exp.price,
-    estimate: false
+    estimate: false,
+    tagline: exp.tagline,
+    tags: (exp.moods ?? []).map(m => m.name)
   }
 
   return (

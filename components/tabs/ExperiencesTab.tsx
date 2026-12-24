@@ -47,6 +47,9 @@ import type { TabMode } from '@/components/experiences/PlanDiscoverSwitch'
 import { useTabShow } from '@/components/TabKeeper'
 import { useFlags } from '@/lib/flags-client'
 import ComingSoon from '@/components/ComingSoon'
+import { useWide } from '@/components/ui'
+import HomeEvents from '@/components/home/HomeEvents'
+import { WebPlanPanel, ExpGrid } from '@/components/experiences/WebExp'
 
 interface BundleStop {
   type: 'activity' | 'food' | 'transport'
@@ -186,6 +189,7 @@ type Screen = 'home' | 'planner' | 'loading' | 'results' | 'detail' | 'trip' | '
 
 export default function ExperiencesPage() {
   const router = useRouter()
+  const wide = useWide()
   const [screen, setScreen] = useState<Screen>('home')
   const [tabMode, setTabMode] = useState<TabMode>('plan')
   const [plan, setPlan] = useState<PlanInput>(defaultPlan())
@@ -711,8 +715,17 @@ export default function ExperiencesPage() {
         : null
     return (
       <>
-        <MomentsHome onPlan={() => openPlanner(null)} onMap={() => changeMode('discover')} yourTrip={yourTrip} />
-        <Dock />
+        <MomentsHome
+          onPlan={() => openPlanner(null)}
+          onMap={() => changeMode('discover')}
+          yourTrip={yourTrip}
+          web={wide ? {
+            plan: <WebPlanPanel moods={orderedMoods} plan={{ ...plan, mood: plan.mood ?? (vibeMood() ? { id: vibeMood()!.id, name: vibeMood()!.name } : null) }} onBuild={runPlan} />,
+            events: <HomeEvents onPreview={ev => router.push(`/events/${ev.id}`)} />,
+            browse: <ExpGrid experiences={experiences.filter(e => e.city === regionCity)} moods={orderedMoods} town={regionTown.name} loading={dataLoading && experiences.length === 0} />
+          } : null}
+        />
+        {!wide && <Dock />}
       </>
     )
   }

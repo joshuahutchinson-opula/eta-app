@@ -22,6 +22,8 @@ import ComingSoon from '@/components/ComingSoon'
 import { directionsUrl } from '@/lib/calendar'
 import { parseTier, TIER_SUMMARY_KEY } from '@/lib/cancellation'
 import { shortDuration } from '@/lib/plan'
+import { useWide } from '@/components/ui'
+import DetailWide from './ExperienceDetailWide'
 
 const RouteMap = dynamic(() => import('@/components/RouteMap'), { ssr: false })
 const EtaMap = dynamic(() => import('@/components/map/EtaMap'), { ssr: false })
@@ -66,6 +68,9 @@ export interface DetailData {
   price: number
   /** Generated routes: the price is an estimate. */
   estimate: boolean
+  /** Wide layout: the line under the name, and mood tags above it. */
+  tagline?: string | null
+  tags?: string[]
 }
 
 type SheetKey = 'reviews' | 'included' | 'meeting' | 'photos' | null
@@ -94,6 +99,7 @@ export default function ExperienceDetailView({ data, fallbackCenter, onBack, bac
   const [sheet, setSheet] = useState<SheetKey>(null)
   const [hostVideo, setHostVideo] = useState(false)
   const [photo, setPhoto] = useState(0)
+  const wide = useWide()
 
   const placed = data.stops.filter(s => s.lat !== null && s.lng !== null)
   const meta = [
@@ -137,6 +143,35 @@ export default function ExperienceDetailView({ data, fallbackCenter, onBack, bac
   const sheetTitle = (text: string) => <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--label-primary)', marginBottom: '12px' }}>{text}</h2>
   const subTitle = (text: string) => <h3 style={{ fontSize: '13px', fontWeight: 700, color: 'var(--label-secondary)', margin: '16px 0 4px' }}>{text}</h3>
   const meetAt = data.meeting?.lat != null && data.meeting.lng != null ? { lat: data.meeting.lat, lng: data.meeting.lng } : null
+
+  const dialogs = (
+    <>
+      {/* Photos */}
+      {sheet === 'photos' && (
+        <div role="dialog" aria-modal="true" aria-label={t('m.exp.gallery')} style={{ position: 'fixed', inset: 0, zIndex: 600, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Img src={photos[photo]} alt={t('m.exp.photoN', { n: photo + 1 })} width={1600} height={1200} style={{ objectFit: 'contain', width: '100%', height: 'auto', maxHeight: '86vh' }} />
+          <button aria-label={t('m.common.close')} onClick={() => setSheet(null)} className="back-button" style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: '16px' }}><Icon name="close" size={16} /></button>
+          {photos.length > 1 && (
+            <div style={{ position: 'absolute', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)', left: 0, right: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
+              <button className="back-button" aria-label={t('m.res.prev')} onClick={() => setPhoto(p => (p - 1 + photos.length) % photos.length)}><Icon name="back" size={16} /></button>
+              <span className="num-font" style={{ color: 'white', fontSize: '14px', fontWeight: 600 }}>{t('m.res.nOfM', { n: photo + 1, total: photos.length })}</span>
+              <button className="back-button" aria-label={t('m.res.next')} onClick={() => setPhoto(p => (p + 1) % photos.length)}><Icon name="chevronRight" size={16} /></button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Host intro */}
+      {hostVideo && data.host?.video && (
+        <div role="dialog" aria-modal="true" aria-label={t('m.xd.watchIntro')} style={{ position: 'fixed', inset: 0, zIndex: 600, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <video src={data.host.video} controls autoPlay playsInline style={{ width: '100%', maxHeight: '86vh' }} />
+          <button aria-label={t('m.common.close')} onClick={() => setHostVideo(false)} className="back-button" style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: '16px' }}><Icon name="close" size={16} /></button>
+        </div>
+      )}
+    </>
+  )
+
+  if (wide) return <DetailWide data={data} placed={placed.length > 0} fallbackCenter={fallbackCenter} photos={photos} openPhotos={i => { setPhoto(i); setSheet('photos') }} saved={saved} onToggleSave={onToggleSave} onShare={onShare} shareCopied={shareCopied} onBook={onBook} onPlanWithCrew={onPlanWithCrew} planning={planning} actionError={actionError} bookSoon={bookSoon} backFallback={backFallback} onBack={onBack} dialogs={dialogs} />
 
   return (
     <main className="screen-push-in" style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: 'calc(96px + env(safe-area-inset-bottom, 0px))' }}>
@@ -315,28 +350,7 @@ export default function ExperienceDetailView({ data, fallbackCenter, onBack, bac
         </div>
       </div>
 
-      {/* Photos */}
-      {sheet === 'photos' && (
-        <div role="dialog" aria-modal="true" aria-label={t('m.exp.gallery')} style={{ position: 'fixed', inset: 0, zIndex: 600, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Img src={photos[photo]} alt={t('m.exp.photoN', { n: photo + 1 })} width={1600} height={1200} style={{ objectFit: 'contain', width: '100%', height: 'auto', maxHeight: '86vh' }} />
-          <button aria-label={t('m.common.close')} onClick={() => setSheet(null)} className="back-button" style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: '16px' }}><Icon name="close" size={16} /></button>
-          {photos.length > 1 && (
-            <div style={{ position: 'absolute', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)', left: 0, right: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
-              <button className="back-button" aria-label={t('m.res.prev')} onClick={() => setPhoto(p => (p - 1 + photos.length) % photos.length)}><Icon name="back" size={16} /></button>
-              <span className="num-font" style={{ color: 'white', fontSize: '14px', fontWeight: 600 }}>{t('m.res.nOfM', { n: photo + 1, total: photos.length })}</span>
-              <button className="back-button" aria-label={t('m.res.next')} onClick={() => setPhoto(p => (p + 1) % photos.length)}><Icon name="chevronRight" size={16} /></button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Host intro */}
-      {hostVideo && data.host?.video && (
-        <div role="dialog" aria-modal="true" aria-label={t('m.xd.watchIntro')} style={{ position: 'fixed', inset: 0, zIndex: 600, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <video src={data.host.video} controls autoPlay playsInline style={{ width: '100%', maxHeight: '86vh' }} />
-          <button aria-label={t('m.common.close')} onClick={() => setHostVideo(false)} className="back-button" style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: '16px' }}><Icon name="close" size={16} /></button>
-        </div>
-      )}
+      {dialogs}
     </main>
   )
 }
