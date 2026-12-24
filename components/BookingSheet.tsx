@@ -105,11 +105,11 @@ export default function BookingSheet({ open, onClose, title, unitPrice, priceIsE
                               style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 0, minHeight: '44px', opacity: off ? 0.45 : 1, textDecoration: off && note === t('m.book.passed') ? 'line-through' : undefined }}
                             >
                               <span>{timeLabel(st)}</span>
-                              {note && <span style={{ fontSize: '11px', fontWeight: 600, color: off ? 'var(--label-tertiary)' : 'var(--warning)' }}>{note}</span>}
+                              {note && <span style={{ fontSize: '11px', fontWeight: 600, color: off ? 'var(--label-tertiary)' : 'var(--gold-ink)' }}>{note}</span>}
                             </button>
                           )
                         })}
-                        {experienceId && slots === null && <span role="status" style={{ fontSize: '12px', color: 'var(--label-tertiary)', alignSelf: 'center' }}>{t('m.book.checkingSlots')}</span>}
+                        {experienceId && slots === null && <span role="status" style={{ fontSize: '12px', color: 'var(--label-secondary)', alignSelf: 'center' }}>{t('m.book.checkingSlots')}</span>}
                       </div>
                     ) : (
                       <input type="time" value={time} onChange={e => setTime(e.target.value)} aria-label={t('m.book.time')} style={{ ...inputStyle, marginBottom: '16px' }} />

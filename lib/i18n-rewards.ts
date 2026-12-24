@@ -47,7 +47,7 @@ export const REWARDS_STRINGS = {
   'm.rw.unitsDone': ['{n} covered so far · {donors} donors', '{n} cubiertos hasta ahora · {donors} donantes', 'Bisher {n} finanziert · {donors} Spender', '{n} financés à ce jour · {donors} donateurs'],
   'm.rw.donate': ['Donate points', 'Donar puntos', 'Punkte spenden', 'Donner des points'],
   'm.rw.donateTitle': ['How many points?', '¿Cuántos puntos?', 'Wie viele Punkte?', 'Combien de points ?'],
-  'm.rw.other': ['Other', 'Otra cantidad', 'Andere', 'Autre'],
+  'm.rw.other': ['Other', 'Otra', 'Andere', 'Autre'],
   'm.rw.otherLabel': ['Points to give', 'Puntos a donar', 'Punkte zum Spenden', 'Points à donner'],
   'm.rw.donateConfirm': ['Give {n} points', 'Donar {n} puntos', '{n} Punkte spenden', 'Donner {n} points'],
   'm.rw.donateThanks': ['Thank you — {n} points on their way to {town}', 'Gracias: {n} puntos van camino a {town}', 'Danke – {n} Punkte gehen nach {town}', 'Merci — {n} points en route pour {town}'],

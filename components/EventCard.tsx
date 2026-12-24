@@ -38,7 +38,7 @@ export default function EventCard({ ev, width = '240px' }: { ev: EventItem; widt
             ) : ev.price !== null ? (
               <Price usd={ev.price} className="card-price" />
             ) : (
-              <span style={{ fontSize: '13px', color: 'var(--label-tertiary)' }}>{t('m.events.priceNotListed')}</span>
+              <span style={{ fontSize: '13px', color: 'var(--label-secondary)' }}>{t('m.events.priceNotListed')}</span>
             )}
             {ev.interestedCount ? (
               <span style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>

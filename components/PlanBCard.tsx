@@ -51,7 +51,7 @@ export default function PlanBCard({ padded = true, onSwapped }: { padded?: boole
     <div style={{ padding: padded ? '12px 16px 0' : '0 0 16px' }}>
       <div className="card" style={{ padding: '14px', cursor: 'default', borderLeft: '3px solid var(--info, #0A84FF)' }}>
         {done && !offer ? (
-          <p role="status" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 600, color: 'var(--success)' }}><Icon name="check" size={16} /> {done}</p>
+          <p role="status" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 600, color: 'var(--ok-ink)' }}><Icon name="check" size={16} /> {done}</p>
         ) : offer && (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>

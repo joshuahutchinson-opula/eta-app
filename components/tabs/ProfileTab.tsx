@@ -123,8 +123,9 @@ export default function ProfilePage() {
       {/* Safety: always visible, whatever you scroll to */}
       <Link
         href="/safety"
+        className="tap"
         aria-label={t('m.safety.title')}
-        style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: '16px', zIndex: 30, display: 'inline-flex', alignItems: 'center', gap: '6px', minHeight: '40px', padding: '0 14px', borderRadius: '999px', background: 'var(--error)', color: 'white', fontSize: '14px', fontWeight: 700, textDecoration: 'none', boxShadow: 'var(--shadow-elevated)' }}
+        style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: '16px', zIndex: 30, display: 'inline-flex', alignItems: 'center', gap: '6px', minHeight: '40px', padding: '0 14px', borderRadius: '999px', background: 'var(--error-fill)', color: 'white', fontSize: '14px', fontWeight: 700, textDecoration: 'none', boxShadow: 'var(--shadow-elevated)' }}
       >
         <Icon name="shield" size={16} /> {t('m.profile.safety')}
       </Link>

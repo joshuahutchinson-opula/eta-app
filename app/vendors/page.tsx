@@ -198,7 +198,7 @@ function VendorsContent() {
           gap: '4px',
           marginBottom: '12px'
         }}>
-          <div className="card" style={{
+          <label className="card" style={{
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
@@ -215,7 +215,7 @@ function VendorsContent() {
               onChange={(e) => setSearch(e.target.value)}
               style={{ flex: 1, minWidth: 0, background: 'none', border: 'none', color: 'var(--label-primary)', fontSize: '17px', outline: 'none', fontFamily: 'inherit' }}
             />
-          </div>
+          </label>
           <button
             onClick={() => setShowFilterSheet(true)}
             style={{
@@ -325,7 +325,7 @@ function VendorsContent() {
           </div>
 
           <p style={{ fontSize: '15px', fontWeight: 600, color: 'var(--label-secondary)', marginBottom: '4px' }}>{t('m.market.accessibility')}</p>
-          <p style={{ fontSize: '12px', color: 'var(--label-tertiary)', marginBottom: '8px' }}>{t('m.market.accessNote')}</p>
+          <p style={{ fontSize: '12px', color: 'var(--label-secondary)', marginBottom: '8px' }}>{t('m.market.accessNote')}</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '20px' }}>
             {ACCESSIBILITY_OPTIONS.map(opt => (
               <button

@@ -1,5 +1,6 @@
 // components/web/PhotoSpotTile.tsx
 import Link from 'next/link'
+import WebImg from './WebImg'
 import { t, type Lang } from '@/lib/i18n'
 import { formatCity } from '@/lib/format'
 import type { PhotoSpotData } from '@/lib/web-data'
@@ -13,10 +14,9 @@ export default function PhotoSpotTile({ spot, lang = 'en', fixedHeight }: { spot
       style={fixedHeight ? { height: fixedHeight, marginBottom: 0 } : undefined}
       aria-label={`${spot.name} — ${t(lang, 'spots.bestTime')}: ${spot.bestTime}`}
     >
-      <img
+      <WebImg
         src={spot.officialPhoto}
         alt={spot.name}
-        loading="lazy"
         style={fixedHeight ? { height: '100%', objectFit: 'cover' } : undefined}
       />
       {spot.videos.length > 0 || spot.gallery.length > 1 ? (

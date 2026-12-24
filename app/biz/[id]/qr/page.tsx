@@ -142,8 +142,8 @@ function ShowQr({ id }: { id: string }) {
         </div>
         {!locked ? (
           <div className="ui-hstack" style={{ marginTop: 14, gap: 18 }}>
-            {!billId && <Link href={`/biz/${id}/bill`} style={{ color: '#fff', fontWeight: 700, fontSize: 16 }}>Make a bill instead</Link>}
-            <button type="button" onClick={() => setLocked(true)} style={{ background: 'none', border: 0, color: '#FFD1CA', fontWeight: 700, fontSize: 16, cursor: 'pointer' }}>Lock on QR</button>
+            {!billId && <Link href={`/biz/${id}/bill`} className="tap" style={{ color: '#fff', fontWeight: 700, fontSize: 16 }}>Make a bill instead</Link>}
+            <button type="button" className="tap" onClick={() => setLocked(true)} style={{ background: 'none', border: 0, color: '#FFD1CA', fontWeight: 700, fontSize: 16, cursor: 'pointer' }}>Lock on QR</button>
           </div>
         ) : (
           <button type="button" aria-label="Unlock (hold 3 seconds)" onContextMenu={e => e.preventDefault()}

@@ -195,6 +195,13 @@ const CHECKS = () => {
       if (!t) continue
       const owner = n.parentElement!
       if (hidden(owner)) continue
+      // Screen-reader-only text (a 1 px box with clip) is hidden on purpose.
+      let srOnly = false
+      for (let e: Element | null = owner; e && e !== el.parentElement; e = e.parentElement) {
+        const es = cs(e), eb = e.getBoundingClientRect()
+        if (es.position === 'absolute' && eb.width <= 1.5 && eb.height <= 1.5) { srOnly = true; break }
+      }
+      if (srOnly) continue
       // A deliberate ellipsis or line clamp between the text and this container is fine.
       let deliberate = false
       for (let e: Element | null = owner; e && e !== el.parentElement; e = e.parentElement) {
@@ -243,11 +250,16 @@ const CHECKS = () => {
   // overlap: in-flow siblings drawn over each other
   for (const parent of visible) {
     if (parent.closest('svg')) continue // shapes inside an icon overlap by design
+    // Inside a transformed ancestor (a tilted or scaled carousel card) rectangles are projections, not layout.
+    let moved = false
+    for (let e: Element | null = parent; e && e !== document.body; e = e.parentElement) if (cs(e).transform !== 'none') { moved = true; break }
+    if (moved) continue
     const kids = Array.from(parent.children).filter(k => !hidden(k)) as HTMLElement[]
     if (kids.length < 2 || kids.length > 60) continue
     const flow = kids.filter(k => {
       const s = cs(k)
-      return (s.position === 'static' || s.position === 'relative') && s.float === 'none' && s.display !== 'contents' && s.transform === 'none'
+      // Inline boxes that wrap report a rectangle spanning whole lines, so only block-level boxes are compared.
+      return (s.position === 'static' || s.position === 'relative') && s.float === 'none' && s.display !== 'contents' && s.display !== 'inline' && s.transform === 'none'
         && parseFloat(s.marginLeft) >= 0 && parseFloat(s.marginTop) >= 0 && parseFloat(s.marginRight) >= 0 && parseFloat(s.marginBottom) >= 0
     })
     const rects = flow.map(k => k.getBoundingClientRect())
@@ -268,6 +280,9 @@ const CHECKS = () => {
     if (c.matches('.ui-row, [class*="card"], [class*="row"], [class*="tile"], [class*="item"], [class*="slide"]')) continue
     const r = c.getBoundingClientRect()
     if (r.height > 120 || c.querySelector('h1, h2, h3, p, img, li')) continue
+    // An option card (a title over a description, each its own block) is not a one-line label.
+    const blocks = Array.from(c.querySelectorAll('*')).filter(k => directText(k) && /^(block|flex|grid)$/.test(cs(k).display))
+    if (blocks.length >= 2) continue
     const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT)
     let n: Node | null
     while ((n = walker.nextNode())) {
@@ -290,7 +305,14 @@ const CHECKS = () => {
       if (s.display === 'inline' && t.parentElement && text(t.parentElement).length > text(t).length + 12) continue // a link in running text
       const label = t.closest('label')
       const hit = label && label !== t ? label.getBoundingClientRect() : r
-      if (Math.max(hit.width, r.width) < 44 - 0.5 || Math.max(hit.height, r.height) < 44 - 0.5) push('tap-target', t, `${Math.round(r.width)}×${Math.round(r.height)}`)
+      // An invisible tap box drawn by the control's own ::before or ::after (the .tap rule in ui.css) counts.
+      let pw = 0, ph = 0
+      for (const p of ['::before', '::after']) {
+        const ps = getComputedStyle(t, p)
+        if (ps.content === 'none' || ps.content === 'normal' || ps.position !== 'absolute') continue
+        pw = Math.max(pw, parseFloat(ps.width) || 0); ph = Math.max(ph, parseFloat(ps.height) || 0)
+      }
+      if (Math.max(hit.width, r.width, pw) < 44 - 0.5 || Math.max(hit.height, r.height, ph) < 44 - 0.5) push('tap-target', t, `${Math.round(r.width)}×${Math.round(r.height)}`)
     }
   }
 
@@ -305,9 +327,12 @@ const CHECKS = () => {
     const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
   }
+  const media = visible.filter(m => ['IMG', 'VIDEO', 'CANVAS', 'IFRAME'].includes(m.tagName) || (cs(m).backgroundImage !== 'none' && !/^linear-gradient\(90deg, var/.test(cs(m).backgroundImage)))
+    .map(m => ({ el: m, r: m.getBoundingClientRect() })).filter(m => m.r.width > 24 && m.r.height > 24)
   const blend = (top: number[], bottom: number[]) => [0, 1, 2].map(i => top[i] * top[3] + bottom[i] * (1 - top[3])).concat(1)
   for (const el of visible) {
-    if (!directText(el) || el.closest('svg, [disabled], [aria-disabled="true"], .ui-skel')) continue
+    // Inactive controls are exempt from the contrast minimum (WCAG 1.4.3).
+    if (!directText(el) || el.closest('svg, [disabled], [aria-disabled="true"], .disabled, label:has(input:disabled), .ui-skel')) continue
     const r = el.getBoundingClientRect()
     if (!r.width || !r.height) continue
     const s = cs(el)
@@ -320,10 +345,16 @@ const CHECKS = () => {
       const es = cs(e)
       opacity *= Number(es.opacity)
       if (es.backgroundImage !== 'none' && !/^linear-gradient\(90deg, var/.test(es.backgroundImage)) { unknown = true; break }
+      // A background painted by a ::before / ::after layer (a sliding pill, a shade) can't be read from colours.
+      if (e !== el && ['::before', '::after'].some(p => { const ps = getComputedStyle(e!, p); return ps.content !== 'none' && ps.content !== 'normal' && ps.position === 'absolute' && (ps.backgroundImage !== 'none' || (rgba(ps.backgroundColor)?.[3] ?? 0) > 0) })) { unknown = true; break }
       const bg = rgba(es.backgroundColor)
       if (bg && bg[3] > 0) { layers.push(bg); if (bg[3] >= 1) break }
     }
     if (unknown) continue
+    // Text drawn over a photo or video (a sibling layer, not an ancestor background) has no single
+    // background colour to measure; those shades are checked by eye in the visual pass.
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2
+    if (media.some(m => m.el !== el && !el.contains(m.el) && !m.el.contains(el) && cx > m.r.left && cx < m.r.right && cy > m.r.top && cy < m.r.bottom)) continue
     let back = [255, 255, 255, 1]
     for (let i = layers.length - 1; i >= 0; i--) back = blend(layers[i], back)
     const front = blend([fg[0], fg[1], fg[2], fg[3] * opacity], back)
@@ -340,16 +371,31 @@ const CHECKS = () => {
   return out
 }
 
+/** In-page test, as source text: is a loading skeleton on screen? */
+const SKELETON_SHOWN = `() => Array.from(document.querySelectorAll('.ui-skel, .skeleton-card, .home-skel, [aria-busy="true"]')).some(el => {
+    // Only skeletons a visitor can see: not inside a closed sheet or drawer parked off screen.
+    if (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false
+    for (let e = el; e; e = e.parentElement) {
+      if (getComputedStyle(e).position === 'fixed') { const r = e.getBoundingClientRect(); if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false }
+    }
+    const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0
+  })`
+
 async function settle(page: Page) {
   await page.waitForLoadState('load', { timeout: 60_000 }).catch(() => {})
+  // Let the page's data requests finish (pages that render nothing until their data arrives).
+  await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {})
   // Wait for skeletons to go (or 8 s), then load lazy images by scrolling through.
-  await page.waitForFunction(() => !document.querySelector('.ui-skel, .skeleton-card, .home-skel, [aria-busy="true"]'), undefined, { timeout: 8_000 }).catch(() => {})
+  await page.waitForFunction(`!(${SKELETON_SHOWN})()`, undefined, { timeout: 8_000 }).catch(() => {})
   await page.evaluate(async () => {
     const step = window.innerHeight
     for (let y = 0; y < Math.min(document.body.scrollHeight, 12_000); y += step) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 120)) }
     window.scrollTo(0, 0)
   }).catch(() => {})
   await page.waitForTimeout(700)
+  // Measure the finished state: fade-ins and slide-ins jump to their end.
+  await page.evaluate(() => { for (const a of document.getAnimations()) { try { if (a.effect?.getTiming().iterations !== Infinity) a.finish() } catch {} } }).catch(() => {})
+  await page.waitForTimeout(50)
 }
 
 async function contextFor(browser: Browser, role: Role, width: number, lang: string, auth: Record<string, { token: string; user: string }>): Promise<BrowserContext> {
@@ -411,6 +457,15 @@ async function main() {
       try {
         await page.goto(BASE + route, { waitUntil: 'domcontentloaded', timeout: 90_000 })
         await settle(page)
+        // A page still on skeletons is not measured as clean: give it longer, then record it as a load error.
+        const loading = () => page.evaluate(`(${SKELETON_SHOWN})()`) as Promise<boolean>
+        if (await loading()) {
+          await page.waitForFunction(`!(${SKELETON_SHOWN})()`, undefined, { timeout: 20_000 }).catch(() => {})
+          if (await loading()) throw new Error('still loading after 28 s (skeletons on screen)')
+          await settle(page)
+        }
+        const blank = await page.evaluate(() => { const m = document.querySelector('main'); return !!m && !(m as HTMLElement).innerText.trim() && !m.querySelector('img, video, canvas, svg') })
+        if (blank) throw new Error('content area empty after loading')
         v.issues = (await page.evaluate(CHECKS)) as Found[]
         // Screenshots: every width in English; 390 and 1280 in the other languages.
         if (SHOTS && (job.lang === 'en' || job.width === 390 || job.width === 1280)) {

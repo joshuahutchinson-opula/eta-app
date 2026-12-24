@@ -3,6 +3,7 @@
 // guides, best-of pages and "You might also like" all render this.
 
 import Link from 'next/link'
+import WebImg from './WebImg'
 import { t, type Lang } from '@/lib/i18n'
 import { CATEGORY_LABELS, type VendorCardData } from '@/lib/vendor-types'
 import { areaLabel } from '@/lib/areas'
@@ -17,10 +18,10 @@ export default function VendorCard({ vendor, lang = 'en' }: { vendor: VendorCard
   const tier = priceTier(vendor.priceRange)
   const pitch = vendorPitch(vendor.description)
   return (
-    <Link href={`/web/vendor/${vendor.id}`} className="w-card" style={{ ['--cat' as string]: cat.color }}>
+    <Link href={`/web/vendor/${vendor.id}`} className="w-card" style={{ ['--cat' as string]: cat.color, ['--cat-text' as string]: cat.inkDark }}>
       <div className="w-card-media w-card-media-cat">
         {vendor.image ? (
-          <img src={vendor.image} alt={vendor.name} loading="lazy" />
+          <WebImg src={vendor.image} alt={vendor.name} />
         ) : null}
         {vendor.whoThere > 0 ? (
           <span className="w-badge w-badge-left">
@@ -39,7 +40,7 @@ export default function VendorCard({ vendor, lang = 'en' }: { vendor: VendorCard
         <p className="w-card-meta" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span className="w-cat-chip">{CATEGORY_LABELS[vendor.category] ?? cat.label}</span>
           <span aria-label={`Price ${tier} of 4`} style={{ fontWeight: 700, letterSpacing: '0.04em' }}>
-            <span style={{ color: 'var(--cat)' }}>{'$'.repeat(tier)}</span><span className="w-faint">{'$'.repeat(4 - tier)}</span>
+            <span style={{ color: 'var(--cat-text)' }}>{'$'.repeat(tier)}</span><span className="w-faint">{'$'.repeat(4 - tier)}</span>
           </span>
           <span>{areaLabel(vendor.area)}</span>
           {vendor.fairPrice ? <span className="w-pill" title={t(lang, 'm.fair.note')}>✓ {t(lang, 'm.fair.badge')}</span> : null}

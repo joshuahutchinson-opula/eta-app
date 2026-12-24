@@ -48,11 +48,11 @@ export default function LegalDocument({ doc, version, intro }: { doc: LegalDoc; 
             <p style={{ fontSize: '15px', lineHeight: 1.55, color: 'var(--label-primary)' }}>{key(`legal.${doc}.${n}.p`)}</p>
           </section>
         ))}
-        <p style={{ fontSize: '13px', color: 'var(--label-secondary)', marginTop: '24px', display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-          <Link href="/terms" style={{ color: 'var(--rum-text)' }}>{t(lang, 'm.legal.terms')}</Link>
-          <Link href="/privacy" style={{ color: 'var(--rum-text)' }}>{t(lang, 'm.legal.privacy')}</Link>
-          <Link href="/policies/cancellation" style={{ color: 'var(--rum-text)' }}>{t(lang, 'm.legal.cancellation')}</Link>
-          <Link href="/vendor-agreement" style={{ color: 'var(--rum-text)' }}>{t(lang, 'm.legal.vendorAgreement')}</Link>
+        <p style={{ fontSize: '13px', color: 'var(--label-secondary)', marginTop: '24px', display: 'flex', flexWrap: 'wrap', gap: '0 16px' }}>
+          <Link href="/terms" className="tap" style={{ color: 'var(--rum-text)', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{t(lang, 'm.legal.terms')}</Link>
+          <Link href="/privacy" className="tap" style={{ color: 'var(--rum-text)', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{t(lang, 'm.legal.privacy')}</Link>
+          <Link href="/policies/cancellation" className="tap" style={{ color: 'var(--rum-text)', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{t(lang, 'm.legal.cancellation')}</Link>
+          <Link href="/vendor-agreement" className="tap" style={{ color: 'var(--rum-text)', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{t(lang, 'm.legal.vendorAgreement')}</Link>
         </p>
       </article>
     </main>

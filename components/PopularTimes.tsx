@@ -24,7 +24,7 @@ export default function PopularTimes({ data }: { data: Data | null | undefined }
           <div key={h} title={formatTime(`${h}:00`)} style={{ flex: 1, height: `${Math.max(4, v * 100)}%`, borderRadius: '3px 3px 0 0', background: h === data.currentHour ? 'var(--rum)' : 'var(--rum-tint)' }} />
         ))}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--label-tertiary)', marginTop: '4px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--label-secondary)', marginTop: '4px' }}>
         <span>{formatTime(`${FIRST_HOUR}:00`)}</span><span>{formatTime('12:00')}</span><span>{formatTime('18:00')}</span><span>{formatTime('23:00')}</span>
       </div>
       <p style={{ fontSize: '13px', color: 'var(--label-primary)', marginTop: '8px' }}>{t('m.vendor.busiest', { time: formatTime(`${data.peakHour}:00`) })}</p>

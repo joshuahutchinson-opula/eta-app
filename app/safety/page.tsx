@@ -150,7 +150,7 @@ export default function SafetyPage() {
         <p style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>
           {c.kind === 'EMBASSY' ? c.name : c.address}{c.km !== null ? ` · ${t('m.safety.kmAway', { km: c.km })}` : c.city ? ` · ${formatCity(c.city)}` : ''}
         </p>
-        {c.kind === 'EMBASSY' && c.address && <p style={{ fontSize: '12px', color: 'var(--label-tertiary)' }}>{c.address}</p>}
+        {c.kind === 'EMBASSY' && c.address && <p style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>{c.address}</p>}
       </div>
       {c.phone && <a href={tel(c.phone)} className="chip" style={{ textDecoration: 'none', flexShrink: 0 }} aria-label={`${t('m.safety.call')} ${c.name}`}><Icon name="phone" size={14} /> {t('m.safety.call')}</a>}
     </div>
@@ -169,7 +169,7 @@ export default function SafetyPage() {
       <div style={{ display: 'flex', gap: '8px' }}>
         {v.phone && <a href={tel(v.phone)} className="chip" style={{ flex: 1, justifyContent: 'center', textDecoration: 'none' }}><Icon name="phone" size={14} /> {t('m.vendor.call')}</a>}
         {v.whatsapp && <a href={`https://wa.me/${v.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="chip" style={{ flex: 1, justifyContent: 'center', textDecoration: 'none' }}><Icon name="journal" size={14} /> WhatsApp</a>}
-        {!v.phone && !v.whatsapp && <span style={{ fontSize: '13px', color: 'var(--label-tertiary)' }}>{t('m.safety.noContact')}</span>}
+        {!v.phone && !v.whatsapp && <span style={{ fontSize: '13px', color: 'var(--label-secondary)' }}>{t('m.safety.noContact')}</span>}
       </div>
     </div>
   )
@@ -308,7 +308,7 @@ export default function SafetyPage() {
       </div>
 
       <div style={{ padding: '0 16px' }}>
-        <button className="btn btn-primary" onClick={feelUnsafe} style={{ width: '100%', minHeight: '56px', fontSize: '18px', marginBottom: '8px', background: 'var(--error)' }}>
+        <button className="btn btn-primary" onClick={feelUnsafe} style={{ width: '100%', minHeight: '56px', fontSize: '18px', marginBottom: '8px', background: 'var(--error-fill)' }}>
           <Icon name="shield" size={20} /> {t('m.safety.unsafe')}
         </button>
         <p style={{ fontSize: '12px', color: 'var(--label-secondary)', marginBottom: '12px', textAlign: 'center' }}>{t('m.safety.unsafeBody')}</p>
@@ -320,7 +320,7 @@ export default function SafetyPage() {
           <p style={{ fontSize: '16px', fontWeight: 700, color: 'var(--label-primary)', marginBottom: '4px' }}>{t('m.trip.shareLive')}</p>
           <p style={{ fontSize: '13px', color: 'var(--label-secondary)', marginBottom: '10px' }}>{t('m.safety.shareBody')}</p>
           {trips.length === 0 ? (
-            <p style={{ fontSize: '13px', color: 'var(--label-tertiary)' }}>{t('m.safety.noTrip')}</p>
+            <p style={{ fontSize: '13px', color: 'var(--label-secondary)' }}>{t('m.safety.noTrip')}</p>
           ) : trips.map(tr => (
             <button key={tr.slug} className="btn btn-secondary" onClick={() => shareTrip(tr)} style={{ width: '100%', marginBottom: '6px' }}>
               <Icon name="share" size={16} /> {shareMsg ?? tr.name}

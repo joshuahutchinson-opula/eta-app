@@ -298,7 +298,7 @@ export default function ScanAndPayPage() {
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: '17px', fontWeight: 700, color: 'var(--label-primary)' }}>{vendor.name}</span>
                 {visit ? (
-                  <span className="num-font" style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', fontWeight: 600, color: 'var(--success)' }}>
+                  <span className="num-font" style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', fontWeight: 600, color: 'var(--ok-ink)' }}>
                     <Icon name="check" size={13} /> {visit.firstDiscovery ? t('m.checkin.firstTime', { points: visit.pointsAwarded }) : t('m.checkin.done', { points: visit.pointsAwarded })}
                   </span>
                 ) : visitNote ? (
@@ -342,7 +342,7 @@ export default function ScanAndPayPage() {
               </div>
             ) : (<>
             <div className="card" style={{ padding: '14px', marginBottom: '8px', cursor: 'default', textAlign: 'center' }}>
-              <span className="num-font" aria-live="polite" style={{ fontSize: '36px', fontWeight: 700, color: entered ? 'var(--label-primary)' : 'var(--label-tertiary)' }}>{currency === 'JMD' ? 'J$' : '$'}{amount || '0'}</span>
+              <span className="num-font" aria-live="polite" style={{ fontSize: '36px', fontWeight: 700, color: entered ? 'var(--label-primary)' : 'var(--label-secondary)' }}>{currency === 'JMD' ? 'J$' : '$'}{amount || '0'}</span>
               <p style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>{t('m.sp.enterIn', { currency })}</p>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginBottom: '16px' }}>

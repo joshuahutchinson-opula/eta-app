@@ -32,7 +32,7 @@ export default function PrivacyPage() {
 
   return (
     <main style={{ maxWidth: 520, margin: '0 auto', padding: '24px 16px 96px', color: 'var(--label-primary)' }}>
-      <button onClick={() => router.back()} style={{ background: 'none', border: 'none', color: 'var(--rum-text)', fontWeight: 600, minHeight: 44 }}>‹ Back</button>
+      <button className="tap" onClick={() => router.back()} style={{ background: 'none', border: 'none', color: 'var(--rum-text)', fontWeight: 600, minHeight: 44 }}>‹ Back</button>
       <h1 style={{ fontSize: 28, fontWeight: 800, margin: '8px 0 20px' }}>Privacy</h1>
       {msg && <div className="card" role="status" style={{ padding: 12, marginBottom: 16 }}>{msg}</div>}
       <section className="card" style={{ padding: 16, marginBottom: 16 }}>
@@ -60,7 +60,7 @@ export default function PrivacyPage() {
               <li>{preview.points.toLocaleString()} points lost</li>
               <li>Your details are wiped after 30 days. Sign in before then to reopen your account.</li>
             </ul>
-            <button className="btn" style={{ background: 'var(--error)', color: '#fff' }} onClick={close}>Close my account</button>
+            <button className="btn" style={{ background: 'var(--error-fill)', color: '#fff' }} onClick={close}>Close my account</button>
           </>
         )}
       </section>

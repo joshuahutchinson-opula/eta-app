@@ -43,7 +43,7 @@
 .mk-chapter + .mk-sec { margin-top: 14px; }
 .mk-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .mk-st { margin: 2px 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
-.mk-all { min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: var(--rum-text) !important; background: none; border: 0; cursor: pointer; padding: 0; font-family: inherit; }
+.mk-all { white-space: nowrap; min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: var(--rum-text) !important; background: none; border: 0; cursor: pointer; padding: 0; font-family: inherit; }
 .mk-card { border-radius: 18px; background: var(--system-bg-elevated); box-shadow: var(--shadow-card); }
 .mk-ph { position: relative; overflow: hidden; background: var(--system-bg-secondary); }
 .mk-ph > .mk-img, .mk-img { position: absolute; inset: 0; }

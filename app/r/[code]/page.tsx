@@ -51,7 +51,7 @@ export default function InvitePage({ params }: { params: { code: string } }) {
             Join ETA, the Jamaica app. Spend your first ${invite.qualifySpendCents / 100} from your ETA Wallet and the {invite.friendBonus} points are yours.
           </p>
           <Link className="btn btn-primary" href={`/login?ref=${encodeURIComponent(invite.code)}`}>Sign up</Link>
-          <p style={{ fontSize: 13, color: 'var(--label-tertiary)', marginTop: 16 }}>Code {invite.code} is saved on this phone.</p>
+          <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginTop: 16 }}>Code {invite.code} is saved on this phone.</p>
         </>
       ) : missing ? (
         <>

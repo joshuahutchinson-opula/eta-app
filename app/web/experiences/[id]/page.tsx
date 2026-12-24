@@ -122,7 +122,7 @@ export default async function ExperienceDetailPage({ params }: { params: { id: s
               {experience.vendor ? (
                 <>
                   <dt className="w-faint">{t(lang, 'exp.hostedBy')}</dt>
-                  <dd><Link href={`/web/vendor/${experience.vendor.id}`} className="w-link-arrow" style={{ fontWeight: 600 }}>{experience.vendor.name}</Link></dd>
+                  <dd><Link href={`/web/vendor/${experience.vendor.id}`} className="w-link-arrow" title={experience.vendor.name} style={{ fontWeight: 600 }}>{experience.vendor.name}</Link></dd>
                 </>
               ) : null}
             </dl>

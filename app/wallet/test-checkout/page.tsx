@@ -23,7 +23,7 @@ function TestCheckout() {
   }
   return (
     <main style={{ minHeight: '100dvh', padding: '24px 16px', background: 'var(--system-bg)' }}>
-      <p style={{ fontSize: '12px', fontWeight: 700, color: 'var(--label-tertiary)', textTransform: 'uppercase' }}>WiPay test mode</p>
+      <p style={{ fontSize: '12px', fontWeight: 700, color: 'var(--label-secondary)', textTransform: 'uppercase' }}>WiPay test mode</p>
       <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '8px 0 4px' }}>Card checkout</h1>
       <p style={{ fontSize: '15px', color: 'var(--label-secondary)', marginBottom: '20px' }}>Charge ${(total / 100).toFixed(2)} to a test card.</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

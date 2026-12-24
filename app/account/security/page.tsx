@@ -76,7 +76,7 @@ export default function SecurityPage() {
 
   return (
     <main style={{ maxWidth: 520, margin: '0 auto', padding: '24px 16px 96px', color: 'var(--label-primary)' }}>
-      <button onClick={() => router.back()} style={{ background: 'none', border: 'none', color: 'var(--rum-text)', fontWeight: 600, minHeight: 44 }}>‹ Back</button>
+      <button className="tap" onClick={() => router.back()} style={{ background: 'none', border: 'none', color: 'var(--rum-text)', fontWeight: 600, minHeight: 44 }}>‹ Back</button>
       <h1 style={{ fontSize: 28, fontWeight: 800, margin: '8px 0 20px' }}>Sign-in and security</h1>
       {msg && <div className="card" role="status" style={{ padding: 12, marginBottom: 16 }}>{msg}</div>}
 

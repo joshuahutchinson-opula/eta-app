@@ -24,7 +24,7 @@ import { directionsUrl } from '@/lib/calendar'
 import type { PopularTimes as PopularTimesData } from '@/lib/popular-times'
 import AddToTripSheet from '@/components/AddToTripSheet'
 import { alertsEnabled, enableAlerts, syncAlerts } from '@/lib/alerts-client'
-import { categoryStyle, priceTier } from '@/lib/vendor-style'
+import { catInk, categoryStyle, priceTier } from '@/lib/vendor-style'
 import VendorCard, { type VendorCardVendor } from '@/components/VendorCard'
 import Price from '@/components/Price'
 import dynamic from 'next/dynamic'
@@ -555,10 +555,10 @@ export default function VendorDetailPage() {
                           <p style={{ fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{r.user.name}</p>
                           <div className="rating-text" style={{ gap: 0 }}>
                             <span style={{ color: 'var(--gold)' }}>{'★'.repeat(Math.max(0, Math.min(5, r.rating)))}</span>
-                            <span style={{ color: 'var(--label-tertiary)' }}>{'★'.repeat(Math.max(0, 5 - r.rating))}</span>
+                            <span aria-hidden style={{ color: 'var(--label-tertiary)' }}>{'★'.repeat(Math.max(0, 5 - r.rating))}</span>
                           </div>
                         </div>
-                        <span style={{ fontSize: '12px', color: 'var(--label-tertiary)', flexShrink: 0 }}>{formatDate(r.createdAt, locale)}</span>
+                        <span style={{ fontSize: '12px', color: 'var(--label-secondary)', flexShrink: 0 }}>{formatDate(r.createdAt, locale)}</span>
                       </div>
                       {r.comment && <p style={{ fontSize: '14px', color: 'var(--label-secondary)', lineHeight: 1.4 }}>{r.comment}</p>}
                       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-6px', marginBottom: '-10px' }}><ReportButton targetType="REVIEW" targetId={r.id} /></div>
@@ -779,7 +779,7 @@ export default function VendorDetailPage() {
       <div style={{ padding: '16px' }}>
         {/* Name & key facts */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '3px 10px', borderRadius: '999px', background: `${cat.color}1F`, color: cat.color, fontSize: '12px', fontWeight: 700 }}>
+          <span className="cat-ink" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '3px 10px', borderRadius: '999px', background: `${cat.color}1F`, ...catInk(cat), fontSize: '12px', fontWeight: 700 }}>
             <Icon name={cat.icon} size={12} /> {labels.category(vendor.category)}
           </span>
           {vendor.fairPrice && <FairPriceBadge size="md" />}
@@ -800,13 +800,13 @@ export default function VendorDetailPage() {
           </button>
           <div style={{ textAlign: 'center', padding: '0 6px', borderLeft: '0.5px solid var(--separator)', borderRight: '0.5px solid var(--separator)' }}>
             <p className="num-font" style={{ fontSize: '19px', fontWeight: 700 }}>
-              <span style={{ color: cat.color }}>{'$'.repeat(tier)}</span>
-              <span style={{ color: 'var(--label-tertiary)', opacity: 0.5 }}>{'$'.repeat(4 - tier)}</span>
+              <span className="cat-ink" style={catInk(cat) as React.CSSProperties}>{'$'.repeat(tier)}</span>
+              <span aria-hidden style={{ color: 'var(--label-tertiary)', opacity: 0.5 }}>{'$'.repeat(4 - tier)}</span>
             </p>
             <p style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '2px' }}>{labels.priceNoun(vendor.category) || t('m.priceNoun.OTHER')}</p>
           </div>
           <button onClick={() => hours && openSheet('hours')} style={{ textAlign: 'center', padding: '0 6px', background: 'none', border: 'none', fontFamily: 'inherit', cursor: hours ? 'pointer' : 'default' }}>
-            <p style={{ fontSize: '16px', fontWeight: 700, color: isOpen ? 'var(--success)' : 'var(--label-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', minHeight: '26px' }}>
+            <p style={{ fontSize: '16px', fontWeight: 700, color: isOpen ? 'var(--ok-ink)' : 'var(--label-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', minHeight: '26px' }}>
               <span className={isOpen ? 'open-dot' : 'closed-dot'} /> {isOpen ? t('common.open') : t('common.closed')}
             </p>
             <p style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '2px' }}>{hoursDetail ?? (vendor.whoThere > 0 ? `${vendor.whoThere} ${t('m.home.hereNow')}` : t('m.vendor.rightNow'))}</p>

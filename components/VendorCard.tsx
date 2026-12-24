@@ -5,7 +5,7 @@
 
 import Link from 'next/link'
 import Icon from '@/lib/icons'
-import { categoryStyle, priceTier, vendorPitch } from '@/lib/vendor-style'
+import { catInk, categoryStyle, priceTier, vendorPitch } from '@/lib/vendor-style'
 import { ACCESSIBILITY_OPTIONS } from '@/lib/accessibility'
 import { formatDistance } from '@/lib/geo'
 import { useLang } from '@/lib/i18n-client'
@@ -45,13 +45,13 @@ interface Props {
   distanceKm?: number | null
 }
 
-function PriceTier({ priceRange, color }: { priceRange: string; color: string }) {
+function PriceTier({ priceRange, color }: { priceRange: string; color: Record<string, string> }) {
   const { t } = useLang()
   const tier = priceTier(priceRange)
   return (
     <span className="num-font" aria-label={t('m.common.priceTier', { n: tier })} style={{ fontWeight: 700, letterSpacing: '0.5px' }}>
-      <span style={{ color }}>{'$'.repeat(tier)}</span>
-      <span style={{ color: 'var(--label-tertiary)', opacity: 0.6 }}>{'$'.repeat(4 - tier)}</span>
+      <span className="cat-ink" style={color as React.CSSProperties}>{'$'.repeat(tier)}</span>
+      <span aria-hidden style={{ color: 'var(--label-tertiary)', opacity: 0.6 }}>{'$'.repeat(4 - tier)}</span>
     </span>
   )
 }
@@ -59,7 +59,7 @@ function PriceTier({ priceRange, color }: { priceRange: string; color: string })
 function Rating({ rating, reviewCount, compact }: { rating?: number | null; reviewCount?: number | null; compact?: boolean }) {
   const { t } = useLang()
   if (!rating) {
-    return <span style={{ color: 'var(--label-tertiary)', fontWeight: 600 }}>{t('m.common.newOnEta')}</span>
+    return <span style={{ color: 'var(--label-secondary)', fontWeight: 600 }}>{t('m.common.newOnEta')}</span>
   }
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: 'var(--label-primary)', fontWeight: 700 }}>
@@ -82,9 +82,9 @@ export default function VendorCard({ vendor: v, variant = 'row', saved, onToggle
   const link = href ?? `/vendor/${v.id}`
 
   const chip = (
-    <span style={{
+    <span className="cat-ink" style={{
       display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '999px',
-      background: `${style.color}1F`, color: style.color, fontSize: '11px', fontWeight: 700, whiteSpace: 'nowrap'
+      background: `${style.color}1F`, ...catInk(style), fontSize: '11px', fontWeight: 700, whiteSpace: 'nowrap'
     }}>
       <Icon name={style.icon} size={11} />
       {labels.category(v.category)}
@@ -144,7 +144,7 @@ export default function VendorCard({ vendor: v, variant = 'row', saved, onToggle
             </p>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
               {chip}
-              <PriceTier priceRange={v.priceRange} color={style.color} />
+              <PriceTier priceRange={v.priceRange} color={catInk(style)} />
             </div>
             <p style={{ fontSize: '11px', color: 'var(--label-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               <Icon name="mapPin" size={10} /> {distance ? `${distance} · ` : ''}{v.neighborhood}
@@ -177,7 +177,7 @@ export default function VendorCard({ vendor: v, variant = 'row', saved, onToggle
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', flexWrap: 'wrap' }}>
             {chip}
-            <PriceTier priceRange={v.priceRange} color={style.color} />
+            <PriceTier priceRange={v.priceRange} color={catInk(style)} />
             <span style={{ color: 'var(--label-secondary)', display: 'inline-flex', alignItems: 'center', gap: '3px', minWidth: 0 }}>
               <Icon name="mapPin" size={11} /> {distance ? <span className="num-font" style={{ fontWeight: 600, color: 'var(--label-primary)' }}>{distance}</span> : null}{distance ? ' · ' : ''}{v.neighborhood}
             </span>

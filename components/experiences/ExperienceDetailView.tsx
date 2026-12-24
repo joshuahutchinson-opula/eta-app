@@ -114,7 +114,7 @@ export default function ExperienceDetailView({ data, fallbackCenter, onBack, bac
   const hasMeeting = Boolean(data.meeting || data.cancellation)
 
   const heroIcon = (icon: string, label: string, onClick: () => void, pressed?: boolean, text?: string | null) => (
-    <button onClick={onClick} aria-label={label} aria-pressed={pressed} style={{ height: '40px', minWidth: '40px', padding: text ? '0 12px' : 0, borderRadius: '999px', background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: pressed ? 'var(--rum)' : 'white', fontSize: '13px', fontWeight: 600 }}>
+    <button className="tap" onClick={onClick} aria-label={label} aria-pressed={pressed} style={{ height: '40px', minWidth: '40px', padding: text ? '0 12px' : 0, borderRadius: '999px', background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: pressed ? 'var(--rum)' : 'white', fontSize: '13px', fontWeight: 600 }}>
       <Icon name={icon} size={16} className={pressed ? 'filled' : ''} />{text}
     </button>
   )
@@ -237,7 +237,7 @@ export default function ExperienceDetailView({ data, fallbackCenter, onBack, bac
                 </span>
               )}
             </button>
-            <Link href={`/vendor/${data.host.id}`} style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}>
+            <Link href={`/vendor/${data.host.id}`} className="tap" style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '16px', fontWeight: 700, color: 'var(--label-primary)' }}>
                 <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{data.host.name}</span>
                 {data.host.isPremium && <span className="chip" style={{ minHeight: '22px', padding: '2px 8px', fontSize: '11px', cursor: 'pointer', flexShrink: 0 }}><Icon name="crown" size={10} /> {t('common.premium')}</span>}
@@ -284,7 +284,7 @@ export default function ExperienceDetailView({ data, fallbackCenter, onBack, bac
                       {r.user.avatarUrl ? <Img src={r.user.avatarUrl} alt="" width={64} height={64} sizes="32px" /> : <Icon name="user" size={16} style={{ color: 'var(--label-tertiary)' }} />}
                     </span>
                     <span style={{ flex: 1, fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{r.user.name}</span>
-                    <span aria-label={t('m.review.stars', { n: r.rating })} style={{ color: 'var(--gold)', fontSize: '13px' }}>{'★'.repeat(r.rating)}<span style={{ color: 'var(--label-tertiary)' }}>{'★'.repeat(5 - r.rating)}</span></span>
+                    <span aria-label={t('m.review.stars', { n: r.rating })} style={{ color: 'var(--gold)', fontSize: '13px' }}>{'★'.repeat(r.rating)}<span aria-hidden style={{ color: 'var(--label-tertiary)' }}>{'★'.repeat(5 - r.rating)}</span></span>
                   </div>
                   {r.comment && <p style={{ fontSize: '14px', color: 'var(--label-secondary)', lineHeight: 1.4 }}>{r.comment}</p>}
                   <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '-10px' }}><ReportButton targetType="REVIEW" targetId={r.id} /></div>

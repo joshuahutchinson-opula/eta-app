@@ -61,11 +61,11 @@ export default function ExperienceReviewsPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
                   {r.user.avatarUrl ? <span style={{ width: '32px', height: '32px', borderRadius: '50%', overflow: 'hidden' }}><Img src={r.user.avatarUrl} alt="" width={64} height={64} sizes="32px" /></span> : <Icon name="user" size={18} style={{ color: 'var(--label-tertiary)' }} />}
                   <span style={{ flex: 1, fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{r.user.name}</span>
-                  <span aria-label={t('m.review.stars', { n: r.rating })} style={{ color: 'var(--gold)', fontSize: '13px' }}>{'★'.repeat(r.rating)}<span style={{ color: 'var(--label-tertiary)' }}>{'★'.repeat(5 - r.rating)}</span></span>
+                  <span aria-label={t('m.review.stars', { n: r.rating })} style={{ color: 'var(--gold)', fontSize: '13px' }}>{'★'.repeat(r.rating)}<span aria-hidden style={{ color: 'var(--label-tertiary)' }}>{'★'.repeat(5 - r.rating)}</span></span>
                 </div>
                 {r.comment && <p style={{ fontSize: '14px', color: 'var(--label-secondary)', lineHeight: 1.4 }}>{r.comment}</p>}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '-4px', marginBottom: '-10px' }}>
-                  <span style={{ fontSize: '12px', color: 'var(--label-tertiary)' }}>{new Date(r.createdAt).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                  <span style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>{new Date(r.createdAt).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                   <ReportButton targetType="REVIEW" targetId={r.id} />
                 </div>
               </div>

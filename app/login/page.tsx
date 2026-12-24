@@ -139,12 +139,12 @@ export default function LoginPage() {
                 <p style={{ textAlign: 'center', fontSize: '13px', color: 'var(--label-secondary)', margin: '6px 0 16px' }}>{t('m.login.or')}</p>
               </>
             )}
-            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '16px', cursor: 'text' }}>
+            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '16px', cursor: 'text', minHeight: 44 }}>
               <Icon name="user" size={18} />
               <input type="email" autoComplete="email" placeholder={t('m.login.email')} aria-label={t('m.login.email')} value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') sendCode() }} style={field} />
             </label>
             <button className="btn btn-primary" onClick={sendCode} disabled={loading}>{loading ? patois.loadingHome : 'Continue with email'}</button>
-            <button onClick={() => { setError(null); setStep('password') }} style={{ marginTop: '16px', background: 'none', border: 'none', color: 'var(--rum-text)', fontWeight: 600, fontSize: '13px', minHeight: '32px' }}>
+            <button className="tap" onClick={() => { setError(null); setStep('password') }} style={{ marginTop: '16px', background: 'none', border: 'none', color: 'var(--rum-text)', fontWeight: 600, fontSize: '13px', minHeight: '32px' }}>
               Have a password? Sign in with it
             </button>
           </>
@@ -152,19 +152,19 @@ export default function LoginPage() {
 
         {step === 'code' && (
           <>
-            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '16px', cursor: 'text' }}>
+            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '16px', cursor: 'text', minHeight: 44 }}>
               <Icon name="lock" size={18} />
               <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code" aria-label="6-digit code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} onKeyDown={e => { if (e.key === 'Enter') checkCode() }} style={{ ...field, letterSpacing: '6px', fontSize: '22px' }} autoFocus />
             </label>
             <button className="btn btn-primary" onClick={checkCode} disabled={loading || code.length !== 6}>{loading ? patois.loadingHome : 'Continue'}</button>
             <button onClick={sendCode} disabled={loading} style={{ marginTop: '16px', background: 'none', border: 'none', color: 'var(--rum-text)', fontWeight: 600, fontSize: '13px', minHeight: '32px' }}>Send a new code</button>
-            <button onClick={() => setStep('email')} style={{ background: 'none', border: 'none', color: 'var(--label-secondary)', fontSize: '13px', minHeight: '32px' }}>Use another email</button>
+            <button className="tap" onClick={() => setStep('email')} style={{ background: 'none', border: 'none', color: 'var(--label-secondary)', fontSize: '13px', minHeight: '32px' }}>Use another email</button>
           </>
         )}
 
         {step === 'profile' && (
           <>
-            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '16px', cursor: 'text' }}>
+            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '16px', cursor: 'text', minHeight: 44 }}>
               <Icon name="user" size={18} />
               <input autoComplete="name" placeholder="Your name" aria-label="Your name" value={name} onChange={e => setName(e.target.value)} style={field} />
             </label>
@@ -178,7 +178,7 @@ export default function LoginPage() {
               <input type="checkbox" checked={terms} onChange={e => setTerms(e.target.checked)} style={{ marginTop: '2px' }} />
               <span>I agree to the <Link href="/terms" style={{ color: 'var(--rum-text)' }}>{t('m.legal.terms')}</Link> and <Link href="/privacy" style={{ color: 'var(--rum-text)' }}>{t('m.legal.privacy')}</Link>.</span>
             </label>
-            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '16px', cursor: 'text' }}>
+            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '16px', cursor: 'text', minHeight: 44 }}>
               <Icon name="users" size={18} />
               <input autoCapitalize="characters" placeholder="Friend's code (optional)" aria-label="Friend's code (optional)" value={crewCode} onChange={e => setCrewCode(e.target.value)} style={field} />
             </label>
@@ -188,23 +188,23 @@ export default function LoginPage() {
 
         {step === 'password' && (
           <>
-            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '12px', cursor: 'text' }}>
+            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '12px', cursor: 'text', minHeight: 44 }}>
               <Icon name="user" size={18} />
               <input type="email" autoComplete="email" placeholder={t('m.login.email')} aria-label={t('m.login.email')} value={email} onChange={e => setEmail(e.target.value)} style={field} />
             </label>
-            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '8px', cursor: 'text' }}>
+            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '8px', cursor: 'text', minHeight: 44 }}>
               <Icon name="lock" size={18} />
               <input type="password" autoComplete="current-password" placeholder={t('m.login.password')} aria-label={t('m.login.password')} value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') passwordSignIn() }} style={field} />
             </label>
             <Link href="/forgot-password" style={{ alignSelf: 'flex-end', fontSize: '13px', fontWeight: 600, color: 'var(--rum-text)', textDecoration: 'none', marginBottom: '16px', minHeight: '32px', display: 'flex', alignItems: 'center' }}>{t('m.login.forgot')}</Link>
             <button className="btn btn-primary" onClick={passwordSignIn} disabled={loading}>{loading ? patois.loadingHome : patois.ctaPrimary}</button>
             <p style={{ textAlign: 'center', fontSize: '13px', color: 'var(--label-secondary)', marginTop: '14px' }}>Next time, skip the password: sign in with a code sent to your email.</p>
-            <button onClick={() => setStep('email')} style={{ background: 'none', border: 'none', color: 'var(--rum-text)', fontWeight: 600, fontSize: '13px', minHeight: '32px' }}>Use an email code instead</button>
+            <button className="tap" onClick={() => setStep('email')} style={{ background: 'none', border: 'none', color: 'var(--rum-text)', fontWeight: 600, fontSize: '13px', minHeight: '32px' }}>Use an email code instead</button>
           </>
         )}
 
-        <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '12px', color: 'var(--label-tertiary)' }}>
-          <Link href="/terms" style={{ color: 'inherit' }}>{t('m.legal.terms')}</Link> · <Link href="/privacy" style={{ color: 'inherit' }}>{t('m.legal.privacy')}</Link>
+        <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '12px', color: 'var(--label-secondary)' }}>
+          <Link href="/terms" className="tap" style={{ color: 'inherit' }}>{t('m.legal.terms')}</Link> · <Link href="/privacy" className="tap" style={{ color: 'inherit' }}>{t('m.legal.privacy')}</Link>
         </p>
       </div>
     </main>

@@ -190,7 +190,7 @@ export default async function ForVendorsPage() {
               ETA doesn’t just list your business — it plans the day around it, gets travelers to your door, and stays in your corner. Street-side stalls and established restaurants alike, free to join.
             </p>
             <div className="fv-ctas">
-              <a href="#apply" className="w-btn" style={{ background: ACCENT, color: '#fff' }}>Apply to list — it’s free</a>
+              <a href="#apply" className="w-btn" style={{ background: 'var(--fv-fill)', color: '#fff' }}>Apply to list — it’s free</a>
               <a href="#how-it-works" className="w-btn fv-btn-ghost">See what happens next</a>
             </div>
             {showCounts && (

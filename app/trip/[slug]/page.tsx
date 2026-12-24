@@ -195,7 +195,7 @@ export default function SharedTripPage() {
             {!flags.paymentsLive && <ComingSoon />}
           </div>
         ) : live && trip.splitPayment && myMember?.paid ? (
-          <p role="status" style={{ fontSize: 14, fontWeight: 600, color: 'var(--success)', marginBottom: 16 }}><Icon name="check" size={14} /> {t('m.crew.sharePaid')}</p>
+          <p role="status" style={{ fontSize: 14, fontWeight: 600, color: 'var(--ok-ink)', marginBottom: 16 }}><Icon name="check" size={14} /> {t('m.crew.sharePaid')}</p>
         ) : null}
 
         {error ? <p role="alert" style={{ fontSize: 13, color: 'var(--error)', marginBottom: 12 }}>{error}</p> : null}

@@ -233,8 +233,8 @@ function WalletScreen() {
                   <input inputMode="decimal" aria-label="Another amount in US dollars" placeholder={`Any amount from $${view.limits.minTopUpCents / 100}`} value={custom} onChange={e => setCustom(e.target.value.replace(/[^0-9.]/g, ''))} className="num-font" style={{ flex: 1, padding: '12px', borderRadius: '12px', border: '1px solid var(--separator)', background: 'var(--system-bg-elevated)', fontSize: '17px', color: 'var(--label-primary)', minHeight: '48px' }} />
                   <button className="btn btn-primary" disabled={busy || customCents < view.limits.minTopUpCents} onClick={() => topUp(customCents)}>Top up</button>
                 </div>
-                {view.cardProcessing.bps > 0 && <p style={{ fontSize: '12px', color: 'var(--label-tertiary)', marginTop: '6px' }}>{view.cardProcessing.label}: {(view.cardProcessing.bps / 100).toFixed(2)}% is added at checkout (on $100 you pay <Price usd={(10000 + fee(10000)) / 100} /> and get the full $100). Your bank confirms each top-up.</p>}
-                <p style={{ fontSize: '12px', color: 'var(--label-tertiary)', marginTop: '4px' }}>Up to <Price usd={view.limits.maxBalanceCents / 100} /> in the wallet and <Price usd={view.limits.maxTopUpsPerDayCents / 100} /> of top-ups a day.</p>
+                {view.cardProcessing.bps > 0 && <p style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '6px' }}>{view.cardProcessing.label}: {(view.cardProcessing.bps / 100).toFixed(2)}% is added at checkout (on $100 you pay <Price usd={(10000 + fee(10000)) / 100} /> and get the full $100). Your bank confirms each top-up.</p>}
+                <p style={{ fontSize: '12px', color: 'var(--label-secondary)', marginTop: '4px' }}>Up to <Price usd={view.limits.maxBalanceCents / 100} /> in the wallet and <Price usd={view.limits.maxTopUpsPerDayCents / 100} /> of top-ups a day.</p>
                 {view.pendingTopUps.length > 0 && <p style={{ fontSize: '13px', color: 'var(--label-secondary)', marginTop: '8px' }}>Waiting for WiPay: {view.pendingTopUps.map(p => `$${(p.amountCents / 100).toFixed(2)}`).join(', ')}</p>}
               </>
             )}

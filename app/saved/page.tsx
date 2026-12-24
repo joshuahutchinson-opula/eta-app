@@ -286,7 +286,7 @@ export default function SavedPage() {
         <BackButton />
         <h1 className="section-title">{t('m.saved.title')}</h1>
       </div>
-      {offlineAt && <p role="status" style={{ padding: '0 16px 8px', fontSize: '13px', color: 'var(--warning)' }}>{t('m.bookings.offline', { when: new Date(offlineAt).toLocaleString(lang === 'en' ? 'en-US' : lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })}</p>}
+      {offlineAt && <p role="status" style={{ padding: '0 16px 8px', fontSize: '13px', color: 'var(--gold-ink)' }}>{t('m.bookings.offline', { when: new Date(offlineAt).toLocaleString(lang === 'en' ? 'en-US' : lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })}</p>}
       <div style={{ padding: '0 16px 12px' }}>
         <div className="segmented-control" role="tablist">
           {tabs.map(k => (

@@ -222,7 +222,7 @@ export default function TripsPage() {
               <p style={{ fontSize: '14px', color: 'var(--label-secondary)', margin: '6px 0 14px' }}>{townFor(confirmDelete.city).name} · {range(confirmDelete.start, confirmDelete.end)}</p>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button className="btn btn-tertiary" style={{ flex: 1 }} onClick={() => setConfirmDelete(null)}>{t('m.book.cancel')}</button>
-                <button className="btn btn-primary" style={{ flex: 2, background: 'var(--error)' }} onClick={() => remove(confirmDelete)}>{confirmDelete.isOwner === false ? t('m.trips.leave') : t('m.trips.delete')}</button>
+                <button className="btn btn-primary" style={{ flex: 2, background: 'var(--error-fill)' }} onClick={() => remove(confirmDelete)}>{confirmDelete.isOwner === false ? t('m.trips.leave') : t('m.trips.delete')}</button>
               </div>
             </div>
           </div>

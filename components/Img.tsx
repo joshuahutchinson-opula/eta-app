@@ -5,7 +5,8 @@
 // load as-is.
 // Blur-up: while the photo loads, a tiny copy of it (its own colours,
 // softly blurred) fills the box, and the sharp image fades in over it.
-// Hosts we can't resize get the rum-tinted shimmer instead.
+// Hosts we can't resize get the rum-tinted shimmer instead. A photo that
+// fails to load becomes a plain tinted box.
 'use client'
 
 import { useState } from 'react'
@@ -58,7 +59,10 @@ interface Props {
 export default function Img({ src, alt, width, height, sizes = '100vw', priority, style, className }: Props) {
   const known = isOptimizable(src)
   const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
   const tiny = known ? loader({ src, width: 24, quality: 30 }) : null
+  // A photo that won't load leaves a plain tinted box, never a broken image.
+  if (failed) return <span className="img-blur img-failed" role="img" aria-label={alt} />
   return (
     <span className={`img-blur ${loaded ? 'loaded' : ''}`}>
       {!loaded && (tiny ? <span aria-hidden className="img-blur-ph" style={{ backgroundImage: `url("${tiny}")` }} /> : <span aria-hidden className="img-blur-ph shimmer" />)}
@@ -73,7 +77,7 @@ export default function Img({ src, alt, width, height, sizes = '100vw', priority
         unoptimized={!known}
         className={className}
         onLoad={() => setLoaded(true)}
-        onError={() => setLoaded(true)}
+        onError={() => setFailed(true)}
         style={{ width: '100%', height: '100%', objectFit: 'cover', ...style }}
       />
     </span>

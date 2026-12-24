@@ -44,7 +44,7 @@
 .rw-boost p { margin: 0; }
 .rw-boost-title { font-size: 15px; font-weight: 800; color: var(--label-primary); }
 .rw-boost-sub { font-size: 13px; color: var(--label-secondary); margin-top: 2px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rw-boost-time { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px !important; font-size: 12px; font-weight: 700; color: var(--warning); }
+.rw-boost-time { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px !important; font-size: 12px; font-weight: 700; color: var(--gold-ink); }
 .rw-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); animation: rwPulse 1.6s ease-in-out infinite; }
 
 /* Filter pills (no horizontal page scroll: the row scrolls itself) */
@@ -134,7 +134,7 @@
 .rw-hist-row:last-child { border-bottom: none; }
 .rw-hist-ic { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--rum-tint); color: var(--rum-text); }
 .rw-hist-ic.minus { background: var(--system-bg); color: var(--label-secondary); }
-.rw-hist-pts { margin-left: auto; font-weight: 800; font-size: 15px; white-space: nowrap; color: var(--success); }
+.rw-hist-pts { margin-left: auto; font-weight: 800; font-size: 15px; white-space: nowrap; color: var(--ok-ink); }
 .rw-hist-pts.minus { color: var(--label-secondary); }
 
 /* Tier-up moment (full screen) */
@@ -225,7 +225,7 @@
 .rh-give-bar { margin-top: 6px; height: 6px; border-radius: 999px; background: var(--system-bg); overflow: hidden; }
 .rh-give-bar i { display: block; height: 100%; border-radius: 999px; background: #2E8C6E; transition: width 0.8s var(--ease-out-soft, ease); }
 .rh-picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
-.rh-picks button { min-height: 40px; border: 1.5px solid var(--separator); border-radius: 10px; background: var(--system-bg-elevated); color: var(--label-primary); font: 700 14px 'Space Mono', monospace; cursor: pointer; }
+.rh-picks button { white-space: nowrap; min-height: 40px; border: 1.5px solid var(--separator); border-radius: 10px; background: var(--system-bg-elevated); color: var(--label-primary); font: 700 14px 'Space Mono', monospace; cursor: pointer; }
 .rh-picks button.other { font: 600 14px 'Inter', sans-serif; }
 .rh-picks button[aria-pressed="true"] { border-color: #1F6E5A; background: rgba(31,110,90,0.08); color: #1F6E5A; }
 [data-theme="dark"] .rh-picks button[aria-pressed="true"] { color: #5FC7A8; border-color: #5FC7A8; background: rgba(95,199,168,0.12); }

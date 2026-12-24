@@ -52,7 +52,7 @@ export default function ShowVendor({ params }: { params: { id: string } }) {
         {now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'America/Jamaica' })}
         <span style={{ display: 'inline-block', width: 14, height: 14, marginLeft: 10, borderRadius: 7, background: '#0B6E2E', opacity: now.getMilliseconds() < 500 ? 1 : 0.2 }} />
       </div>
-      <Link href="/bookings" style={{ marginTop: 12, color: '#555' }}>Done</Link>
+      <Link href="/bookings" className="tap" style={{ marginTop: 12, color: '#555' }}>Done</Link>
     </main>
   )
 }

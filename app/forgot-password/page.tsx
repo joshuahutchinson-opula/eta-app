@@ -52,7 +52,7 @@ export default function ForgotPasswordPage() {
         ) : (
           <>
             {error && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginBottom: '12px' }}>{error}</p>}
-            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '16px', cursor: 'text' }}>
+            <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '16px', cursor: 'text', minHeight: 44 }}>
               <Icon name="user" size={18} />
               <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={t('m.login.email')} aria-label={t('m.login.email')} style={{ flex: 1, background: 'none', border: 'none', color: 'var(--label-primary)', fontSize: '16px', outline: 'none', fontFamily: 'inherit' }} />
             </label>
@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
             {!flags.emailLive && <ComingSoon k="m.soon.forgot" />}
           </>
         )}
-        <Link href="/login" style={{ textAlign: 'center', marginTop: '20px', fontSize: '14px', fontWeight: 600, color: 'var(--rum-text)', textDecoration: 'none' }}>{t('m.forgot.back')}</Link>
+        <Link href="/login" className="tap" style={{ textAlign: 'center', marginTop: '20px', fontSize: '14px', fontWeight: 600, color: 'var(--rum-text)', textDecoration: 'none' }}>{t('m.forgot.back')}</Link>
       </div>
     </main>
   )

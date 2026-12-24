@@ -20,7 +20,7 @@ import Price from '@/components/Price'
 import { useWatchedLocation } from '@/lib/geo'
 import { estimateMinutes, haversineKm } from '@/lib/routing'
 import { shareOrCopy } from '@/lib/share'
-import TripPlanner from '@/components/TripPlanner'
+import TripPlanner, { avatarColor, avatarInk } from '@/components/TripPlanner'
 import { bookTripPaid, createTrip, createViewLink, fetchMyTrips, tripApi, type TripView } from '@/lib/trip-client'
 import { useErrorText, useLang, usePatois } from '@/lib/i18n-client'
 import { useLabels } from '@/lib/labels'
@@ -106,14 +106,6 @@ const LOADING_MESSAGES: DictKey[] = ['m.exp.loading1', 'm.exp.loading2', 'm.exp.
 // "Walk" keeps curated fallbacks within this travel time (minutes).
 const WALK_TRAVEL_TIME_MAX = 20
 
-// Semantic design-system colors used for avatar initials.
-const AV_COLORS = ['var(--rum)', 'var(--gold)', 'var(--live)', 'var(--info)']
-
-function avatarColor(name: string): string {
-  let h = 0
-  for (let i = 0; i < name.length; i++) { h = name.charCodeAt(i) + ((h << 5) - h) }
-  return AV_COLORS[Math.abs(h) % AV_COLORS.length]
-}
 
 const MODE_KEY: Record<string, DictKey> = { WALKING: 'exp.mode.WALKING', TAXI: 'exp.mode.TAXI', BOAT: 'exp.mode.BOAT' }
 type T = (key: DictKey, vars?: Record<string, string | number>) => string
@@ -994,7 +986,7 @@ export default function ExperiencesPage() {
             <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', overflowX: 'auto', scrollbarWidth: 'none' }}>
               {groupMembers.map((member, i) => (
                 <button key={i} aria-label={`${member.name}: ${statusLabel(member.status)}`} style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', cursor: 'pointer', minHeight: '44px', background: 'none', border: 'none', fontFamily: 'inherit', padding: 0 }} onClick={() => cycleStatus(i)}>
-                  <div style={{ width: '44px', height: '44px', borderRadius: '50%', background: avatarColor(member.name), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', fontWeight: 700, color: 'white', border: member.status === 'arrived' ? '2px solid var(--success)' : '2px solid transparent' }}>
+                  <div style={{ width: '44px', height: '44px', borderRadius: '50%', background: avatarColor(member.name), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', fontWeight: 700, color: avatarInk(member.name), border: member.status === 'arrived' ? '2px solid var(--success)' : '2px solid transparent' }}>
                     {member.name[0].toUpperCase()}
                   </div>
                   <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--label-secondary)' }}>{member.name}</span>
@@ -1014,7 +1006,7 @@ export default function ExperiencesPage() {
                   {members.map((m, i) => (
                     <div key={m.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 0', borderTop: i > 0 ? '0.5px solid var(--separator)' : 'none' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: avatarColor(m.name), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, color: 'white' }}>{m.name[0]?.toUpperCase()}</span>
+                        <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: avatarColor(m.name), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, color: avatarInk(m.name) }}>{m.name[0]?.toUpperCase()}</span>
                         <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--label-primary)' }}>{m.id === me?.id ? t('m.crew.you', { name: m.name }) : m.name}</span>
                       </div>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: 700, padding: '6px 10px', borderRadius: '999px', background: m.paid ? 'var(--system-bg)' : 'var(--rum-tint)', color: m.paid ? 'var(--success)' : 'var(--rum-text)', minHeight: '36px' }}>
@@ -1140,7 +1132,7 @@ export default function ExperiencesPage() {
               <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--label-primary)', marginBottom: '12px' }}>{t('m.trip.fullRoute')}</h3>
               <div style={{ maxHeight: '60vh', overflowY: 'auto' }}>
               {activeStops.map((stop, i) => {
-                if (stop.type === 'transport') return <div key={i} style={{ padding: '6px 0 6px 16px', fontSize: '13px', color: 'var(--label-tertiary)' }}>{stop.label}</div>
+                if (stop.type === 'transport') return <div key={i} style={{ padding: '6px 0 6px 16px', fontSize: '13px', color: 'var(--label-secondary)' }}>{stop.label}</div>
                 // Each leg: from the previous real stop (or you, for the first) to this one.
                 const prev = activeStops.slice(0, i).reverse().find(s => s.type !== 'transport' && s.lat != null && s.lng != null)
                 const nav = navigateTo(stop, prev ? { lat: prev.lat!, lng: prev.lng! } : userPos)
@@ -1149,7 +1141,7 @@ export default function ExperiencesPage() {
                     {stop.img ? <span style={{ width: '44px', height: '44px', borderRadius: '10px', overflow: 'hidden', flexShrink: 0 }}><Img src={stop.img} alt="" width={88} height={88} sizes="44px" /></span> : null}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p style={{ fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{stop.name}</p>
-                      <p style={{ fontSize: '13px', color: 'var(--label-tertiary)' }}>{stop.time}</p>
+                      <p style={{ fontSize: '13px', color: 'var(--label-secondary)' }}>{stop.time}</p>
                     </div>
                     {nav && (
                       <a href={nav.url} target="_blank" rel="noopener noreferrer" className="chip" style={{ flexShrink: 0, textDecoration: 'none', minHeight: '36px' }} aria-label={`${t('m.trip.navigate')} — ${stop.name}`}>

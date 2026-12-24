@@ -60,7 +60,7 @@ export default function VendorMenu({ items }: { items: MenuItemView[] }) {
                   {item.description && <p style={{ fontSize: '13px', color: 'var(--label-secondary)', lineHeight: 1.35 }}>{item.description}</p>}
                   {item.dietaryTags.length > 0 && (
                     <p style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>
-                      {item.dietaryTags.map(tag => <span key={tag} style={{ fontSize: '11px', fontWeight: 700, color: 'var(--success)', background: 'var(--system-bg-secondary)', borderRadius: '999px', padding: '2px 8px' }}>{label(tag)}</span>)}
+                      {item.dietaryTags.map(tag => <span key={tag} style={{ fontSize: '11px', fontWeight: 700, color: 'var(--ok-ink)', background: 'var(--system-bg-secondary)', borderRadius: '999px', padding: '2px 8px' }}>{label(tag)}</span>)}
                     </p>
                   )}
                 </div>

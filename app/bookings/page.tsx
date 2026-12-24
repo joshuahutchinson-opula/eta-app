@@ -226,8 +226,10 @@ export default function MyBookingsPage() {
 
   const statusChip = (label: string, tone: 'ok' | 'wait' | 'bad' | 'muted') => {
     const color = tone === 'ok' ? 'var(--success)' : tone === 'wait' ? 'var(--warning)' : tone === 'bad' ? 'var(--error)' : 'var(--label-secondary)'
+    // The dot keeps the status colour; the label uses the readable ink of the same hue.
+    const ink = tone === 'ok' ? 'var(--ok-ink)' : tone === 'wait' ? 'var(--gold-ink)' : color
     return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700, color }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700, color: ink }}>
         <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: color }} />
         {label}
       </span>
@@ -403,7 +405,7 @@ export default function MyBookingsPage() {
             {sheetError && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginBottom: '8px' }}>{sheetError}</p>}
             <div style={{ display: 'flex', gap: '8px' }}>
               <button className="btn btn-tertiary" onClick={() => setCancelling(null)} disabled={busy} style={{ flex: 1 }}>{t('m.bookings.keep')}</button>
-              <button className="btn btn-primary" onClick={confirmCancel} disabled={busy || cancelling.refund === null} style={{ flex: 2, background: 'var(--error)' }}>{t('m.bookings.confirmCancel')}</button>
+              <button className="btn btn-primary" onClick={confirmCancel} disabled={busy || cancelling.refund === null} style={{ flex: 2, background: 'var(--error-fill)' }}>{t('m.bookings.confirmCancel')}</button>
             </div>
           </div>
         )}
@@ -431,7 +433,7 @@ export default function MyBookingsPage() {
                     return (
                       <button key={st} disabled={off || slots === null} aria-pressed={moveTime === st} className={`chip ${moveTime === st ? 'active' : ''}`} onClick={() => setMoveTime(st)} style={{ minHeight: '44px', flexDirection: 'column', alignItems: 'flex-start', gap: 0, opacity: off ? 0.45 : 1 }}>
                         <span>{timeLabel(st)}</span>
-                        {s && (s.past ? <span style={{ fontSize: '11px' }}>{t('m.book.passed')}</span> : off ? <span style={{ fontSize: '11px' }}>{t('m.book.soldOut')}</span> : left !== null && left <= 10 ? <span style={{ fontSize: '11px', color: 'var(--warning)' }}>{t('m.book.spotsLeft', { n: left })}</span> : null)}
+                        {s && (s.past ? <span style={{ fontSize: '11px' }}>{t('m.book.passed')}</span> : off ? <span style={{ fontSize: '11px' }}>{t('m.book.soldOut')}</span> : left !== null && left <= 10 ? <span style={{ fontSize: '11px', color: 'var(--gold-ink)' }}>{t('m.book.spotsLeft', { n: left })}</span> : null)}
                       </button>
                     )
                   })}
@@ -568,7 +570,7 @@ export default function MyBookingsPage() {
       </div>
 
       <div style={{ padding: '0 16px' }}>
-        {offlineAt && <p role="status" style={{ fontSize: '13px', color: 'var(--warning)', marginBottom: '12px' }}>{t('m.bookings.offline', { when: fmtWhen(offlineAt) })}</p>}
+        {offlineAt && <p role="status" style={{ fontSize: '13px', color: 'var(--gold-ink)', marginBottom: '12px' }}>{t('m.bookings.offline', { when: fmtWhen(offlineAt) })}</p>}
         {signedIn && <PlanBCard padded={false} onSwapped={load} />}
         {notice && (
           <p role="status" style={{ fontSize: '14px', color: 'var(--label-primary)', marginBottom: '12px' }}>

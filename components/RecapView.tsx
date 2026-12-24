@@ -110,7 +110,7 @@ export default function RecapView({ recap, linkPlaces = true, web, eyebrow, cta 
                     <span style={{ display: 'block', fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{p.name}</span>
                     <span style={{ display: 'block', fontSize: '12px', color: 'var(--label-secondary)' }}>{p.category ? `${labels.category(p.category)} · ` : ''}{cityName(p.city)}</span>
                   </span>
-                  <span className="num-font" style={{ fontSize: '12px', color: 'var(--label-tertiary)' }}>{day(p.at)}</span>
+                  <span className="num-font" style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>{day(p.at)}</span>
                 </>
               )
               const style: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: i < recap.places.length - 1 ? '0.5px solid var(--separator)' : 'none', textDecoration: 'none' }
@@ -130,7 +130,7 @@ export default function RecapView({ recap, linkPlaces = true, web, eyebrow, cta 
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: i < recap.booked.length - 1 ? '0.5px solid var(--separator)' : 'none' }}>
                 <Icon name="ticket" size={16} style={{ color: 'var(--rum-text)' }} />
                 <span style={{ flex: 1, fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{b.name}</span>
-                <span className="num-font" style={{ fontSize: '12px', color: 'var(--label-tertiary)' }}>{day(b.date)}</span>
+                <span className="num-font" style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>{day(b.date)}</span>
               </div>
             ))}
           </div>

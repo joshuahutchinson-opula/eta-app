@@ -171,7 +171,7 @@ export default function SearchPage() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>{popular.map(p => queryChip(p, 'flame'))}</div>
               </section>
             )}
-            <p style={{ fontSize: '13px', color: 'var(--label-tertiary)', textAlign: 'center', marginTop: '8px' }}>{t('m.search.hint')}</p>
+            <p style={{ fontSize: '13px', color: 'var(--label-secondary)', textAlign: 'center', marginTop: '8px' }}>{t('m.search.hint')}</p>
           </>
         )}
         {state === 'loading' && !results && <p role="status" style={{ fontSize: '14px', color: 'var(--label-secondary)', textAlign: 'center', marginTop: '24px' }}>{patois.loadingMarketplace}…</p>}

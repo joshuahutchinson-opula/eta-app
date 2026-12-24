@@ -18,12 +18,15 @@ import { useErrorText, useLang } from '@/lib/i18n-client'
 import { shareOrCopy } from '@/lib/share'
 import { createInviteLink, tripApi, type TripView } from '@/lib/trip-client'
 
-const AV_COLORS = ['var(--rum)', 'var(--gold)', 'var(--live)', 'var(--info)']
-export function avatarColor(name: string): string {
+// Avatar fills, each with the initial's colour that reads on it (4.5:1 or better).
+const AV = [{ bg: 'var(--rum)', ink: '#FFFFFF' }, { bg: 'var(--gold)', ink: '#000000' }, { bg: 'var(--live)', ink: '#000000' }, { bg: '#0A5FD1', ink: '#FFFFFF' }]
+function avatarIndex(name: string): number {
   let h = 0
   for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h)
-  return AV_COLORS[Math.abs(h) % AV_COLORS.length]
+  return Math.abs(h) % AV.length
 }
+export function avatarColor(name: string): string { return AV[avatarIndex(name)].bg }
+export function avatarInk(name: string): string { return AV[avatarIndex(name)].ink }
 
 interface Props {
   trip: TripView
@@ -136,7 +139,7 @@ export default function TripPlanner({ trip, mode, onTripChange, onBook, booking 
             return (
               <div key={stop.id} className="card" style={{ padding: 12, cursor: 'default' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="num-font" style={{ width: 22, fontSize: 13, fontWeight: 700, color: 'var(--label-tertiary)', flexShrink: 0 }}>{i + 1}</span>
+                  <span className="num-font" style={{ width: 22, fontSize: 13, fontWeight: 700, color: 'var(--label-secondary)', flexShrink: 0 }}>{i + 1}</span>
                   {stop.image ? <img src={stop.image} alt="" loading="lazy" style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} /> : null}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={{ fontSize: 16, fontWeight: 600, color: 'var(--label-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stop.name}</p>
@@ -182,11 +185,11 @@ export default function TripPlanner({ trip, mode, onTripChange, onBook, booking 
             style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, background: 'none', border: 'none', cursor: m.id === viewerId ? 'pointer' : 'default', fontFamily: 'inherit', minHeight: 44 }}
             aria-label={`${m.name}: ${statusLabel(m.status)}${m.id === viewerId ? ` — ${t('m.crew.tapToUpdate')}` : ''}`}
           >
-            <span style={{ width: 44, height: 44, borderRadius: '50%', background: avatarColor(m.name), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 700, color: 'white', border: m.id === viewerId ? '2px solid var(--label-primary)' : m.status === 'arrived' ? '2px solid var(--success)' : '2px solid transparent', opacity: m.hasAccount ? 1 : 0.6 }}>
+            <span style={{ width: 44, height: 44, borderRadius: '50%', background: m.hasAccount ? avatarColor(m.name) : 'var(--fill)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 700, color: m.hasAccount ? avatarInk(m.name) : 'var(--ink2)', border: m.id === viewerId ? '2px solid var(--label-primary)' : m.status === 'arrived' ? '2px solid var(--success)' : '2px solid transparent' }}>
               {m.name[0]?.toUpperCase()}
             </span>
             <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--label-secondary)' }}>{m.id === viewerId ? t('m.crew.you', { name: m.name }) : m.name}</span>
-            <span style={{ fontSize: 10, color: 'var(--label-tertiary)' }}>{m.hasAccount ? statusLabel(m.status) : t('m.crew.noAccount')}</span>
+            <span style={{ fontSize: 10, color: 'var(--label-secondary)' }}>{m.hasAccount ? statusLabel(m.status) : t('m.crew.noAccount')}</span>
           </button>
         ))}
       </div>

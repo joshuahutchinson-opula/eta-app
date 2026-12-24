@@ -211,7 +211,7 @@ export default function ExploreModePage() {
       {/* Header */}
       <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, padding: 'calc(env(safe-area-inset-top, 0px) + 12px) 16px 0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '18px', background: 'rgba(11,14,23,0.86)', backdropFilter: 'blur(10px)', boxShadow: '0 8px 24px rgba(0,0,0,0.35)' }}>
-          <button onClick={() => router.push('/experiences?mode=discover')} aria-label={t('m.ex.backToDiscover')} style={{ width: '40px', height: '40px', borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,0.12)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
+          <button className="tap" onClick={() => router.push('/experiences?mode=discover')} aria-label={t('m.ex.backToDiscover')} style={{ width: '40px', height: '40px', borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,0.12)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
             <Icon name="close" size={16} />
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -222,7 +222,7 @@ export default function ExploreModePage() {
             <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state?.stats.pct ?? 0} style={{ height: '6px', borderRadius: '3px', background: 'rgba(255,255,255,0.15)', overflow: 'hidden', margin: '6px 0' }}>
               <div style={{ width: `${state?.stats.pct ?? 0}%`, height: '100%', background: 'linear-gradient(90deg, var(--gold), #FF7F5C)', transition: 'width 0.6s ease' }} />
             </div>
-            <div className="num-font" style={{ display: 'flex', gap: '12px', fontSize: '12px', color: 'rgba(255,255,255,0.75)' }}>
+            <div className="num-font" style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: '12px', color: 'rgba(255,255,255,0.75)' }}>
               <span><Icon name="flame" size={11} style={{ color: '#FF9F0A' }} /> {t('m.ex.streak', { n: state?.stats.streak ?? 0 })}</span>
               <span><Icon name="mapPin" size={11} /> {t('m.ex.found', { n: state?.stats.found ?? 0, total: state?.stats.total ?? 0 })}</span>
               <span><Icon name="sparkle" size={11} style={{ color: '#D1A3EC' }} /> {t('m.ex.secrets', { n: state?.stats.secretFound ?? 0, total: state?.stats.secretTotal ?? 0 })}</span>
@@ -255,7 +255,7 @@ export default function ExploreModePage() {
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, padding: '12px 16px calc(env(safe-area-inset-bottom, 0px) + 14px)', background: 'linear-gradient(180deg, rgba(11,14,23,0) 0%, rgba(11,14,23,0.92) 18%)' }}>
           <div role="tablist" style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
             {(['quest', 'badges', 'perks'] as const).map(k => (
-              <button key={k} role="tab" aria-selected={panel === k} onClick={() => { triggerHaptic('selection'); setPanel(k) }} style={{ flex: 1, minHeight: '36px', borderRadius: '999px', border: 'none', fontFamily: 'inherit', fontSize: '13px', fontWeight: 700, cursor: 'pointer', background: panel === k ? 'white' : 'rgba(255,255,255,0.12)', color: panel === k ? '#0B0E17' : 'white' }}>
+              <button key={k} role="tab" className="tap" aria-selected={panel === k} onClick={() => { triggerHaptic('selection'); setPanel(k) }} style={{ flex: 1, minHeight: '36px', borderRadius: '999px', border: 'none', fontFamily: 'inherit', fontSize: '13px', fontWeight: 700, cursor: 'pointer', background: panel === k ? 'white' : 'rgba(255,255,255,0.12)', color: panel === k ? '#0B0E17' : 'white' }}>
                 {t(`m.ex.tab.${k}` as 'm.ex.tab.quest')}
               </button>
             ))}
@@ -354,7 +354,7 @@ export default function ExploreModePage() {
                 <Icon name="star" size={11} /> {t('m.ex.questReward', { badge: q.badgeName, n: q.rewardPoints })}{q.sponsor ? ` · ${t('m.ex.sponsor', { name: q.sponsor })}` : ''}
               </p>
               {q.completed ? (
-                <span className="chip" style={{ cursor: 'default', color: 'var(--success)' }}><Icon name="check" size={13} /> {t('m.ex.completed')}</span>
+                <span className="chip" style={{ cursor: 'default', color: 'var(--ok-ink)' }}><Icon name="check" size={13} /> {t('m.ex.completed')}</span>
               ) : (
                 <button className="btn btn-primary" onClick={() => startQuest(q)} disabled={busy === q.id} style={{ width: '100%' }}>
                   {busy === q.id ? '…' : q.started ? t('m.ex.resume', { n: q.reached, total: q.total }) : t('m.ex.start')}

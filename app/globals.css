@@ -22,7 +22,10 @@
 
   --success: #34C759;
   --warning: #FF9500;
-  --error: #FF3B30;
+  /* Red text (4.5:1 on white and grey) and the fill behind white text. In dark
+     mode text goes brighter and the fill stays deep: one red can't do both. */
+  --error: #D70015;
+  --error-fill: #D70015;
   --info: #007AFF;
 
   --space-0: 0px;
@@ -56,6 +59,7 @@
 }
 
 [data-theme="dark"] {
+  --error: #FF453A;
   --system-bg: #000000;
   --system-bg-elevated: #1C1C1E;
   --system-bg-secondary: #2C2C2E;
@@ -95,8 +99,9 @@
   --line: #E5E5EA;
   --line2: #D1D1D6;
   --ink: var(--label-primary);
-  --ink2: #6C6C70;
-  --ink3: #8E8E93;
+  /* Secondary and tertiary text, both 4.5:1 or better on white, grey and the tints. */
+  --ink2: #5C5C60;
+  --ink3: #6C6C70;
   --gold-tint: #FFF1CC;
   --gold-ink: #7A5200;
   --ok: var(--success);
@@ -142,6 +147,13 @@
 body { font-variant-numeric: tabular-nums; }
 
 [data-theme="dark"] {
+  /* Re-declared so a dark section inside a light page (Door mode, recap) resolves
+     them against the dark system colours, not the light ones from :root. */
+  --bg: var(--system-bg);
+  --card: var(--system-bg-elevated);
+  --ink: var(--label-primary);
+  --ok: var(--success);
+  --bad: var(--error);
   --fill: #2C2C2E;
   --line: #2C2C2E;
   --line2: #3A3A3C;
@@ -336,6 +348,7 @@ textarea::placeholder {
   transition: transform var(--duration-fast) ease-out, opacity var(--duration-fast) ease-out;
   border-radius: var(--radius-md);
   min-height: var(--tap-min);
+  white-space: nowrap; /* button labels never wrap */
 }
 
 .btn:active {
@@ -570,6 +583,7 @@ textarea::placeholder {
   border: none;
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
   min-height: var(--tap-min);
+  white-space: nowrap; /* chip labels never wrap */
 }
 
 .chip:active {
@@ -1288,3 +1302,7 @@ textarea::placeholder {
 }
 
 /* Story viewer progress bars (app/stories, set inline per story). */
+
+/* Category-coloured text: the dark shade on light screens, the light shade in dark mode (lib/vendor-style catInk). */
+.cat-ink { color: var(--cat-ink-l); }
+[data-theme="dark"] .cat-ink { color: var(--cat-ink-d); }

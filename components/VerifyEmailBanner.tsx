@@ -59,7 +59,7 @@ export default function VerifyEmailBanner({ padded = true, web = false }: { padd
         </p>
         <p style={{ fontSize: '13px', color: 'var(--label-secondary)', margin: '4px 0 8px', lineHeight: 1.4 }}>{t('m.verify.bannerBody', { email: user.email })}</p>
         {state === 'sent' ? (
-          <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--success)' }}>{t('m.verify.resent')}</p>
+          <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ok-ink)' }}>{t('m.verify.resent')}</p>
         ) : (
           <button className="btn btn-tertiary" onClick={resend} disabled={state === 'busy'} style={{ minHeight: '36px', padding: '0', fontSize: '14px' }}>{t('m.verify.resend')}</button>
         )}

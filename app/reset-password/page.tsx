@@ -37,7 +37,7 @@ export default function ResetPasswordPage() {
   }
 
   const field = (value: string, set: (v: string) => void, label: string) => (
-    <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '12px', cursor: 'text' }}>
+    <label className="card" style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', gap: '8px', marginBottom: '12px', cursor: 'text', minHeight: 44 }}>
       <Icon name="settings" size={18} />
       <input type="password" autoComplete="new-password" value={value} onChange={e => set(e.target.value)} placeholder={label} aria-label={label} style={{ flex: 1, background: 'none', border: 'none', color: 'var(--label-primary)', fontSize: '16px', outline: 'none', fontFamily: 'inherit' }} />
     </label>
@@ -58,7 +58,7 @@ export default function ResetPasswordPage() {
             <button className="btn btn-primary" onClick={submit} disabled={busy || password.length < 8} style={{ marginTop: '4px' }}>{busy ? patois.loadingHome : t('m.reset.save')}</button>
           </>
         )}
-        <Link href="/forgot-password" style={{ textAlign: 'center', marginTop: '20px', fontSize: '14px', fontWeight: 600, color: 'var(--rum-text)', textDecoration: 'none' }}>{t('m.reset.newLink')}</Link>
+        <Link href="/forgot-password" className="tap" style={{ textAlign: 'center', marginTop: '20px', fontSize: '14px', fontWeight: 600, color: 'var(--rum-text)', textDecoration: 'none' }}>{t('m.reset.newLink')}</Link>
       </div>
     </main>
   )

@@ -160,11 +160,11 @@ export function InviteCard({ a, web }: { a: Account; web?: boolean }) {
             </p>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <div style={{ flex: 1, padding: '10px 12px', borderRadius: '10px', background: 'var(--system-bg-secondary)' }}>
-                <p style={{ fontSize: '11px', color: 'var(--label-tertiary)' }}>{t('m.invite.code')}</p>
+                <p style={{ fontSize: '11px', color: 'var(--label-secondary)' }}>{t('m.invite.code')}</p>
                 <p className="num-font" style={{ fontSize: '17px', fontWeight: 700, color: 'var(--label-primary)', letterSpacing: '0.04em' }}>{referral.code}</p>
               </div>
-              <button className="btn btn-primary" onClick={shareInvite} style={{ padding: '0 14px' }}>
-                <Icon name="share" size={16} /> {inviteCopied ? '✓' : t('m.invite.share')}
+              <button className="btn btn-primary has-short" onClick={shareInvite} style={{ padding: '0 14px', flexShrink: 0 }}>
+                <Icon name="share" size={16} /> <span className="ui-btn-l">{inviteCopied ? '✓' : t('m.invite.share')}</span><span className="ui-btn-s" aria-hidden>{inviteCopied ? '✓' : t('m.events.share')}</span>
               </button>
             </div>
             {referral.invited > 0 && (
@@ -527,7 +527,7 @@ export function DeleteAccountSheet({ a, web }: { a: Account; web?: boolean }) {
             {deleteError && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginBottom: '8px' }}>{deleteError}</p>}
             <div style={{ display: 'flex', gap: '8px' }}>
               <button className="btn btn-tertiary" onClick={() => setDeleteOpen(false)} disabled={deleting} style={{ flex: 1 }}>{t('m.book.cancel')}</button>
-              <button className="btn btn-primary" onClick={deleteAccount} disabled={deleting || deleteText.trim().toUpperCase() !== 'DELETE'} style={{ flex: 2, background: 'var(--error)' }}>{deleting ? '…' : t('m.profile.deleteConfirm')}</button>
+              <button className="btn btn-primary" onClick={deleteAccount} disabled={deleting || deleteText.trim().toUpperCase() !== 'DELETE'} style={{ flex: 2, background: 'var(--error-fill)' }}>{deleting ? '…' : t('m.profile.deleteConfirm')}</button>
             </div>
           </div>
         )}
