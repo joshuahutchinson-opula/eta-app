@@ -1,66 +1,57 @@
 'use client'
 
-// Today (Spec 7): everything that happens at the counter, in the order it's
-// needed. Show QR (live code, refreshed every 30 s) and Make a bill at the
-// top; a payment turns the screen green with a sound the moment it lands
-// (the screen asks every 2 seconds); then requests waiting for an answer,
-// today's bookings and tonight's events. With PAYMENTS_LIVE off the pay
-// buttons say "Coming soon".
+// Today (Spec 7, redesign "Today"): everything that happens at the counter,
+// in the order it's needed. Get paid (gold) is the biggest thing; Make a bill
+// beside it. A payment chimes the moment it lands (the screen asks every 2
+// seconds). Then the request waiting for an answer (Accept, Other time,
+// Decline), who's coming in today with their payment status in words,
+// tonight's events and live payments. With PAYMENTS_LIVE off, Get paid and
+// Make a bill say "Payments start soon"; bookings still work.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import QRCode from '@/components/QRCode'
-import { getCurrentUser } from '@/lib/auth-client'
 import { errorText } from '@/lib/errors'
-import { apiJson, clock, field, money, STATE_TEXT, type Business } from '../biz-client'
+import Icon from '@/lib/icons'
 import { offlineCheck, type TodayRow } from '@/lib/booking-offline'
+import {
+  Avatar, BarChart, Button, Card, CardHeader, EmptyState, Field, List, ListRow, Sheet, Skeleton, SkeletonList, StatTile, StatusTag, useMe,
+} from '@/components/ui'
+import { chime, statusOf, OtherTime, type Check, type Payment, type Row, type Today } from '../today-lib'
+import { apiJson, jmClock, jmDayLabel, leftUntil, useBiz, useMoney, StateBanner } from '../biz-ui'
 
-interface Payment { id: string; type: 'PAYMENT' | 'REFUND'; amountCents: number; tipCents: number; guest: string; at: string; staff: string; refundOfId: string | null }
-interface Row { id: string; code?: string | null; name: string; partySize: number; date: string; time: string | null; status: string; priority?: boolean; paid?: string; note?: string | null; tier?: string; proof?: TodayRow['proof']; dueCents?: number; paidCents?: number }
-type Check = { valid: true; status: TodayRow['proof']; paidCents: number; dueCents: number; name: string; offline?: boolean } | { valid: false; message: string; offline?: boolean }
-interface Today { at: string; state: string; closedToday: boolean; paymentsLive: boolean; payments: Payment[]; requests: Row[]; bookings: Row[]; reservations: Row[]; events: Array<{ id: string; title: string; startAt: string; sold: number; checkedIn: number }> }
-
-function chime() {
-  try {
-    const ctx = new AudioContext()
-    ;[880, 1320].forEach((f, i) => {
-      const o = ctx.createOscillator(); const g = ctx.createGain()
-      o.frequency.value = f; o.connect(g); g.connect(ctx.destination)
-      g.gain.setValueAtTime(0.2, ctx.currentTime + i * 0.15); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.3)
-      o.start(ctx.currentTime + i * 0.15); o.stop(ctx.currentTime + i * 0.15 + 0.3)
-    })
-  } catch { /* no sound */ }
-}
+const timeOf = (r: Row) => { if (!r.time) return jmClock(r.date); const [h, m] = r.time.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}` }
 
 export default function TodayScreen({ params }: { params: { id: string } }) {
-  const router = useRouter()
-  const [biz, setBiz] = useState<Business | null>(null)
+  const { biz, can, reload, setWaiting } = useBiz()
+  const money = useMoney()
+  const { me } = useMe()
   const [today, setToday] = useState<Today | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [qr, setQr] = useState<{ code: string; refreshInSeconds: number; name: string } | null>(null)
-  const [showQr, setShowQr] = useState(false)
-  const [locked, setLocked] = useState(false)
-  const [bill, setBill] = useState<{ id: string; amountCents: number } | null>(null)
-  const [billAmount, setBillAmount] = useState('')
   const [flash, setFlash] = useState<Payment | null>(null)
   const [check, setCheck] = useState<Check | null>(null)
   const [codeInput, setCodeInput] = useState('')
+  const [other, setOther] = useState<Row | null>(null)
+  const [payout, setPayout] = useState<{ cents: number; day: string } | null>(null)
   const since = useRef<string | null>(null)
   const seen = useRef<Set<string>>(new Set())
 
   const load = useCallback(async () => {
-    const [b, t] = await Promise.all([apiJson<{ business: Business }>(`/api/biz/${params.id}`), apiJson<Today>(`/api/biz/${params.id}/today`)])
-    setBiz(b.business); setToday(t)
+    const t = await apiJson<Today>(`/api/biz/${params.id}/today`)
+    setToday(t); setWaiting(t.requests.length)
     // Kept on the phone for the door check with no signal (Spec 3).
     try { localStorage.setItem(`eta_biz_today_${params.id}`, JSON.stringify(t)) } catch { /* full */ }
     since.current = t.at
     t.payments.forEach(p => seen.current.add(p.id))
-  }, [params.id])
+  }, [params.id, setWaiting])
 
   useEffect(() => {
-    if (!getCurrentUser()) { router.replace(`/login?next=/biz/${params.id}`); return }
-    load().catch(e => setError(errorText(e, 'en')))
-  }, [load, params.id, router])
+    if (!biz) return
+    if (!can('take_payments')) return
+    load().catch(e => {
+      setError(errorText(e, 'en'))
+      try { const cached = JSON.parse(localStorage.getItem(`eta_biz_today_${params.id}`) || 'null'); if (cached) setToday(cached) } catch { /* none */ }
+    })
+    if (can('see_money')) apiJson<{ nextPayout: { cents: number; day: string } }>(`/api/biz/${params.id}/money`).then(m => setPayout(m.nextPayout)).catch(() => {})
+  }, [biz, can, load, params.id])
 
   // New payments: ask every 2 seconds.
   useEffect(() => {
@@ -73,53 +64,21 @@ export default function TodayScreen({ params }: { params: { id: string } }) {
         since.current = r.at
         if (!fresh.length) return
         fresh.forEach(p => seen.current.add(p.id))
-        setToday(t => t ? { ...t, payments: [...fresh, ...t.payments] } : t)
+        setToday(t => (t ? { ...t, payments: [...fresh, ...t.payments] } : t))
         const paid = fresh.find(p => p.type === 'PAYMENT')
         if (paid) {
-          setFlash(paid); chime(); navigator.vibrate?.(200)
+          setFlash(paid); chime('paid'); navigator.vibrate?.(200)
           setTimeout(() => setFlash(f => (f?.id === paid.id ? null : f)), 6000)
-          if (bill) { setBill(null); setShowQr(false) }
         }
       } catch { /* next tick */ }
     }, 2000)
     return () => clearInterval(timer)
-  }, [today, params.id, bill])
+  }, [today, params.id])
 
-  // The live code: a new one every refreshInSeconds while it's on screen.
-  useEffect(() => {
-    if (!showQr) return
-    let stop = false
-    let timer: ReturnType<typeof setTimeout>
-    const next = async () => {
-      try {
-        const q = await apiJson<{ code: string; refreshInSeconds: number; name: string }>(`/api/biz/${params.id}/qr${bill ? `?bill=${bill.id}` : ''}`)
-        if (stop) return
-        setQr(q)
-        timer = setTimeout(next, q.refreshInSeconds * 1000)
-      } catch (e) { setError(errorText(e, 'en')); setShowQr(false) }
-    }
-    next()
-    return () => { stop = true; clearTimeout(timer) }
-  }, [showQr, bill, params.id])
-
-  const makeBill = async () => {
-    const cents = Math.round(parseFloat(billAmount) * 100)
-    if (!cents) return
-    try {
-      const r = await apiJson<{ bill: { id: string; amountCents: number } }>(`/api/biz/${params.id}/bills`, { body: { amountCents: cents } })
-      setBill(r.bill); setBillAmount(''); setShowQr(true)
-    } catch (e) { setError(errorText(e, 'en')) }
-  }
   const answer = async (row: Row, action: 'confirm' | 'decline' | 'suggest' | 'arrived' | 'no_show', suggestedTime?: string) => {
     try { await apiJson(`/api/vendor-app/vendors/${params.id}/bookings/${row.id}`, { body: { action, ...(suggestedTime ? { suggestedTime } : {}) } }); await load() } catch (e) { setError(errorText(e, 'en')) }
   }
-  const suggest = (row: Row) => {
-    const t = window.prompt('Suggest another time (Jamaica time, HH:MM)', row.time ?? '19:00')
-    if (!t || !/^\d{1,2}:\d{2}$/.test(t)) return
-    const day = new Date(row.date).toLocaleDateString('en-CA', { timeZone: 'America/Jamaica' })
-    void answer(row, 'suggest', new Date(`${day}T${t.padStart(5, '0')}:00-05:00`).toISOString())
-  }
-  // Proof of payment: scan / type the code / tap the name. Live from ETA; from the phone's copy with no signal.
+  // Proof of payment: type the code or tap the name. Live from ETA; from the phone's copy with no signal.
   const checkBooking = async (input: { code?: string; bookingId?: string }) => {
     try {
       setCheck(await apiJson<Check>(`/api/biz/${params.id}/bookings/check`, { body: input }))
@@ -131,157 +90,203 @@ export default function TodayScreen({ params }: { params: { id: string } }) {
   }
   const toggleClosed = async () => {
     if (!today) return
-    try { const r = await apiJson<{ closedToday: boolean }>(`/api/biz/${params.id}/closed-today`, { body: { closed: !today.closedToday } }); setToday({ ...today, closedToday: r.closedToday }) } catch (e) { setError(errorText(e, 'en')) }
+    try { const r = await apiJson<{ closedToday: boolean }>(`/api/biz/${params.id}/closed-today`, { body: { closed: !today.closedToday } }); setToday({ ...today, closedToday: r.closedToday }); void reload() } catch (e) { setError(errorText(e, 'en')) }
   }
-  const can = (p: string) => Boolean(biz?.permissions.includes(p))
 
-  if (showQr && qr) {
+  // A role without payments (door staff) only sees what it can do.
+  if (biz && !can('take_payments')) {
     return (
-      <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: flash ? '#0B6E2E' : '#0F0E0C', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, transition: 'background .3s' }}>
-        {flash ? (
-          <div role="status" aria-live="assertive" style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 44, fontWeight: 800 }}>{money(flash.amountCents)} paid</div>
-            <div style={{ fontSize: 20, marginTop: 8 }}>{flash.guest} · {clock(flash.at)}</div>
-          </div>
-        ) : (
-          <>
-            <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 6 }}>{qr.name}</div>
-            {bill && <div style={{ fontSize: 18, marginBottom: 12 }}>Bill {money(bill.amountCents)}</div>}
-            <QRCode value={qr.code} size={280} label={`Pay ${qr.name} with ETA`} />
-            <p style={{ marginTop: 14, opacity: 0.8 }}>Scan with the ETA app to pay</p>
-          </>
-        )}
-        {!locked && (
-          <div style={{ position: 'absolute', bottom: 28, display: 'flex', gap: 10 }}>
-            <button className="btn" onClick={() => { setShowQr(false); setBill(null) }}>Close</button>
-            <button className="btn" onClick={() => setLocked(true)}>Lock on QR</button>
-          </div>
-        )}
-        {locked && <button aria-label="Unlock (hold)" onContextMenu={e => e.preventDefault()} onPointerDown={e => { const t = setTimeout(() => setLocked(false), 3000); e.currentTarget.onpointerup = () => clearTimeout(t) }} style={{ position: 'absolute', bottom: 20, right: 20, opacity: 0.25, background: 'none', border: '1px solid #fff', color: '#fff', borderRadius: 8, padding: '6px 10px' }}>Hold 3 s to unlock</button>}
+      <div className="ui-stack">
+        <PageTitle name={biz.name} />
+        <StateBanner biz={biz} />
+        <Card lift><EmptyState icon="ticket" title="Door mode is in Events" text="Your role can scan tickets at the door. Open the event to start." action={<Button size="md" href={`/biz/${params.id}/events`}>Open events</Button>} /></Card>
+      </div>
+    )
+  }
+  if (!biz || !today) {
+    return (
+      <div className="ui-stack" aria-busy="true">
+        {error ? <p role="alert" className="ui-field-error">{error}</p> : null}
+        <Skeleton h={40} w="60%" /><Skeleton h={180} r={22} /><SkeletonList rows={3} />
       </div>
     )
   }
 
+  const takenCents = today.payments.reduce((n, p) => n + (p.type === 'PAYMENT' ? p.amountCents : -p.amountCents), 0)
+  const paidCount = today.payments.filter(p => p.type === 'PAYMENT').length
+  const rows = [...today.bookings, ...today.reservations]
+  const request = today.requests[0]
+  const live = today.paymentsLive && biz.state === 'LIVE'
+  const guests = rows.reduce((n, r) => n + (r.status !== 'NO_SHOW' ? r.partySize : 0), 0)
+  const hour = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Jamaica' }))
+  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const byHour = Array.from({ length: 14 }, (_, i) => 10 + i).map(h => {
+    const cents = today.payments.filter(p => p.type === 'PAYMENT' && Number(new Date(p.at).toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Jamaica' })) === h).reduce((n, p) => n + p.amountCents, 0)
+    return { label: String(h > 12 ? h - 12 : h), value: cents, text: money(cents), now: h === hour, ghost: h > hour }
+  })
+
   return (
-    <main>
-      <Link href="/biz" style={{ color: 'var(--rum-text)', fontWeight: 600 }}>‹ Businesses</Link>
-      <h1 style={{ fontSize: 26, fontWeight: 800, margin: '8px 0 2px' }}>{biz?.name ?? 'Today'}</h1>
-      {biz && <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 12 }}>{STATE_TEXT[biz.state]}{biz.stateReason ? ` · ${biz.stateReason}` : ''}</p>}
-      {error && <p role="alert" style={{ color: 'var(--error)', marginBottom: 8 }}>{error}</p>}
+    <div className="ui-stack" style={{ gap: 16 }}>
+      {/* Phone header */}
+      <div className="ui-between ui-phone-only">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+          <Link href="/" className="biz-pill" aria-label="Switch to your guest account"><Icon name="shuffle" size={14} />Business · {jmDayLabel(new Date(), { weekday: 'short', day: 'numeric', month: 'short' })}</Link>
+          <span className="ui-trunc" style={{ fontWeight: 700, fontSize: 24 }}>{biz.name}</span>
+        </div>
+        {can('edit_listing') && (
+          <button type="button" className="ui-chip" style={{ height: 44, fontWeight: 700 }} aria-pressed={!today.closedToday} onClick={toggleClosed}>
+            <span style={{ width: 10, height: 10, borderRadius: 5, background: today.closedToday ? 'var(--bad)' : 'var(--ok)' }} />{today.closedToday ? 'Closed today' : 'Open'}
+          </button>
+        )}
+      </div>
 
-      {can('take_payments') && today && (
-        <section className="card" style={{ padding: 16, marginBottom: 16 }}>
-          {today.paymentsLive ? (
-            <>
-              <button className="btn btn-primary" style={{ width: '100%', minHeight: 64, fontSize: 20 }} disabled={biz?.state !== 'LIVE'} onClick={() => setShowQr(true)}>Show QR</button>
-              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                <input style={field} inputMode="decimal" placeholder="Bill amount (US$)" value={billAmount} onChange={e => setBillAmount(e.target.value.replace(/[^0-9.]/g, ''))} />
-                <button className="btn" onClick={makeBill} disabled={!billAmount || biz?.state !== 'LIVE'}>Make a bill</button>
-              </div>
-              {biz?.state !== 'LIVE' && <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginTop: 8 }}>Guests can pay once your business is live.</p>}
-            </>
-          ) : (
-            <button className="btn" style={{ width: '100%', minHeight: 64, opacity: 0.5 }} disabled>Show QR · Coming soon</button>
-          )}
-          {flash && <div role="status" style={{ marginTop: 12, padding: 12, borderRadius: 12, background: '#0B6E2E', color: '#fff', fontWeight: 700 }}>{money(flash.amountCents)} paid · {flash.guest} · {clock(flash.at)}</div>}
-        </section>
+      {/* Web header */}
+      <div className="ui-between ui-wide-only" style={{ alignItems: 'flex-end' }}>
+        <div>
+          <span className="ui-eyebrow">{jmDayLabel(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })} · {jmClock(new Date().toISOString())}</span>
+          <h1 className="ui-display" style={{ marginTop: 4 }}>{greet}{me ? `, ${me.name.split(' ')[0]}` : ''}</h1>
+        </div>
+        <div className="ui-hstack">
+          {can('edit_listing') && <Button variant="outline" size="md" onClick={toggleClosed} icon={<span style={{ width: 10, height: 10, borderRadius: 5, background: today.closedToday ? 'var(--bad)' : 'var(--ok)' }} />}>{today.closedToday ? 'Closed today' : 'Open today'}</Button>}
+          {live && <Button size="md" icon="plus" href={`/biz/${params.id}/bill`}>Make a bill</Button>}
+        </div>
+      </div>
+
+      <StateBanner biz={biz} />
+      {error && <p role="alert" className="ui-field-error">{error}</p>}
+      {flash && (
+        <div role="status" aria-live="assertive" className="ui-banner ok" style={{ fontSize: 17 }}>
+          <Icon name="check" size={20} /><span className="ui-grow"><b>{money(flash.amountCents)} paid</b> · {flash.guest} · {jmClock(flash.at)}</span>
+        </div>
       )}
 
-      {can('edit_listing') && today && (
-        <label className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 16, marginBottom: 16 }}>
-          <span><strong>Closed today</strong><br /><span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>Hides you from Near you now and pauses new bookings until midnight.</span></span>
-          <input type="checkbox" checked={today.closedToday} onChange={toggleClosed} style={{ width: 28, height: 28 }} />
-        </label>
+      {/* Get paid — phone */}
+      <div className="ui-phone-only" style={{ borderRadius: 22, background: 'var(--rum)', padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {live ? (
+          <Link href={`/biz/${params.id}/qr`} style={{ height: 78, borderRadius: 16, background: 'var(--gold)', color: '#000', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 14, padding: '0 18px' }}>
+            <Icon name="qr" size={34} />
+            <span style={{ display: 'flex', flexDirection: 'column' }}><span style={{ fontWeight: 700, fontSize: 22 }}>Get paid</span><span style={{ fontSize: 14, fontWeight: 600 }}>Show your QR. Guest types the amount.</span></span>
+          </Link>
+        ) : (
+          <div style={{ minHeight: 78, borderRadius: 16, background: 'rgba(255,255,255,.14)', color: '#fff', display: 'flex', alignItems: 'center', gap: 14, padding: '12px 18px' }}>
+            <Icon name="qr" size={30} />
+            <span style={{ display: 'flex', flexDirection: 'column' }}><span style={{ fontWeight: 700, fontSize: 19 }}>Payments start soon</span><span style={{ fontSize: 14 }}>{biz.state === 'LIVE' ? 'Bookings and free tickets work now.' : 'Guests can pay once you’re live.'}</span></span>
+          </div>
+        )}
+        <div className="ui-between">
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#FFD1CA', textTransform: 'uppercase', letterSpacing: '.06em' }}>Today</span>
+            <span className="ui-num" style={{ fontSize: 26, color: '#F2F2F7' }}>{money(takenCents)}</span>
+            <span style={{ fontSize: 14, fontWeight: 600, color: '#FFE3DE' }}>{paidCount} {paidCount === 1 ? 'payment' : 'payments'}</span>
+          </span>
+          {live && <Link href={`/biz/${params.id}/bill`} style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', height: 44, padding: '0 16px', borderRadius: 22, border: '1.5px solid #E0796D', color: '#F2F2F7', fontWeight: 600, fontSize: 15 }}>Make a bill</Link>}
+        </div>
+      </div>
+
+      {/* Get paid + numbers — web */}
+      <div className="ui-wide-only biz-today-grid">
+        {live ? (
+          <Link href={`/biz/${params.id}/qr`} className="ui-card link" style={{ gridRow: 'span 2', background: 'var(--gold)', color: '#000', borderRadius: 22, padding: 22, display: 'flex', gap: 20, alignItems: 'center', boxShadow: '0 18px 40px rgba(255,184,0,.35)' }}>
+            <span style={{ background: '#fff', borderRadius: 16, padding: 14, display: 'flex' }}><Icon name="qr" size={96} /></span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span className="ui-eyebrow" style={{ color: '#000' }}>Get paid</span>
+              <b style={{ fontSize: 28, letterSpacing: '-.02em' }}>Show my QR</b>
+              <span style={{ fontSize: 15 }}>Guest scans, pays from their wallet. Lands here in 3 seconds.</span>
+              <span className="ui-hstack" style={{ marginTop: 6 }}><span className="ui-btn dark sm">Full screen <span className="ui-kbd">Q</span></span></span>
+            </span>
+          </Link>
+        ) : (
+          <Card lift style={{ gridRow: 'span 2' }}><EmptyState icon="card" title="Payments start soon" text={biz.state === 'LIVE' ? 'Get paid and Make a bill open when ETA payments go live. Bookings and free tickets work now.' : 'Guests can pay once you’re live.'} /></Card>
+        )}
+        <StatTile lift label="Taken today" value={money(takenCents)} sub={`${paidCount} ${paidCount === 1 ? 'payment' : 'payments'}`} />
+        <StatTile lift label="Guests booked today" value={guests} sub={`${rows.length} ${rows.length === 1 ? 'booking' : 'bookings'}`} />
+        {can('see_money') && payout ? <StatTile lift label="Next payout" value={money(payout.cents)} sub={jmDayLabel(`${payout.day}T12:00:00-05:00`)} /> : <StatTile lift label="Requests" value={today.requests.length} sub="waiting for your answer" />}
+        <StatTile lift label="Tonight" value={today.events.length ? today.events.reduce((n, e) => n + e.sold, 0) : '—'} sub={today.events.length ? `tickets · ${today.events[0].title}` : 'No events tonight'} />
+      </div>
+
+      {/* The request waiting */}
+      {request && can('bookings') && (
+        <Card gold pad className="ui-stack tight" label="Needs your answer">
+          <div className="ui-between"><span className="ui-eyebrow">Needs your answer</span>{leftUntil(request.respondBy) && <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--rum-text)' }}>{leftUntil(request.respondBy)}</span>}</div>
+          <div><div style={{ fontWeight: 600, fontSize: 19 }}>{request.name} · {request.partySize === 1 ? '1 person' : `table for ${request.partySize}`}</div>
+            <div className="ui-sub">{jmDayLabel(request.date, { weekday: 'long' }) === jmDayLabel(new Date(), { weekday: 'long' }) ? 'Tonight' : jmDayLabel(request.date)}, {timeOf(request)}{request.note ? ` · “${request.note}”` : ''}</div></div>
+          <div className="ui-hstack">
+            <Button className="ui-grow" style={{ height: 50 }} kbd="A" onClick={() => answer(request, 'confirm')}>Accept</Button>
+            <Button className="ui-grow" style={{ height: 50 }} variant="outline" onClick={() => setOther(request)}>Other time</Button>
+            <button type="button" className="ui-btn outline" style={{ width: 50, height: 50, padding: 0 }} aria-label="Decline" onClick={() => { if (window.confirm(`Decline ${request.name}’s request?`)) void answer(request, 'decline') }}><Icon name="close" size={18} /></button>
+          </div>
+          {today.requests.length > 1 && <Link href={`/biz/${params.id}/calendar`} className="ui-link" style={{ fontSize: 14 }}>{today.requests.length - 1} more waiting in Calendar</Link>}
+        </Card>
       )}
 
-      {today && today.requests.length > 0 && (
-        <section style={{ marginBottom: 16 }}>
-          <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 8 }}>Waiting for your answer</h2>
-          {today.requests.map(r => (
-            <div key={r.id} className="card" style={{ padding: 14, marginBottom: 8 }}>
-              <div style={{ fontWeight: 700 }}>{r.name} · {r.partySize} {r.partySize === 1 ? 'person' : 'people'}{r.priority ? ' · priority' : ''}</div>
-              <div style={{ fontSize: 13, color: 'var(--label-secondary)' }}>{new Date(r.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Jamaica' })}{r.time ? ` · ${r.time}` : ''}</div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                <button className="btn btn-primary" onClick={() => answer(r, 'confirm')}>Accept</button>
-                <button className="btn" onClick={() => answer(r, 'decline')}>Decline</button>
-                <button className="btn" onClick={() => suggest(r)}>Suggest another time</button>
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {today && (
-        <section style={{ marginBottom: 16 }}>
-          <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 8 }}>Today’s bookings</h2>
+      <div className="biz-today-cols">
+        <div className="ui-stack" style={{ gap: 10 }}>
+          <div className="ui-between" style={{ alignItems: 'baseline' }}><h2 className="ui-t2" style={{ fontWeight: 600 }}>Coming in today</h2><span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink2)' }}>{rows.length} {rows.length === 1 ? 'booking' : 'bookings'}</span></div>
           {can('bookings') && (
-            <form onSubmit={e => { e.preventDefault(); if (codeInput.trim()) void checkBooking({ code: codeInput.trim() }) }} style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-              <input aria-label="Booking code" value={codeInput} onChange={e => setCodeInput(e.target.value.toUpperCase())} placeholder="Booking code (6 letters)" autoCapitalize="characters" style={field} />
-              <button className="btn btn-primary" type="submit">Check</button>
+            <form onSubmit={e => { e.preventDefault(); if (codeInput.trim()) void checkBooking({ code: codeInput.trim() }) }} className="ui-hstack">
+              <Field className="ui-grow" aria-label="Booking code" value={codeInput} onChange={e => setCodeInput(e.target.value.toUpperCase())} placeholder="Check a booking code" autoCapitalize="characters" style={{ height: 46 }} />
+              <Button type="submit" variant="outline" size="md">Check</Button>
             </form>
           )}
           {check && (
-            <div role="status" onClick={() => setCheck(null)} style={{ padding: 18, borderRadius: 14, marginBottom: 10, color: '#fff', fontWeight: 800, fontSize: 22, background: !check.valid ? '#B3261E' : check.dueCents > 0 ? '#B26A00' : '#0B6E2E' }}>
-              {!check.valid ? check.message
-                : check.dueCents > 0 ? `Collect ${money(check.dueCents)} · ${check.name}`
-                : check.status === 'FREE' ? `Booked · ${check.name}` : `PAID · ${money(check.paidCents)} · ${check.name}`}
-              {check.offline && <div style={{ fontSize: 13, fontWeight: 500 }}>No signal: from the list on this phone</div>}
-            </div>
-          )}
-          {[...today.bookings, ...today.reservations].length === 0 && <p style={{ color: 'var(--label-secondary)', fontSize: 14 }}>No bookings today yet.</p>}
-          {[...today.bookings, ...today.reservations].map(r => (
-            <div key={r.id} className="card" style={{ padding: 12, marginBottom: 6 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                <button className="btn-link" style={{ textAlign: 'left', background: 'none', border: 0, padding: 0 }} onClick={() => checkBooking({ bookingId: r.id })}>
-                  <strong>{r.time ?? clock(r.date)}</strong> · {r.name} · {r.partySize}{r.tier && r.tier !== 'VISITOR' ? ` · ${r.tier.toLowerCase()}` : ''}{r.note ? ` · “${r.note}”` : ''}
-                </button>
-                <span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>{r.status === 'COMPLETED' ? 'Here ✓' : r.status === 'NO_SHOW' ? 'No-show' : r.paid ?? r.status.toLowerCase()}</span>
-              </div>
-              {r.status === 'CONFIRMED' && can('bookings') && (
-                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                  <button className="btn btn-primary" onClick={() => answer(r, 'arrived')}>Here</button>
-                  {Date.parse(r.date) <= Date.now() && <button className="btn" onClick={() => answer(r, 'no_show')}>No-show</button>}
-                </div>
-              )}
-            </div>
-          ))}
-        </section>
-      )}
-
-      {today && today.events.length > 0 && (
-        <section style={{ marginBottom: 16 }}>
-          <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 8 }}>Events tonight</h2>
-          {today.events.map(e => (
-            <div key={e.id} className="card" style={{ padding: 12, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <span>
-                <strong>{e.title}</strong> · {clock(e.startAt)}<br />
-                <span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>{e.sold} sold · {e.checkedIn} checked in</span>
+            <button type="button" onClick={() => setCheck(null)} role="status" className={`ui-banner ${!check.valid ? 'bad' : check.dueCents > 0 ? 'gold' : 'ok'}`} style={{ border: 0, fontSize: 19, fontWeight: 800, textAlign: 'left', cursor: 'pointer' }}>
+              <span className="ui-grow">
+                {!check.valid ? check.message : check.dueCents > 0 ? `Collect ${money(check.dueCents)} · ${check.name}` : check.status === 'FREE' ? `Booked · ${check.name}` : `Paid · ${money(check.paidCents)} · ${check.name}`}
+                {check.offline && <span style={{ display: 'block', fontSize: 13, fontWeight: 500 }}>No signal: from the list on this phone</span>}
               </span>
-              {can('door') && <Link className="btn btn-primary" href={`/biz/${params.id}/events/${e.id}/door`}>Door mode</Link>}
-            </div>
+            </button>
+          )}
+          {rows.length === 0 ? (
+            <Card line><EmptyState compact icon="calendar" title="No bookings today yet" text={biz.acceptsReservations ? 'New bookings show here the moment they’re made.' : 'Turn on bookings so guests can ask for a table.'} action={!biz.acceptsReservations && can('edit_listing') ? <Button size="md" href={`/biz/${params.id}/availability`}>Turn on bookings</Button> : undefined} /></Card>
+          ) : (
+            <List line>
+              {rows.map(r => {
+                const st = statusOf(r, money)
+                return (
+                  <ListRow key={r.id} time={timeOf(r)} title={r.name} sub={`${r.partySize === 1 ? '1 person' : `${r.partySize} people`}${r.note ? ` · ${r.note}` : ''}`}
+                    onClick={can('bookings') ? () => checkBooking({ bookingId: r.id }) : undefined}
+                    trail={<>
+                      <StatusTag tone={st.tone}>{st.text}</StatusTag>
+                      {r.status === 'CONFIRMED' && can('bookings') && <span className="ui-wide-only"><Button size="sm" variant="quiet" onClick={() => answer(r, 'arrived')}>Here</Button></span>}
+                    </>} />
+                )
+              })}
+            </List>
+          )}
+          {today.events.map(e => (
+            <Card key={e.id} line pad className="ui-between">
+              <span><b>{e.title}</b> · {jmClock(e.startAt)}<br /><span className="ui-small">{e.sold} sold · {e.checkedIn} checked in</span></span>
+              {can('door') && <Button size="sm" variant="dark" href={`/biz/${params.id}/events/${e.id}/door`}>Door mode</Button>}
+            </Card>
           ))}
-        </section>
-      )}
+          <p className="ui-small">Arrived and no-shows can be marked until midnight.</p>
+        </div>
 
-      {today && can('take_payments') && (
-        <section style={{ marginBottom: 16 }}>
-          <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 8 }}>Today’s payments</h2>
-          {today.payments.length === 0 && <p style={{ color: 'var(--label-secondary)', fontSize: 14 }}>None yet today.</p>}
-          {today.payments.map(p => (
-            <div key={p.id} className="card" style={{ padding: 12, marginBottom: 6, display: 'flex', justifyContent: 'space-between' }}>
-              <span>{clock(p.at)} · {p.guest}{p.staff ? ` · by ${p.staff}` : ''}</span>
-              <strong style={{ color: p.type === 'REFUND' ? 'var(--error)' : 'inherit' }}>{p.type === 'REFUND' ? '−' : ''}{money(p.amountCents)}</strong>
-            </div>
-          ))}
-        </section>
-      )}
+        <div className="ui-stack ui-wide-only" style={{ gap: 14 }}>
+          <Card lift>
+            <CardHeader title="Takings by hour" sub="Dashed = still to come today" />
+            <div style={{ padding: '0 20px 16px' }}><BarChart label="Takings by hour" bars={byHour} height={150} /></div>
+          </Card>
+          <List lift>
+            <CardHeader title={<span className="ui-live">Live payments</span>} action={can('see_money') ? <Link className="ui-link" href={`/biz/${params.id}/money`}>Money</Link> : undefined} />
+            {today.payments.length === 0 && <div style={{ padding: '0 20px 18px' }} className="ui-small">None yet today. They land here within 3 seconds.</div>}
+            {today.payments.slice(0, 6).map(p => (
+              <ListRow key={p.id} lead={<Avatar name={p.guest} size={38} />} title={p.guest} sub={`${jmClock(p.at)}${p.staff ? ` · ${p.staff}` : ''}${p.tipCents ? ` · ${money(p.tipCents)} tip` : ''}`}
+                trail={<b className="ui-num" style={{ color: p.type === 'REFUND' ? 'var(--bad-ink)' : 'var(--ink)' }}>{p.type === 'REFUND' ? `Refund ${money(-p.amountCents)}` : money(p.amountCents)}</b>} />
+            ))}
+          </List>
+        </div>
+      </div>
 
-      <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 20 }}>
-        {can('edit_listing') && <Link className="btn" href={`/biz/${params.id}/listing`}>Listing</Link>}
-        {(can('edit_listing') || can('door')) && <Link className="btn" href={`/biz/${params.id}/events`}>Events</Link>}
-        {can('see_money') && <Link className="btn" href={`/biz/${params.id}/money`}>Money</Link>}
-        {can('owner') && <Link className="btn" href={`/biz/${params.id}/team`}>Team, bank and agreement</Link>}
-      </nav>
-    </main>
+      <Sheet open={!!other} onClose={() => setOther(null)} title="Offer another time" sub={other ? `${other.name} · ${other.partySize} people` : undefined}>
+        {other && <OtherTime row={other} onPick={iso => { void answer(other, 'suggest', iso); setOther(null) }} />}
+      </Sheet>
+    </div>
   )
 }
+
+function PageTitle({ name }: { name: string }) {
+  return <h1 className="ui-t1">{name}</h1>
+}
+
+

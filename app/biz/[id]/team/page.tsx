@@ -1,121 +1,149 @@
 'use client'
 
-// Owners only: the team (add with an ETA email, set roles and a manager's
-// refund limit, remove at once), getting paid (bank details and TRN, after
-// Face ID or passcode plus an email code), the agreement, the licence, and
-// closing the business.
-import { useEffect, useState } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { uploadPhoto } from '@/lib/api-client'
+// Team (redesign "Web · Team"), owners only: everyone who works here with
+// their role and what they took today, what each role can do, inviting
+// someone with their ETA email, and changing a role, a manager's refund
+// limit and money access, or removing someone at once. Bank details, the
+// agreement, the licence and closing moved to Settings.
+import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { errorText } from '@/lib/errors'
-import { apiWith, confirmItsYou } from '@/lib/step-up-client'
-import { apiJson, field, label, type Business } from '../../biz-client'
+import { Avatar, Banner, Button, Card, CardHeader, EmptyState, ErrorBox, Field, List, NoAccess, Segmented, Sheet, SkeletonList, StatusTag, ToggleRow, type Tone } from '@/components/ui'
+import { apiJson, useBiz, useMoney, MoneyField, PageHead } from '../../biz-ui'
 
-interface Member { userId: string; name: string; email: string; role: string; refundLimitCents: number | null; canSeeMoney: boolean }
+interface Member { userId: string; name: string; email: string; role: 'OWNER' | 'MANAGER' | 'STAFF' | 'DOOR'; refundLimitCents: number | null; canSeeMoney: boolean }
+type Role = Member['role']
+const ROLE: Record<Role, { text: string; tone: Tone }> = { OWNER: { text: 'Owner', tone: 'req' }, MANAGER: { text: 'Manager', tone: 'due' }, STAFF: { text: 'Staff', tone: 'here' }, DOOR: { text: 'Door', tone: 'here' } }
+const short = (name: string) => { const p = name.trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0] }
 
-export default function Team({ params }: { params: { id: string } }) {
-  const router = useRouter()
-  const [b, setB] = useState<Business | null>(null)
-  const [staff, setStaff] = useState<Member[]>([])
-  const [agreed, setAgreed] = useState<boolean | null>(null)
+export default function TeamScreen({ params }: { params: { id: string } }) {
+  const { biz, can } = useBiz()
+  const money = useMoney()
+  const welcome = useSearchParams().get('welcome') === '1'
+  const [staff, setStaff] = useState<Member[] | null>(null)
+  const [takings, setTakings] = useState<Record<string, number>>({})
+  const [error, setError] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
-  const [add, setAdd] = useState({ email: '', role: 'STAFF', limit: '' })
-  const [bank, setBank] = useState({ accountName: '', bankName: '', branch: '', accountNumber: '', trn: '', registrationNo: '' })
-  const [typed, setTyped] = useState('')
+  const [invite, setInvite] = useState({ email: '', role: 'STAFF' as Role })
+  const [inviting, setInviting] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [edit, setEdit] = useState<Member | null>(null)
 
-  const load = async () => {
-    const [x, s, a] = await Promise.all([
-      apiJson<{ business: Business }>(`/api/biz/${params.id}`),
-      apiJson<{ staff: Member[] }>(`/api/biz/${params.id}/staff`),
-      apiJson<{ accepted: boolean }>(`/api/vendor-agreement/accept?vendorId=${params.id}`),
-    ])
-    setB(x.business); setStaff(s.staff); setAgreed(a.accepted)
+  const load = useCallback(async () => {
+    setError(null)
+    const s = await apiJson<{ staff: Member[] }>(`/api/biz/${params.id}/staff`)
+    setStaff(s.staff)
+    apiJson<{ payments: Array<{ type: string; amountCents: number; staff: string | null }> }>(`/api/biz/${params.id}/today`).then(t => {
+      const by: Record<string, number> = {}
+      for (const p of t.payments) if (p.type === 'PAYMENT' && p.staff) by[p.staff] = (by[p.staff] ?? 0) + p.amountCents
+      setTakings(by)
+    }).catch(() => {})
+  }, [params.id])
+  useEffect(() => { if (biz && can('owner')) load().catch(e => setError(errorText(e, 'en'))) }, [biz, can, load])
+
+  if (!biz) return null
+  if (!can('owner')) return <NoAccess />
+
+  const add = async () => {
+    setBusy(true); setMsg(null)
+    try { await apiJson(`/api/biz/${params.id}/staff`, { body: { email: invite.email.trim(), role: invite.role } }); setMsg(`Added. ${invite.email} can use ${biz.name} now; we emailed them.`); setInvite({ email: '', role: 'STAFF' }); setInviting(false); await load() }
+    catch (e) { setMsg(errorText(e, 'en')) } finally { setBusy(false) }
   }
-  useEffect(() => { load().catch(e => setMsg(errorText(e, 'en'))) }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const act = (fn: () => Promise<unknown>) => async () => { setMsg(null); try { await fn(); await load() } catch (e) { setMsg(errorText(e, 'en')) } }
 
-  const addMember = act(async () => {
-    await apiJson(`/api/biz/${params.id}/staff`, { body: { email: add.email, role: add.role, ...(add.role === 'MANAGER' ? { refundLimitCents: Math.round(Number(add.limit || 0) * 100) } : {}) } })
-    setAdd({ email: '', role: 'STAFF', limit: '' })
-  })
-  const remove = (m: Member) => act(async () => { if (window.confirm(`Remove ${m.name}? Their access stops now.`)) await apiJson(`/api/biz/${params.id}/staff`, { method: 'DELETE', body: { userId: m.userId } }) })
-  const saveBank = act(async () => {
-    const headers = await confirmItsYou('bank_details')
-    if (!headers) return
-    await apiJson('/api/auth/step-up/options', { body: { purpose: 'bank_details', preferEmail: true } })
-    const emailCode = window.prompt('We emailed you a 6-digit code. Enter it to save your bank details.')
-    if (!emailCode) return
-    const r = await apiWith<{ payoutHoldUntil: string | null }>(`/api/biz/${params.id}/bank`, headers, { method: 'PUT', body: { ...bank, emailCode: emailCode.trim(), branch: bank.branch || undefined, registrationNo: bank.registrationNo || undefined } })
-    setMsg(r.payoutHoldUntil ? `Saved. Your next payout waits until ${new Date(r.payoutHoldUntil).toLocaleDateString()} to keep it safe.` : 'Saved.')
-  })
-  const accept = act(async () => { await apiJson('/api/vendor-agreement/accept', { body: { vendorId: params.id, typedName: typed } }) })
-  const licence = act(async () => {
-    const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*,application/pdf'
-    const file = await new Promise<File | null>(res => { input.onchange = () => res(input.files?.[0] ?? null); input.click() })
-    if (file) await apiJson(`/api/biz/${params.id}/licence`, { method: 'PUT', body: { url: await uploadPhoto(file, 'licences') } })
-  })
-  const close = (mode: 'pause' | 'reopen' | 'remove') => act(async () => {
-    const q = { pause: 'Close for a while? You’ll be hidden and take no new bookings; existing ones stay.', reopen: 'Reopen your business?', remove: 'Leave ETA for good? Future bookings and tickets are refunded in full. This can’t be undone.' }[mode]
-    if (!window.confirm(q)) return
-    await apiJson(`/api/biz/${params.id}/close`, { body: { mode } })
-    if (mode === 'remove') router.replace('/biz')
-  })
+  const inviteForm = (
+    <div className="ui-stack">
+      <Field label="Their ETA email" type="email" autoComplete="off" value={invite.email} onChange={e => setInvite({ ...invite, email: e.target.value })} placeholder="name@example.com" />
+      <Segmented label="Role" value={invite.role} onChange={role => setInvite({ ...invite, role })} options={[{ value: 'MANAGER', label: 'Manager' }, { value: 'STAFF', label: 'Staff' }, { value: 'DOOR', label: 'Door' }]} />
+      <Button loading={busy} disabled={!/\S+@\S+\.\S+/.test(invite.email)} onClick={() => void add()}>Add to the team</Button>
+      <span className="ui-small">They join with their own ETA account. No account yet? Ask them to sign up first.</span>
+      {msg && <p role="status" className="ui-sub">{msg}</p>}
+    </div>
+  )
 
-  if (!b) return <main>{msg ?? 'Loading…'}</main>
   return (
-    <main>
-      <Link href={`/biz/${params.id}`} style={{ color: 'var(--rum-text)', fontWeight: 600 }}>‹ Today</Link>
-      <h1 style={{ fontSize: 26, fontWeight: 800, margin: '8px 0 12px' }}>Team and getting paid</h1>
-      {msg && <p role="status" className="card" style={{ padding: 12, marginBottom: 12 }}>{msg}</p>}
-
-      <h2 style={{ fontSize: 17, fontWeight: 700 }}>Team</h2>
-      {staff.map(m => (
-        <div key={m.userId} className="card" style={{ padding: 12, margin: '6px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span><strong>{m.name}</strong> · {m.role.toLowerCase()}{m.role === 'MANAGER' ? ` · refunds up to US$${((m.refundLimitCents ?? 0) / 100).toFixed(0)}${m.canSeeMoney ? ' · sees money' : ''}` : ''}<br /><span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>{m.email}</span></span>
-          <button className="chip" onClick={remove(m)}>Remove</button>
+    <div className="ui-stack" style={{ gap: 18 }}>
+      <PageHead back={`/biz/${params.id}/menu`} eyebrow="Team" title={staff ? `${staff.length} ${staff.length === 1 ? 'person runs' : 'people run'} ${biz.name}` : 'Team'}
+        actions={<Button icon="plus" onClick={() => setInviting(true)}>Invite someone</Button>} />
+      {welcome && <Banner tone="ok" icon="check">You’ve applied. While ETA checks your business, add your team and <a className="ui-link" href={`/biz/${params.id}/listing`}>finish your page</a>.</Banner>}
+      {error && <ErrorBox text={error} onRetry={() => load().catch(e => setError(errorText(e, 'en')))} />}
+      {!staff && !error && <SkeletonList rows={3} />}
+      {staff && (
+        <div className="biz-team-grid">
+          {staff.map(m => {
+            const took = takings[short(m.name)]
+            return (
+              <Card key={m.userId} lift pad className="ui-stack" style={{ gap: 6 }}>
+                <Avatar name={m.name} size={48} />
+                <b className="ui-t3">{m.name}</b>
+                <span className="ui-small ui-trunc">{m.role === 'DOOR' ? 'Door mode at events' : took ? `${money(took)} taken today` : m.email}</span>
+                <div className="ui-between" style={{ marginTop: 6 }}>
+                  <StatusTag tone={ROLE[m.role].tone}>{ROLE[m.role].text}</StatusTag>
+                  <Button size="sm" variant="outline" onClick={() => setEdit({ ...m })}>Edit</Button>
+                </div>
+              </Card>
+            )
+          })}
         </div>
-      ))}
-      <div className="card" style={{ padding: 12, marginTop: 8 }}>
-        <input style={field} type="email" placeholder="Their ETA email" value={add.email} onChange={e => setAdd({ ...add, email: e.target.value })} />
-        <div style={{ display: 'flex', gap: 6, margin: '8px 0' }}>{['OWNER', 'MANAGER', 'STAFF', 'DOOR'].map(r => <button key={r} className={`chip ${add.role === r ? 'active' : ''}`} onClick={() => setAdd({ ...add, role: r })}>{r.toLowerCase()}</button>)}</div>
-        {add.role === 'MANAGER' && <input style={field} inputMode="decimal" placeholder="Refund limit (US$)" value={add.limit} onChange={e => setAdd({ ...add, limit: e.target.value })} />}
-        <button className="btn btn-primary" style={{ marginTop: 8 }} disabled={!add.email} onClick={addMember}>Add to team</button>
-      </div>
-
-      <h2 style={{ fontSize: 17, fontWeight: 700, marginTop: 24 }}>Getting paid</h2>
-      {b.bank && <p style={{ fontSize: 14, margin: '6px 0' }}>{b.bank.bank} · {b.bank.name} · account ending {b.bank.last4}</p>}
-      <label style={label}>Account name (business or owner)</label><input style={field} value={bank.accountName} onChange={e => setBank({ ...bank, accountName: e.target.value })} />
-      <label style={label}>Bank</label><input style={field} value={bank.bankName} onChange={e => setBank({ ...bank, bankName: e.target.value })} />
-      <label style={label}>Branch</label><input style={field} value={bank.branch} onChange={e => setBank({ ...bank, branch: e.target.value })} />
-      <label style={label}>Account number</label><input style={field} inputMode="numeric" value={bank.accountNumber} onChange={e => setBank({ ...bank, accountNumber: e.target.value })} />
-      <label style={label}>TRN</label><input style={field} inputMode="numeric" value={bank.trn} onChange={e => setBank({ ...bank, trn: e.target.value })} />
-      <label style={label}>Business registration number (if you have one)</label><input style={field} value={bank.registrationNo} onChange={e => setBank({ ...bank, registrationNo: e.target.value })} />
-      <button className="btn btn-primary" style={{ marginTop: 12 }} disabled={!bank.accountName || !bank.bankName || !bank.accountNumber || !bank.trn} onClick={saveBank}>{b.bank ? 'Change bank details' : 'Save bank details'}</button>
-
-      <h2 style={{ fontSize: 17, fontWeight: 700, marginTop: 24 }}>Vendor agreement</h2>
-      {agreed ? <p style={{ fontSize: 14 }}>Accepted.</p> : (
-        <>
-          <p style={{ fontSize: 14, color: 'var(--label-secondary)', margin: '6px 0' }}>ETA keeps 5% of each payment (0% for transport). Money is paid out every Monday after 7 days. You can refund for 30 days. <Link href="/vendor-agreement">Read it all</Link></p>
-          <input style={field} placeholder="Type your full name to accept" value={typed} onChange={e => setTyped(e.target.value)} />
-          <button className="btn btn-primary" style={{ marginTop: 8 }} disabled={typed.trim().length < 2} onClick={accept}>I accept</button>
-        </>
       )}
-
-      {(b.category === 'TRANSPORT' || b.labels.includes('tour')) && (
-        <>
-          <h2 style={{ fontSize: 17, fontWeight: 700, marginTop: 24 }}>Licence</h2>
-          <p style={{ fontSize: 14, color: 'var(--label-secondary)', margin: '6px 0' }}>Drivers and tour operators: your JUTA or TPDCo licence, checked by ETA before approval.</p>
-          <button className="btn" onClick={licence}>Upload licence</button>
-        </>
-      )}
-
-      <h2 style={{ fontSize: 17, fontWeight: 700, marginTop: 24 }}>Closing</h2>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-        {b.state === 'LIVE' && <button className="btn" onClick={close('pause')}>Closed for a while</button>}
-        {b.state === 'PAUSED' && <button className="btn" onClick={close('reopen')}>Reopen</button>}
-        <button className="btn" style={{ color: 'var(--error)' }} onClick={close('remove')}>Leave ETA</button>
+      <div className="biz-cols c-2-1">
+        <Card lift>
+          <div style={{ padding: '16px 20px' }}><b className="ui-t3">What each role can do</b></div>
+          <table className="biz-table">
+            <thead><tr><th>Job</th><th>Owner</th><th>Manager</th><th>Staff</th><th>Door</th></tr></thead>
+            <tbody>
+              <tr><td>Get paid, make a bill</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+              <tr><td>Answer bookings</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+              <tr><td>Door mode</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td>Edit listing, deals, events</td><td>✓</td><td>✓</td><td>—</td><td>—</td></tr>
+              <tr><td>Refunds</td><td>✓</td><td>Up to their limit</td><td>—</td><td>—</td></tr>
+              <tr><td>Money and payouts</td><td>✓</td><td>If allowed</td><td>—</td><td>—</td></tr>
+              <tr><td>Team, bank, close business</td><td>✓</td><td>—</td><td>—</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </Card>
+        <Card lift pad className="ui-wide-only">
+          <CardHeader title="Invite by email" />
+          {inviteForm}
+        </Card>
       </div>
-    </main>
+      {staff?.length === 1 && <EmptyState compact icon="users" title="Just you so far" text="Add the people who take payments, answer bookings or work the door." />}
+
+      <Sheet open={inviting} onClose={() => setInviting(false)} title="Invite someone">{inviteForm}</Sheet>
+      <EditMember vendorId={params.id} m={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); void load() }} />
+    </div>
+  )
+}
+
+function EditMember({ vendorId, m, onClose, onDone }: { vendorId: string; m: Member | null; onClose: () => void; onDone: () => void }) {
+  const [d, setD] = useState<Member | null>(m)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { setD(m); setError(null) }, [m])
+  if (!m || !d) return null
+  const save = async () => {
+    setBusy(true); setError(null)
+    try { await apiJson(`/api/biz/${vendorId}/staff`, { method: 'PATCH', body: { userId: m.userId, role: d.role, ...(d.role === 'MANAGER' ? { refundLimitCents: d.refundLimitCents ?? 0, canSeeMoney: d.canSeeMoney } : {}) } }); onDone() }
+    catch (e) { setError(errorText(e, 'en')) } finally { setBusy(false) }
+  }
+  const remove = async () => {
+    if (!window.confirm(`Remove ${m.name}? Their access stops now.`)) return
+    setBusy(true); setError(null)
+    try { await apiJson(`/api/biz/${vendorId}/staff`, { method: 'DELETE', body: { userId: m.userId } }); onDone() }
+    catch (e) { setError(errorText(e, 'en')) } finally { setBusy(false) }
+  }
+  return (
+    <Sheet open onClose={onClose} title={m.name} sub={m.email}
+      footer={<div className="ui-hstack"><Button className="ui-grow" loading={busy} onClick={() => void save()}>Save</Button><Button variant="danger" onClick={() => void remove()}>Remove</Button></div>}>
+      <div className="ui-stack">
+        <Segmented label="Role" value={d.role} onChange={role => setD({ ...d, role })} options={[{ value: 'OWNER', label: 'Owner' }, { value: 'MANAGER', label: 'Manager' }, { value: 'STAFF', label: 'Staff' }, { value: 'DOOR', label: 'Door' }]} />
+        {d.role === 'MANAGER' && (
+          <>
+            <MoneyField label="Refunds up to" usd={d.refundLimitCents != null ? d.refundLimitCents / 100 : null} onUsd={usd => setD({ ...d, refundLimitCents: Math.round((usd ?? 0) * 100) })} hint="Per refund. Owners can refund any amount." />
+            <List line><ToggleRow title="Can see money" sub="Money, payouts and statements" checked={d.canSeeMoney} onChange={canSeeMoney => setD({ ...d, canSeeMoney })} /></List>
+          </>
+        )}
+        {error && <p role="alert" className="ui-field-error">{error}</p>}
+      </div>
+    </Sheet>
   )
 }

@@ -12,7 +12,7 @@ import type { DoorList, DoorRow } from '@/lib/door-offline'
 
 export type ScanResult =
   | { ok: true; status: 'VALID' | 'WELCOME_BACK' | 'OUT'; ticketId: string; holder: string; type: string; table: string | null; verified18: boolean; photoUrl: string | null }
-  | { ok: false; status: 'ALREADY_USED'; at: string; holder: string; ticketId: string }
+  | { ok: false; status: 'ALREADY_USED'; at: string; holder: string; ticketId: string; by?: string | null }
   | { ok: false; status: 'WRONG_EVENT' | 'NOT_VALID'; reason: string }
 
 export interface ScanOpts { deviceId?: string; direction?: 'IN' | 'OUT'; staffId?: string | null }
@@ -76,7 +76,10 @@ async function admit(ticket: Loaded, scannedAt: Date, direction: 'IN' | 'OUT'): 
   const good = async (status: 'VALID' | 'WELCOME_BACK' | 'OUT'): Promise<ScanResult> => ({ ok: true, status, ticketId: ticket.id, holder, type, table: await tableName(ticket.userId, ticket.eventId), verified18, photoUrl: verified18 ? ticket.user!.idPhotoUrl : null })
   const used = async (): Promise<ScanResult> => {
     const now = await prisma.ticket.findUnique({ where: { id: ticket.id }, select: { usedAt: true } })
-    return { ok: false, status: 'ALREADY_USED', at: at(now?.usedAt ?? scannedAt), holder, ticketId: ticket.id }
+    // Who let them in first (Door mode's Don't let in names them).
+    const first = await prisma.doorScan.findFirst({ where: { ticketId: ticket.id, result: { in: ['VALID', 'WELCOME_BACK'] }, staffId: { not: null } }, orderBy: { scannedAt: 'asc' }, select: { staffId: true } })
+    const staff = first?.staffId ? await prisma.user.findUnique({ where: { id: first.staffId }, select: { name: true } }) : null
+    return { ok: false, status: 'ALREADY_USED', at: at(now?.usedAt ?? scannedAt), holder, ticketId: ticket.id, by: staff ? shortHolder(staff.name) : null }
   }
   if (direction === 'OUT') {
     if (!ticket.event.reentry) return { ok: false, status: 'NOT_VALID', reason: 'No re-entry at this event' }

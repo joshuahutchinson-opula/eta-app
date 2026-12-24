@@ -48,7 +48,7 @@ export function bizSections(b: BizNavBusiness): Array<{ key: BizSection; label: 
     { key: 'events', label: 'Events', href: `${base}/events`, show: (b.hasEvents ?? true) && (has(b, 'edit_listing') || has(b, 'door')) },
     { key: 'listing', label: 'Listing', href: `${base}/listing`, show: has(b, 'edit_listing') },
     { key: 'deals', label: 'Deals and rewards', href: `${base}/deals`, show: has(b, 'edit_listing') },
-    { key: 'money', label: 'Money', href: `${base}/money`, show: has(b, 'see_money') || has(b, 'take_payments') },
+    { key: 'money', label: 'Money', href: `${base}/money`, show: has(b, 'see_money') },
     { key: 'team', label: 'Team', href: `${base}/team`, show: has(b, 'owner') },
     { key: 'settings', label: 'Settings', href: `${base}/settings`, show: true },
   ]
@@ -100,7 +100,7 @@ export function BizTabBar({ business, active, badges = {} }: { business: BizNavB
     { key: 'today', label: 'Today', href: base, show: true },
     { key: 'calendar', label: 'Calendar', href: `${base}/calendar`, show: has(business, 'bookings') },
     { key: 'listing', label: 'Listing', href: `${base}/listing`, show: has(business, 'edit_listing') },
-    { key: 'money', label: 'Money', href: `${base}/money`, show: has(business, 'see_money') || has(business, 'take_payments') },
+    { key: 'money', label: 'Money', href: `${base}/money`, show: has(business, 'see_money') },
     { key: 'menu', label: 'Menu', href: `${base}/menu`, show: true },
   ]
   const shown = tabs.filter(t => t.show)

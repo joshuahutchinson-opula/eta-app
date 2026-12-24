@@ -1,71 +1,281 @@
 'use client'
 
-// Joining ETA, step 1: apply (about 10 minutes from a phone). The owner's ID,
-// bank details and the agreement follow on the business's Team screen.
-import { useState } from 'react'
+// Joining ETA (Spec 7, redesign "Join 1–5", "In review" and "Web · Join"):
+// five short steps — what you do, where you are, about you, photos, get
+// ready to be paid — saved on this device as you go, then In review. On the
+// web the steps sit on the left and a preview of the guest card on the
+// right. The application itself needs a pin, a phone, hours and one photo
+// (the apply API); the money to-dos can wait until after.
+import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { uploadPhoto } from '@/lib/api-client'
 import { errorText } from '@/lib/errors'
-import { apiJson, field, label } from '../biz-client'
+import Icon from '@/lib/icons'
+import { Button, Chip, Chips, Field, IconButton, List, ListRow, Segmented, Select, Steps, StatusTag, useMe } from '@/components/ui'
+import { apiJson } from '../biz-client'
 
 const TOWNS = ['NEGRIL', 'MONTEGO_BAY', 'OCHO_RIOS', 'KINGSTON', 'PORT_ANTONIO', 'TREASURE_BEACH', 'RUNAWAY_BAY', 'FALMOUTH', 'SAVANNA_LA_MAR', 'LUCEA', 'BLACK_RIVER', 'MANDEVILLE', 'ST_ANNS_BAY', 'DISCOVERY_BAY', 'PORT_MARIA', 'ORACABESSA', 'MAY_PEN', 'SPANISH_TOWN', 'PORT_ROYAL', 'MORANT_BAY']
-const CATS: Array<[string, string]> = [['FOOD', 'Food'], ['DRINKS', 'Drinks / bar'], ['ACTIVITY', 'Activity or tour'], ['TRANSPORT', 'Driver / transport'], ['WELLNESS', 'Wellness'], ['BEACH', 'Beach'], ['ACCOMMODATION', 'Hotel / villa'], ['OTHER', 'Other']]
+const townText = (t: string) => t.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace('St Anns', 'St Ann’s')
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+const TILES = [
+  { key: 'VENDOR', title: 'Food, drink, shop, tour or ride', sub: 'Guests pay you with ETA and book you', icon: 'food' },
+  { key: 'PROMOTER', title: 'Parties and events', sub: 'Sell tickets, run the door', icon: 'party' },
+  { key: 'PARTNER', title: 'Hotel, villa or guesthouse', sub: 'Welcome your guests with ETA', icon: 'moon' },
+] as const
+// What fits you: the label guests filter by, and the kind of business it means.
+const FITS: Array<{ key: string; text: string; label: string; category: string }> = [
+  { key: 'street_food', text: 'Street food', label: 'street_food', category: 'FOOD' },
+  { key: 'sit_down', text: 'Sit-down', label: 'sit_down', category: 'FOOD' },
+  { key: 'bar', text: 'Bar', label: 'rum_bar', category: 'DRINKS' },
+  { key: 'nightlife', text: 'Nightlife', label: 'nightlife', category: 'DRINKS' },
+  { key: 'beach', text: 'Beach', label: 'beach_bar', category: 'BEACH' },
+  { key: 'activity', text: 'Activity', label: 'activity', category: 'ACTIVITY' },
+  { key: 'tour', text: 'Tour', label: 'tour', category: 'ACTIVITY' },
+  { key: 'craft', text: 'Craft', label: 'craft', category: 'OTHER' },
+  { key: 'wellness', text: 'Wellness', label: 'wellness', category: 'WELLNESS' },
+  { key: 'ride', text: 'Ride', label: 'tour', category: 'TRANSPORT' },
+]
+const STEP_TITLE = ['What you do', 'Where you are', 'About you', 'Photos', 'Get ready to be paid']
+const DRAFT_KEY = 'eta_biz_join'
 
-export default function Apply() {
+interface Draft {
+  step: number; types: string[]; city: string; neighborhood: string; pin: { lat: number; lng: number } | null
+  name: string; fits: string[]; hoursMode: 'every' | 'weekdays' | 'custom'; days: string[]; open: string; close: string; phone: string
+  photos: string[]; broughtBy: string
+}
+const blank: Draft = { step: 0, types: ['VENDOR'], city: 'NEGRIL', neighborhood: '', pin: null, name: '', fits: [], hoursMode: 'every', days: [...DAYS], open: '11:00', close: '23:00', phone: '', photos: [], broughtBy: '' }
+const ampm = (t: string) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}` }
+
+export default function Join() {
   const router = useRouter()
-  const [f, setF] = useState({ name: '', category: 'FOOD', city: 'NEGRIL', neighborhood: '', phone: '', open: '09:00', close: '21:00', broughtBy: '' })
-  const [types, setTypes] = useState<string[]>(['VENDOR'])
-  const [days, setDays] = useState<string[]>([...DAYS])
-  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null)
-  const [photo, setPhoto] = useState<string | null>(null)
+  const { me, ready } = useMe()
+  const [d, setD] = useState<Draft>(blank)
+  const [loaded, setLoaded] = useState(false)
+  const [done, setDone] = useState<{ id: string; name: string } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState<string | null>(null)
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
+  const [locating, setLocating] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const file = useRef<HTMLInputElement>(null)
 
-  const locate = () => navigator.geolocation.getCurrentPosition(p => setPin({ lat: p.coords.latitude, lng: p.coords.longitude }), () => setMsg('Allow location, standing at your business, to drop the pin.'), { enableHighAccuracy: true })
-  const submit = async () => {
-    setMsg(null)
-    if (!pin) return setMsg('Drop the map pin at your business first.')
-    if (!photo) return setMsg('Add one photo.')
-    setBusy(true)
+  // Saved on this device as you go.
+  useEffect(() => { try { const s = localStorage.getItem(DRAFT_KEY); if (s) setD({ ...blank, ...JSON.parse(s) }) } catch { /* none */ } setLoaded(true) }, [])
+  useEffect(() => { if (loaded && !done) try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)) } catch { /* full */ } }, [d, loaded, done])
+
+  const set = (p: Partial<Draft>) => setD(x => ({ ...x, ...p }))
+  const go = (step: number) => { setError(null); set({ step }); window.scrollTo({ top: 0 }) }
+  const ok = [
+    d.types.length > 0,
+    !!d.pin && d.neighborhood.trim().length >= 2,
+    d.name.trim().length >= 2 && d.fits.length > 0 && d.phone.replace(/\D/g, '').length >= 7 && d.days.length > 0,
+    d.photos.length > 0,
+    true,
+  ]
+  const why = ['Pick what you do.', 'Drop the pin at your business and add your area.', 'Add your name, what fits you, your hours and a phone number.', 'Add one photo to apply.', '']
+
+  const locate = () => {
+    setLocating(true); setError(null)
+    navigator.geolocation.getCurrentPosition(
+      p => { setLocating(false); set({ pin: { lat: p.coords.latitude, lng: p.coords.longitude } }) },
+      () => { setLocating(false); setError('Allow location, standing at your business, to drop the pin.') },
+      { enableHighAccuracy: true, timeout: 15000 },
+    )
+  }
+  const addPhotos = async (files: FileList | null) => {
+    if (!files?.length) return
+    setUploading(true); setError(null)
+    try { const urls: string[] = []; for (const f of Array.from(files).slice(0, 12)) urls.push(await uploadPhoto(f, 'vendors')); set({ photos: [...d.photos, ...urls] }) }
+    catch (e) { setError(errorText(e, 'en')) } finally { setUploading(false); if (file.current) file.current.value = '' }
+  }
+  const hours = () => {
+    const open = d.hoursMode === 'every' ? [...DAYS] : d.hoursMode === 'weekdays' ? ['mon', 'tue', 'wed', 'thu', 'fri'] : d.days
+    return Object.fromEntries(DAYS.map(x => [x, open.includes(x) ? [[d.open, d.close]] : []]))
+  }
+  const category = () => (d.types.length === 1 && d.types[0] === 'PARTNER' ? 'ACCOMMODATION' : FITS.find(f => d.fits.includes(f.key))?.category ?? (d.types.includes('PROMOTER') ? 'DRINKS' : 'OTHER'))
+
+  const send = async () => {
+    if (!me) { router.push(`/login?mode=signup&next=${encodeURIComponent('/biz/apply')}`); return }
+    const missing = ok.findIndex(x => !x)
+    if (missing >= 0) { go(missing); setError(why[missing]); return }
+    setBusy(true); setError(null)
     try {
-      const hours = Object.fromEntries(days.map(d => [d, [[f.open, f.close]]]))
-      const r = await apiJson<{ business: { id: string } }>('/api/biz/apply', { body: { name: f.name, types, category: f.category, city: f.city, neighborhood: f.neighborhood, lat: pin.lat, lng: pin.lng, phone: f.phone, hours, photo, ...(f.broughtBy ? { broughtBy: f.broughtBy } : {}) } })
-      router.replace(`/biz/${r.business.id}/team?welcome=1`)
-    } catch (e) { setMsg(errorText(e, 'en')) } finally { setBusy(false) }
+      const r = await apiJson<{ business: { id: string; name: string } }>('/api/biz/apply', { body: {
+        name: d.name.trim(), types: d.types, category: category(), city: d.city, neighborhood: d.neighborhood.trim(), lat: d.pin!.lat, lng: d.pin!.lng,
+        phone: d.phone.trim(), hours: hours(), photo: d.photos[0], ...(d.broughtBy.trim() ? { broughtBy: d.broughtBy.trim() } : {}),
+      } })
+      // The rest of what they gave goes on the page straight away.
+      const labels = Array.from(new Set(FITS.filter(f => d.fits.includes(f.key)).map(f => f.label)))
+      await apiJson(`/api/biz/${r.business.id}`, { method: 'PATCH', body: { labels, ...(d.photos.length > 1 ? { images: d.photos.slice(0, 30) } : {}) } }).catch(() => {})
+      try { localStorage.removeItem(DRAFT_KEY) } catch { /* none */ }
+      setDone({ id: r.business.id, name: r.business.name })
+    } catch (e) { setError(errorText(e, 'en')) } finally { setBusy(false) }
   }
 
-  return (
-    <main>
-      <h1 style={{ fontSize: 26, fontWeight: 800 }}>Put your business on ETA</h1>
-      <p style={{ color: 'var(--label-secondary)', margin: '4px 0 8px' }}>ETA checks every business by call or visit and answers within 7 days.</p>
-      <label style={label}>Business name</label><input style={field} value={f.name} onChange={set('name')} />
-      <label style={label}>What you do</label>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {[['VENDOR', 'Food, drink, shop, tour or ride'], ['PROMOTER', 'Parties and events'], ['PARTNER', 'Hotel, villa or guesthouse']].map(([k, l]) => (
-          <button key={k} className={`chip ${types.includes(k) ? 'active' : ''}`} aria-pressed={types.includes(k)} onClick={() => setTypes(t => t.includes(k) ? t.filter(x => x !== k) : [...t, k])}>{l}</button>
+  if (done) return <InReview id={done.id} name={done.name} />
+
+  const step = d.step
+  const next = () => (step === 4 ? void send() : ok[step] ? go(step + 1) : setError(why[step]))
+  const body = [
+    // 1 · What you do
+    <div key="1" className="ui-stack" style={{ gap: 14 }}>
+      <p className="ui-eyebrow">Put your business on ETA</p>
+      <h1 className="ui-t1 biz-h1">What does your business do?</h1>
+      <p className="ui-sub">Pick all that fit. You can change this later.</p>
+      <div className="ui-stack" style={{ gap: 10 }}>
+        {TILES.map(t => {
+          const on = d.types.includes(t.key)
+          return (
+            <button key={t.key} type="button" className="biz-tile" aria-pressed={on} onClick={() => set({ types: on ? d.types.filter(x => x !== t.key) : [...d.types, t.key] })}>
+              <span className="biz-tile-ic"><Icon name={t.icon} size={22} /></span>
+              <span className="ui-grow"><b>{t.title}</b><span className="ui-small">{t.sub}</span></span>
+              <span className="biz-tile-check">{on && <Icon name="check" size={16} />}</span>
+            </button>
+          )
+        })}
+      </div>
+      <p className="ui-small">About 5 minutes. ETA checks every business by call or visit.</p>
+    </div>,
+    // 2 · Where you are
+    <div key="2" className="ui-stack" style={{ gap: 14 }}>
+      <h1 className="ui-t1 biz-h1">Where can guests find you?</h1>
+      <p className="ui-sub">Stand at your business and tap the button. We’ll drop the pin for you.</p>
+      <div className="biz-pinmap" aria-hidden={!d.pin}>
+        <span className="biz-pin" data-on={!!d.pin || undefined}><Icon name="mapPin" size={28} /></span>
+        <span className="ui-tag dark biz-pin-tag">{d.pin ? `Pinned · ${d.pin.lat.toFixed(4)}, ${d.pin.lng.toFixed(4)}` : 'No pin yet'}</span>
+      </div>
+      <Button variant={d.pin ? 'quiet' : 'main'} icon="navigate" loading={locating} onClick={locate}>{d.pin ? 'Drop the pin again' : 'I’m at my business now'}</Button>
+      <span className="ui-field-label">Town</span>
+      <Chips label="Town">
+        {TOWNS.slice(0, 3).map(t => <Chip key={t} on={d.city === t} onClick={() => set({ city: t })}>{townText(t)}</Chip>)}
+        {!TOWNS.slice(0, 3).includes(d.city) && <Chip on>{townText(d.city)}</Chip>}
+      </Chips>
+      <Select label="More towns" value={d.city} onChange={e => set({ city: e.target.value })}>{TOWNS.map(t => <option key={t} value={t}>{townText(t)}</option>)}</Select>
+      <Field label="Area" placeholder="West End" value={d.neighborhood} maxLength={80} onChange={e => set({ neighborhood: e.target.value })} />
+    </div>,
+    // 3 · About you
+    <div key="3" className="ui-stack" style={{ gap: 14 }}>
+      <h1 className="ui-t1 biz-h1">Tell guests about you</h1>
+      <p className="ui-sub">Guests see this on your page. Keep it short.</p>
+      <Field label="Business name" value={d.name} maxLength={80} onChange={e => set({ name: e.target.value })} />
+      <span className="ui-field-label">What fits you? Pick as many as you like</span>
+      <Chips label="What fits you">{FITS.map(f => { const on = d.fits.includes(f.key); return <Chip key={f.key} on={on} onClick={() => set({ fits: on ? d.fits.filter(x => x !== f.key) : [...d.fits, f.key] })}>{f.text}</Chip> })}</Chips>
+      <span className="ui-small">These help ETA suggest you at the right time.</span>
+      <span className="ui-field-label">Opening hours</span>
+      <Segmented label="Opening hours" value={d.hoursMode} onChange={hoursMode => set({ hoursMode })} options={[{ value: 'every', label: 'Every day' }, { value: 'weekdays', label: 'Weekdays' }, { value: 'custom', label: 'Custom' }]} />
+      {d.hoursMode === 'custom' && <Chips label="Days open">{DAYS.map(x => <Chip key={x} size="sm" on={d.days.includes(x)} onClick={() => set({ days: d.days.includes(x) ? d.days.filter(y => y !== x) : [...d.days, x] })}>{x[0].toUpperCase() + x.slice(1)}</Chip>)}</Chips>}
+      <div className="ui-grid c2">
+        <Field label="Opens" type="time" value={d.open} onChange={e => set({ open: e.target.value })} />
+        <Field label="Closes" type="time" value={d.close} onChange={e => set({ close: e.target.value })} />
+      </div>
+      <Field label="Business phone" type="tel" placeholder="+1 876 555 0142" value={d.phone} maxLength={20} onChange={e => set({ phone: e.target.value })} />
+    </div>,
+    // 4 · Photos
+    <div key="4" className="ui-stack" style={{ gap: 14 }}>
+      <h1 className="ui-t1 biz-h1">Show guests your place</h1>
+      <p className="ui-sub">One photo is enough to apply. Places with five or more get booked more.</p>
+      <div className="biz-join-photos">
+        {d.photos.map((src, i) => (
+          <div key={src} className="biz-photo">
+            <img src={src} alt={i === 0 ? 'Cover photo' : `Photo ${i + 1}`} />
+            {i === 0 && <span className="ui-tag dark biz-photo-tag">Cover</span>}
+            <div className="biz-photo-tools"><IconButton size="sm" icon="trash" label="Remove photo" onClick={() => set({ photos: d.photos.filter(x => x !== src) })} /></div>
+          </div>
         ))}
+        {['Front', 'Food', 'Inside', 'Your best dish', 'The view'].slice(d.photos.length).map((t, i) => (
+          <button key={t} type="button" className="biz-photo biz-photo-add" onClick={() => file.current?.click()} disabled={uploading}>{i === 0 && <Icon name={uploading ? 'clock' : 'camera'} size={22} />}<span>{i === 0 && uploading ? 'Adding…' : t}</span></button>
+        ))}
+        <button type="button" className="biz-photo biz-photo-add" onClick={() => file.current?.click()} disabled={uploading}><Icon name="plus" size={20} /><span>Add</span></button>
       </div>
-      <label style={label}>Type</label>
-      <select style={field} value={f.category} onChange={set('category')}>{CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-      <label style={label}>Town</label>
-      <select style={field} value={f.city} onChange={set('city')}>{TOWNS.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase())}</option>)}</select>
-      <label style={label}>Area (e.g. West End)</label><input style={field} value={f.neighborhood} onChange={set('neighborhood')} />
-      <label style={label}>Map pin</label>
-      <button className="btn" onClick={locate}>{pin ? `Pinned · ${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)}` : 'I’m at my business now'}</button>
-      <label style={label}>Phone</label><input style={field} inputMode="tel" value={f.phone} onChange={set('phone')} />
-      <label style={label}>Opening hours</label>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-        {DAYS.map(d => <button key={d} className={`chip ${days.includes(d) ? 'active' : ''}`} onClick={() => setDays(x => x.includes(d) ? x.filter(y => y !== d) : [...x, d])}>{d}</button>)}
-      </div>
-      <div style={{ display: 'flex', gap: 8 }}><input type="time" style={field} value={f.open} onChange={set('open')} /><input type="time" style={field} value={f.close} onChange={set('close')} /></div>
-      <label style={label}>One photo</label>
-      <input type="file" accept="image/*" onChange={async e => { const file = e.target.files?.[0]; if (file) { try { setPhoto(await uploadPhoto(file, 'vendors')) } catch (err) { setMsg(errorText(err, 'en')) } } }} />
-      {photo && <img src={photo} alt="" style={{ width: '100%', borderRadius: 12, marginTop: 8 }} />}
-      <label style={label}>Who brought you in? (partner hotel code, optional)</label><input style={field} value={f.broughtBy} onChange={set('broughtBy')} />
-      {msg && <p role="alert" style={{ color: 'var(--error)', marginTop: 12 }}>{msg}</p>}
-      <button className="btn btn-primary" style={{ width: '100%', marginTop: 20 }} disabled={busy || !f.name || !f.neighborhood || !f.phone || !types.length} onClick={submit}>{busy ? 'Sending…' : 'Apply'}</button>
-    </main>
+      <input ref={file} type="file" accept="image/*" multiple hidden onChange={e => void addPhotos(e.target.files)} />
+      <List>
+        <ListRow lead={<span className="biz-menu-ic"><Icon name="video" size={18} /></span>} title="Add a short video" sub="After you apply: Listing → Photos and videos" />
+        <ListRow lead={<span className="biz-menu-ic"><Icon name="list" size={18} /></span>} title="Menu and prices" sub="After you apply: Listing → Menu" />
+      </List>
+    </div>,
+    // 5 · Get ready to be paid
+    <div key="5" className="ui-stack" style={{ gap: 14 }}>
+      <h1 className="ui-t1 biz-h1">Get ready to be paid</h1>
+      <p className="ui-sub">ETA pays you every Monday. We need these before your first payout, not before you apply.</p>
+      <List>
+        <ListRow lead={<span className="biz-num">1</span>} title="Your ID" sub="Passport or driver’s licence + selfie, in the ETA app → Settings → Privacy" trail={<StatusTag tone="due">To do</StatusTag>} />
+        <ListRow lead={<span className="biz-num">2</span>} title="Bank account" sub="Where your weekly payout goes" trail={<StatusTag tone="due">To do</StatusTag>} />
+        <ListRow lead={<span className="biz-num">3</span>} title="TRN" sub="Your tax number" trail={<StatusTag tone="due">To do</StatusTag>} />
+        <ListRow lead={<span className="biz-num">4</span>} title="The vendor agreement" sub="5% per sale, paid every Monday. Plain words, 2 min read" trail={<StatusTag tone="due">To do</StatusTag>} href="/vendor-agreement" />
+      </List>
+      <div className="ui-card pad ui-hstack"><Icon name="shield" size={20} /><p className="ui-sub" style={{ margin: 0 }}>Your ID and bank details are encrypted, and only you can change them.</p></div>
+      <Field label="Who brought you in? (partner code, optional)" value={d.broughtBy} maxLength={60} onChange={e => set({ broughtBy: e.target.value })} />
+      {ready && !me && <p className="ui-sub">Next you’ll sign in or make an ETA account. Your answers stay on this phone.</p>}
+    </div>,
+  ][step]
+
+  return (
+    <div className="biz-join">
+      <aside className="biz-join-side ui-wide-only">
+        <img src="/biz/join.jpg" alt="" />
+        <div className="biz-join-side-in">
+          <b className="biz-join-brand">ETA <span>for businesses</span></b>
+          <h2>Five steps. About 10 minutes.</h2>
+          <ol>
+            {STEP_TITLE.map((t, i) => (
+              <li key={t} data-state={i < step ? 'done' : i === step ? 'now' : undefined}>
+                <button type="button" onClick={() => (i <= step || ok.slice(0, i).every(Boolean)) && go(i)}>
+                  <span className="biz-num">{i < step ? <Icon name="check" size={14} /> : i + 1}</span>
+                  <span><b>{t}</b>{i < step && <span className="ui-small">{[d.types.map(x => TILES.find(y => y.key === x)?.title.split(',')[0]).join(', '), `${d.neighborhood || '—'}, ${townText(d.city)}`, d.name, `${d.photos.length} photos`, ''][i]}</span>}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <span className="ui-small">Saved as you go. The money to-dos can wait until after you apply.</span>
+        </div>
+      </aside>
+
+      <main className="biz-join-main">
+        <div className="biz-join-top">
+          {step > 0 ? <IconButton icon="back" label="Back" onClick={() => go(step - 1)} /> : <IconButton icon="close" label="Not now" href="/biz" />}
+          <Steps total={5} at={step + 1} />
+          <span className="ui-small">{step + 1} of 5</span>
+        </div>
+        <span className="ui-eyebrow ui-wide-only">Step {step + 1} of 5</span>
+        {body}
+        {error && <p role="alert" className="ui-field-error">{error}</p>}
+        <div className="biz-join-actions">
+          {step > 0 && <span className="ui-wide-only"><Button variant="quiet" onClick={() => go(step - 1)}>Back</Button></span>}
+          <Button className="ui-grow" size="xl" loading={busy} onClick={next} kbd="↵">{step === 4 ? (me || !ready ? 'Send for review' : 'Sign in to send') : 'Continue'}</Button>
+        </div>
+        {step === 4 && <p className="ui-small" style={{ textAlign: 'center' }}>You can finish the to-dos while we review.</p>}
+      </main>
+
+      <aside className="biz-join-preview ui-wide-only">
+        <span className="ui-eyebrow">How guests will see you</span>
+        <div className="ui-card lift" style={{ overflow: 'hidden' }}>
+          {d.photos[0] ? <img src={d.photos[0]} alt="" className="biz-cover" /> : <div className="biz-cover biz-preview-ph">Your photo</div>}
+          <div style={{ padding: 16 }}>
+            <div className="ui-between"><b className="ui-t3">{d.name || 'Your business'}</b><StatusTag tone="ok">New</StatusTag></div>
+            <span className="ui-small">{[FITS.filter(f => d.fits.includes(f.key)).map(f => f.text).slice(0, 3).join(', '), d.neighborhood].filter(Boolean).join(' · ') || 'What you do · where you are'}</span>
+            {d.open && <span className="ui-small" style={{ display: 'block' }}>Open {ampm(d.open)} – {ampm(d.close)}</span>}
+          </div>
+        </div>
+        <div className="ui-card pad ui-hstack"><Icon name="sparkle" size={18} /><span className="ui-small">Places with 5+ photos get more taps on Market.</span></div>
+      </aside>
+    </div>
+  )
+}
+
+function InReview({ id, name }: { id: string; name: string }) {
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Jamaica' })
+  return (
+    <div className="biz-join-done ui-stack">
+      <span className="biz-done-ic biz-pop"><Icon name="check" size={34} /></span>
+      <div><h1 className="ui-t1 biz-h1">You’re in review</h1><p className="ui-sub">{name} is with the ETA team. Here’s what happens next.</p></div>
+      <ol className="biz-steps-v">
+        <li data-state="done"><b>Sent today</b><span className="ui-small">{today}</span></li>
+        <li><b>We call or visit</b><span className="ui-small">Within 7 days. We check the place matches your photos</span></li>
+        <li><b>You go live</b><span className="ui-small">Guests can find you, book and pay</span></li>
+      </ol>
+      <div className="ui-card pad"><p className="ui-t3" style={{ margin: 0 }}>While you wait</p><p className="ui-sub" style={{ margin: '4px 0 0' }}>Finish your to-dos, add more photos and set your menu. Your page is ready the moment you’re approved.</p></div>
+      <Button size="xl" href={`/biz/${id}/listing`}>Set up my page</Button>
+      <Link className="ui-link" style={{ textAlign: 'center' }} href={`/biz/${id}/settings#bank`}>Add bank details now</Link>
+    </div>
   )
 }
