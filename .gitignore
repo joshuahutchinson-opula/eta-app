@@ -13,3 +13,5 @@ node_modules
 .vs/
 
 .vitest-status.json
+public/dev-polish/
+polish-report.json
