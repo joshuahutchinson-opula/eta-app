@@ -10,6 +10,8 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Icon from '@/lib/icons'
 import ErrorState from '@/components/ErrorState'
 import BookingSheet, { type BookingDetails } from '@/components/BookingSheet'
+import BookingCard from '@/components/booking/BookingCard'
+import { Button } from '@/components/ui'
 import BackButton from '@/components/BackButton'
 import ExperienceDetailView, { type DetailData } from '@/components/experiences/ExperienceDetailView'
 import { useRegion } from '@/components/RegionProvider'
@@ -199,6 +201,30 @@ export default function ExperienceDetailPage() {
         onPlanWithCrew={planWithCrew}
         planning={planning}
         actionError={actionError}
+        bookCard={
+          <BookingCard
+            unitPrice={exp.price}
+            rating={data.rating}
+            reviewCount={data.reviewCount}
+            startTimes={exp.startTimes}
+            maxPartySize={exp.maxPartySize}
+            defaultPartySize={1 + crew.length}
+            experienceId={exp.id}
+            cancellationTier={exp.cancellationTier}
+            cancellationNote={exp.cancellationPolicy}
+            onConfirm={book}
+            onDone={() => router.push(bookedSlug ? `/experiences?trip=${bookedSlug}` : '/bookings')}
+            onSplit={planWithCrew}
+            splitting={planning}
+            actionError={actionError}
+            extra={
+              <div className="xe-acts">
+                <Button variant="outline" size="sm" icon="heart" aria-pressed={Boolean(saved)} onClick={() => { hapticSaved(); setSaved(toggleSaved('experiences', exp.id)) }}>{saved ? t('m.saved.unsave') : t('m.saved.save')}</Button>
+                <Button variant="outline" size="sm" icon="share" onClick={share}>{copied ? t('m.events.linkCopied') : t('m.events.share')}</Button>
+              </div>
+            }
+          />
+        }
       />
       <BookingSheet
         open={bookingOpen}

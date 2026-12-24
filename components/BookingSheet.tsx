@@ -8,30 +8,18 @@
 // walletBalance.
 'use client'
 
-import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Icon from '@/lib/icons'
 import Price from '@/components/Price'
 import VerifyEmailBanner from '@/components/VerifyEmailBanner'
-import { useErrorText, useLang } from '@/lib/i18n-client'
-import { getAuthToken, getCurrentUser, isVerified, setCurrentUser } from '@/lib/auth-client'
-import { jamaicaDateTime, jamaicaToday, priceBreakdown } from '@/lib/pricing'
-import { readPlanDay } from '@/lib/trip-mode'
-import { parseTier, TIER_SUMMARY_KEY } from '@/lib/cancellation'
-import { hapticBookingConfirmed, triggerHaptic } from '@/lib/haptics'
-import type { SlotState } from '@/lib/slots'
+import { useLang } from '@/lib/i18n-client'
+import { jamaicaToday } from '@/lib/pricing'
+import { TIER_SUMMARY_KEY } from '@/lib/cancellation'
+import { triggerHaptic } from '@/lib/haptics'
+import ComingSoon from '@/components/ComingSoon'
+import { timeLabel, useBookingFlow, type BookingDetails, type BookingResult } from '@/components/booking/useBookingFlow'
 
-export interface BookingDetails {
-  date: string
-  time: string | null
-  partySize: number
-}
-
-export interface BookingResult {
-  bookingId?: string | null
-  transactionId?: string | null
-  walletBalance?: number | null
-}
+export type { BookingDetails, BookingResult }
 
 interface Props {
   open: boolean
@@ -59,121 +47,13 @@ interface Props {
   onDone: (result: BookingResult) => void
 }
 
-function timeLabel(hhmm: string): string {
-  const [h, m] = hhmm.split(':').map(Number)
-  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
-}
-
-/** True when that start time today (Jamaica time) has already gone. */
-function passedToday(date: string, time: string): boolean {
-  if (date !== jamaicaToday()) return false
-  const start = jamaicaDateTime(date, time)
-  return Boolean(start && start.getTime() <= Date.now())
-}
-
-import { useFlags } from '@/lib/flags-client'
-import ComingSoon from '@/components/ComingSoon'
-
 export default function BookingSheet({ open, onClose, title, unitPrice, priceIsEstimate, startTimes = [], maxPartySize, defaultPartySize = 1, experienceId, cancellationTier, cancellationNote, fixedWhen, chargeNow, split, onConfirm, onDone }: Props) {
   const { t } = useLang()
-  const errorText = useErrorText()
-  const flags = useFlags()
-  const tickets = Boolean(fixedWhen)
-  const [step, setStep] = useState<'details' | 'pay' | 'done'>('details')
-  const [date, setDate] = useState(jamaicaToday())
-  const [time, setTime] = useState<string>(startTimes[0] ?? '10:00')
-  const [party, setParty] = useState(defaultPartySize)
-  const [wallet, setWallet] = useState<number | null>(null)
-  const [paying, setPaying] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<BookingResult>({})
-  const [slots, setSlots] = useState<SlotState[] | null>(null)
-  const [verified, setVerified] = useState(true)
-  const max = maxPartySize ?? 20
-
-  useEffect(() => {
-    if (!open) return
-    setStep('details')
-    setError(null)
-    setParty(Math.min(max, Math.max(1, defaultPartySize)))
-    setDate(fixedWhen ? fixedWhen.date : readPlanDay() ?? jamaicaToday())
-    const user = getCurrentUser()
-    setWallet(user?.walletBalance ?? null)
-    setVerified(!user || isVerified(user))
-    const token = getAuthToken()
-    if (token) {
-      fetch('/api/auth/verify', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
-        .then(r => (r.ok ? r.json() : null))
-        .then(d => { if (d?.user) { setCurrentUser(d.user); setWallet(d.user.walletBalance); setVerified(isVerified(d.user)) } })
-        .catch(() => {})
-    }
-    // Reset only when the sheet opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
-
-  // Per-slot capacity for the picked date.
-  useEffect(() => {
-    if (!open || !experienceId || tickets || startTimes.length === 0) { setSlots(null); return }
-    let cancelled = false
-    setSlots(null)
-    fetch(`/api/experiences/${experienceId}/availability?date=${date}`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => { if (!cancelled) setSlots(Array.isArray(d?.slots) ? d.slots : []) })
-      .catch(() => { if (!cancelled) setSlots([]) })
-    return () => { cancelled = true }
-  }, [open, experienceId, date, tickets, startTimes.length])
-
-  const splitOn = Boolean(split?.on && split.members > 1)
-  const seats = splitOn ? split!.members : party
-  const slotFor = (st: string) => slots?.find(s => s.time === st)
-  const unavailable = (st: string) => {
-    const s = slotFor(st)
-    return passedToday(date, st) || Boolean(s && (s.soldOut || s.closed || (s.left !== null && s.left < seats)))
-  }
-
-  // Keep the picked time valid as the date, party size or availability change.
-  useEffect(() => {
-    if (!open || tickets || startTimes.length === 0) return
-    if (!time || unavailable(time) || !startTimes.includes(time)) setTime(startTimes.find(st => !unavailable(st)) ?? '')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, date, party, slots])
-
-  const price = priceBreakdown(unitPrice, seats)
-  const signedIn = Boolean(getCurrentUser())
-  const due = splitOn ? priceBreakdown(unitPrice, 1).total : chargeNow ?? price.total
-  const short = wallet !== null && wallet < due
-  const tier = parseTier(cancellationTier)
-  // Paid bookings wait for real payments; anything that needs a verified email waits for email.
-  const soon = (due > 0 && !flags.paymentsLive) ? 'm.soon.payments' as const : !flags.emailLive ? 'm.soon' as const : null
-
-  const toPay = () => {
-    if (!tickets) {
-      if (startTimes.length > 0 && !time) { setError(t('m.book.pickTime')); return }
-      if (time && passedToday(date, time)) { setError(t('m.book.timePassed')); return }
-    }
-    setError(null)
-    triggerHaptic('light')
-    setStep('pay')
-  }
-
-  const pay = async () => {
-    setPaying(true)
-    setError(null)
-    try {
-      const r = await onConfirm({ date, time: tickets ? null : time || null, partySize: seats })
-      if (typeof r.walletBalance === 'number') {
-        const u = getCurrentUser()
-        if (u) setCurrentUser({ ...u, walletBalance: r.walletBalance })
-      }
-      setResult(r)
-      hapticBookingConfirmed()
-      setStep('done')
-    } catch (e) {
-      setError(errorText(e))
-    } finally {
-      setPaying(false)
-    }
-  }
+  // The logic is shared with the web's side BookingCard (components/booking).
+  const {
+    tickets, step, setStep, date, setDate, time, setTime, party, setParty, max, wallet, paying, error, result, slots, verified,
+    splitOn, seats, unavailable, slotNote, price, signedIn, due, short, tier, soon, toPay, pay
+  } = useBookingFlow({ active: open, unitPrice, startTimes, maxPartySize, defaultPartySize, experienceId, cancellationTier, fixedWhen, chargeNow, split, onConfirm })
 
   const row = (label: string, value: React.ReactNode, strong = false) => (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '6px 0' }}>
@@ -181,16 +61,6 @@ export default function BookingSheet({ open, onClose, title, unitPrice, priceIsE
       <span style={{ fontSize: strong ? '17px' : '15px', fontWeight: strong ? 700 : 600, color: 'var(--label-primary)' }}>{value}</span>
     </div>
   )
-
-  const slotNote = (st: string) => {
-    if (passedToday(date, st)) return t('m.book.passed')
-    const s = slotFor(st)
-    if (!s) return null
-    if (s.soldOut || s.closed) return t('m.book.soldOut')
-    if (s.left === null) return null
-    if (s.left < seats) return t('m.book.tooFew', { n: seats })
-    return s.left === 1 ? t('m.book.oneSpotLeft') : s.left <= 10 ? t('m.book.spotsLeft', { n: s.left }) : null
-  }
 
   const inputStyle: React.CSSProperties = { width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid var(--separator)', background: 'var(--system-bg)', fontSize: '16px', fontFamily: 'inherit', color: 'var(--label-primary)', minHeight: '44px' }
 

@@ -18,9 +18,11 @@ export interface ChipProps {
   className?: string
   /** Chips that act as a single choice set aria-pressed; links don't. */
   label?: string
+  /** A choice that can't be picked right now (sold out, already passed). */
+  disabled?: boolean
 }
 
-export function Chip({ children, on, onClick, href, icon, count, size = 'md', className, label }: ChipProps) {
+export function Chip({ children, on, onClick, href, icon, count, size = 'md', className, label, disabled }: ChipProps) {
   const c = cls('ui-chip', on && 'on', size === 'sm' && 'sm', className)
   const inner = (
     <>
@@ -30,7 +32,7 @@ export function Chip({ children, on, onClick, href, icon, count, size = 'md', cl
     </>
   )
   if (href) return <Link className={c} href={href} aria-current={on ? 'page' : undefined} aria-label={label}>{inner}</Link>
-  return <button type="button" className={c} aria-pressed={on ?? false} onClick={onClick} aria-label={label}>{inner}</button>
+  return <button type="button" className={c} aria-pressed={on ?? false} onClick={onClick} aria-label={label} disabled={disabled}>{inner}</button>
 }
 
 export function Chips({ children, scroll, className, label }: { children: ReactNode; scroll?: boolean; className?: string; label?: string }) {

@@ -75,7 +75,7 @@ export interface DetailData {
 
 type SheetKey = 'reviews' | 'included' | 'meeting' | 'photos' | null
 
-export default function ExperienceDetailView({ data, fallbackCenter, onBack, backFallback, saved, onToggleSave, onShare, shareCopied, onBook, onPlanWithCrew, planning, actionError }: {
+export default function ExperienceDetailView({ data, fallbackCenter, onBack, backFallback, saved, onToggleSave, onShare, shareCopied, onBook, onPlanWithCrew, planning, actionError, bookCard }: {
   data: DetailData
   fallbackCenter: [number, number]
   onBack?: () => void
@@ -88,6 +88,8 @@ export default function ExperienceDetailView({ data, fallbackCenter, onBack, bac
   onPlanWithCrew: () => void
   planning: boolean
   actionError: string | null
+  /** Web only: the side booking card (components/booking/BookingCard) in place of the Book button. */
+  bookCard?: ReactNode
 }) {
   // The tapped card's image grows into the hero (lib/morph.ts).
   const heroRef = useRef<HTMLDivElement>(null)
@@ -171,7 +173,7 @@ export default function ExperienceDetailView({ data, fallbackCenter, onBack, bac
     </>
   )
 
-  if (wide) return <DetailWide data={data} placed={placed.length > 0} fallbackCenter={fallbackCenter} photos={photos} openPhotos={i => { setPhoto(i); setSheet('photos') }} saved={saved} onToggleSave={onToggleSave} onShare={onShare} shareCopied={shareCopied} onBook={onBook} onPlanWithCrew={onPlanWithCrew} planning={planning} actionError={actionError} bookSoon={bookSoon} backFallback={backFallback} onBack={onBack} dialogs={dialogs} />
+  if (wide) return <DetailWide data={data} placed={placed.length > 0} fallbackCenter={fallbackCenter} photos={photos} openPhotos={i => { setPhoto(i); setSheet('photos') }} saved={saved} onToggleSave={onToggleSave} onShare={onShare} shareCopied={shareCopied} onBook={onBook} onPlanWithCrew={onPlanWithCrew} planning={planning} actionError={actionError} bookSoon={bookSoon} backFallback={backFallback} onBack={onBack} dialogs={dialogs} bookCard={bookCard} />
 
   return (
     <main className="screen-push-in" style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: 'calc(96px + env(safe-area-inset-bottom, 0px))' }}>

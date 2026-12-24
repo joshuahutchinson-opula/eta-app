@@ -22,7 +22,7 @@ import type { DetailData } from './ExperienceDetailView'
 
 const RouteMap = dynamic(() => import('@/components/RouteMap'), { ssr: false })
 
-export default function DetailWide({ data, placed, fallbackCenter, photos, openPhotos, saved, onToggleSave, onShare, shareCopied, onBook, onPlanWithCrew, planning, actionError, bookSoon, backFallback, onBack, dialogs }: {
+export default function DetailWide({ data, placed, fallbackCenter, photos, openPhotos, saved, onToggleSave, onShare, shareCopied, onBook, onPlanWithCrew, planning, actionError, bookSoon, backFallback, onBack, dialogs, bookCard }: {
   data: DetailData
   placed: boolean
   fallbackCenter: [number, number]
@@ -40,6 +40,7 @@ export default function DetailWide({ data, placed, fallbackCenter, photos, openP
   backFallback?: string
   onBack?: () => void
   dialogs: ReactNode
+  bookCard?: ReactNode
 }) {
   const { t } = useLang()
   const tiles = photos.slice(1, 5)
@@ -133,7 +134,7 @@ export default function DetailWide({ data, placed, fallbackCenter, photos, openP
           </div>
 
           <aside className="xe-side">
-            <Card pad className="xe-book">
+            {bookCard ?? (<Card pad className="xe-book">
               <div className="xe-price">
                 <span><Price usd={data.price} className="xe-price-n" /> <small>{data.estimate ? t('m.xd.estPerPerson') : t('exp.perPerson')}</small></span>
                 {data.rating ? <span className="xe-rate"><Icon name="star" size={14} /> {data.rating} · {data.reviewCount}</span> : null}
@@ -147,7 +148,7 @@ export default function DetailWide({ data, placed, fallbackCenter, photos, openP
                 {onToggleSave && <Button variant="outline" size="sm" icon="heart" aria-pressed={Boolean(saved)} onClick={onToggleSave}>{saved ? t('m.saved.unsave') : t('m.saved.save')}</Button>}
                 <Button variant="outline" size="sm" icon="share" onClick={onShare}>{shareCopied ? t('m.events.linkCopied') : t('m.events.share')}</Button>
               </div>
-            </Card>
+            </Card>)}
           </aside>
         </div>
       </div>
