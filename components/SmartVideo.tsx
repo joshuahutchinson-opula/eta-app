@@ -2,6 +2,7 @@
 // it's on screen (IntersectionObserver) and pauses the moment it scrolls
 // away, so only the visible video uses data and battery. In Low data mode
 // (lib/low-data.ts) it shows the poster image and never loads the video.
+// With reduced motion it stays on the poster frame.
 'use client'
 
 import { useEffect, useRef } from 'react'
@@ -25,8 +26,10 @@ export default function SmartVideo({ src, poster, alt = '', active = true, style
     const el = ref.current
     if (!el || lowData) return
     let visible = false
+    // Reduced motion: hold on the poster frame.
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const sync = () => {
-      if (visible && active && document.visibilityState === 'visible') {
+      if (visible && active && !still && document.visibilityState === 'visible') {
         el.muted = true
         el.play().catch(() => {})
       } else {

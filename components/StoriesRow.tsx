@@ -18,6 +18,7 @@ import Icon from '@/lib/icons'
 import { getCurrentUser } from '@/lib/auth-client'
 import { apiJson } from '@/lib/api-client'
 import StoryCamera, { type Captured } from '@/components/stories/StoryCamera'
+import { HandoffCard, Modal, useWide } from '@/components/ui'
 import StoryEditor from '@/components/stories/StoryEditor'
 import { useHideDock } from '@/lib/dock-visibility'
 import { useRegion } from '@/components/RegionProvider'
@@ -85,8 +86,11 @@ export default function StoriesRow() {
   useEffect(() => { if (ready) load() }, [ready, load])
   useTabShow('/', () => { if (ready) load() })
 
+  const wide = useWide()
+  const [handoff, setHandoff] = useState(false)
   const openCamera = () => {
     if (!flags.emailLive) return
+    if (wide) { setHandoff(true); return }
     if (!getCurrentUser()) { setPostError(t('m.stories.loginToPost')); return }
     setPostError(null)
     triggerHaptic('medium')
@@ -137,6 +141,7 @@ export default function StoriesRow() {
       </div>
       {postError && <p role="alert" style={{ fontSize: '12px', color: 'var(--error)', marginTop: '4px' }}>{postError}</p>}
 
+      <Modal open={handoff} onClose={() => setHandoff(false)} title="Post a story from your phone"><HandoffCard job="story" path="/stories" title="Stories are shot on your phone" text="Scan or send it, then tap Your story on Home." stacked /></Modal>
       {capture === 'camera' && <StoryCamera onClose={() => setCapture(null)} onCaptured={c => setCapture(c)} />}
       {capture && capture !== 'camera' && <StoryEditor media={capture} onBack={() => setCapture('camera')} onPosted={() => { setCapture(null); load() }} />}
     </div>

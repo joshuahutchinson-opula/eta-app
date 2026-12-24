@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import QRCode from '@/components/QRCode'
+import { HandoffCard, useWide } from '@/components/ui'
 import BackButton from '@/components/BackButton'
 import Price from '@/components/Price'
 import { apiJson } from '@/lib/api-client'
@@ -32,6 +33,7 @@ export default function TicketPage() {
   const { id } = useParams<{ id: string }>()
   const errorText = useErrorText()
   const [view, setView] = useState<View | null>(null)
+  const wide = useWide()
   const [code, setCode] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [refund, setRefund] = useState<{ ok: boolean; reason: string; refundCents: number } | null>(null)
@@ -97,7 +99,8 @@ export default function TicketPage() {
           </p>
         )}
         {view.status === 'USED' && <p style={{ fontWeight: 700, margin: '8px 0' }}>Checked in</p>}
-        {view.status === 'CONFIRMED' && code && <div style={{ margin: '12px 0' }}><QRCode value={code} size={240} label="Ticket QR" /></div>}
+        {view.status === 'CONFIRMED' && live && wide && <div style={{ margin: '12px 0' }}><HandoffCard job="ticket" title="Your live ticket is on your phone" text="The door code changes every 30 seconds and is made on your phone, so it works with no signal. Open this ticket there." stacked /></div>}
+        {view.status === 'CONFIRMED' && code && !(live && wide) && <div style={{ margin: '12px 0' }}><QRCode value={code} size={240} label="Ticket QR" /></div>}
         {view.status === 'CONFIRMED' && view.qr && 'availableAt' in view.qr && (
           <p style={{ margin: '12px 0' }}>Your live QR appears {new Date(view.qr.availableAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Jamaica' })}, 24 hours before the start.</p>
         )}

@@ -39,6 +39,8 @@ import LocalsSection from '@/components/home/LocalsSection'
 import QuickPreview, { type PreviewTarget } from '@/components/home/QuickPreview'
 import { BrowsingCard, CountdownBlock, CruiseBlock, GuestCard, LastTripCard, StagePrompts } from '@/components/home/StageBlocks'
 import { Reveal, SectionHead } from '@/components/home/bits'
+import WebHome from '@/components/home/WebHome'
+import { useWide } from '@/components/ui'
 import { useRegion } from '@/components/RegionProvider'
 import { useAtStay } from '@/lib/at-stay-client'
 import { leanVendors } from '@/lib/host-lean'
@@ -85,6 +87,7 @@ export default function HomePage() {
   const { t } = useLang()
   const { city, town, ready } = useRegion()
   const reduce = useReducedMotion()
+  const wide = useWide()
   const stage = useStage()
   useLegFollower(stage)
   const { result, position } = stage
@@ -234,6 +237,43 @@ export default function HomePage() {
   const stagger = (node: React.ReactNode, key: string) => (
     <div key={`${city}-${key}`} className="stagger-in" style={{ '--i': section++ } as React.CSSProperties}>{node}</div>
   )
+
+  const dayBlock = (
+    <>
+      {yourDayPlace === 'countdown' && trip && <CountdownBlock trip={trip} />}
+      {yourDayPlace === 'between' && trip && <LastTripCard trip={trip} />}
+      {yourDayPlace === 'cruise' && cruise && <CruiseBlock port={cruise.port} allAboardAt={cruise.allAboardAt} />}
+      {yourDayPlace === 'day' && <YourDay refreshKey={refreshKey} day={result.day} location={position} onState={onDayState} />}
+    </>
+  )
+
+  // From 900 px: the web Home (components/home/WebHome), same data.
+  if (wide) {
+    return (
+      <main className="home home-web">
+        <div className="gw-page">
+          <WebHome
+            stories={<StoriesRow key={`stories-${refreshKey}`} />}
+            sunset={sun.sunset}
+            hasDay={yourDayPlace !== 'day' || hasDay}
+            loading={loading}
+            featured={featured}
+            moods={moods}
+            day={dayBlock}
+            prompts={<>
+              {stage.ready && <div className="stage-top"><StagePrompts result={result} trips={stage.trips} legCity={result.legCity} />{!signedIn && <GuestCard />}{result.stage === 'browsing' && <BrowsingCard />}</div>}
+              <RegionMismatchPrompt />
+              <VerifyEmailBanner />
+              {result.stage === 'local' && <LocalsSection key={`locals-${refreshKey}`} />}
+              {failed && <ErrorState onRetry={refresh} />}
+            </>}
+            events={<HomeEvents key={`events-${refreshKey}`} onPreview={openEventPreview} dates={yourDayPlace === 'countdown' && trip ? { start: trip.start, end: trip.end } : null} />}
+          />
+        </div>
+        <QuickPreview target={preview} location={position} onClose={() => setPreview(null)} />
+      </main>
+    )
+  }
 
   return (
     <main className="home" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>

@@ -68,7 +68,7 @@ export default function RootLayout({
         <SessionGuard />
         <HapticFallback />
         <MorphCapture />
-        <main style={{ 
+        <main className="app-root" style={{ 
           paddingBottom: '80px',
           minHeight: '100dvh',
           overflowX: 'hidden',

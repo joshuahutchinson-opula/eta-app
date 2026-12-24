@@ -26,6 +26,7 @@ import QrScanner from '@/components/QrScanner'
 import { useTabActive } from '@/components/TabKeeper'
 import ErrorState from '@/components/ErrorState'
 import Dock from '@/components/Dock'
+import { HandoffCard, useWide } from '@/components/ui'
 import { getCurrentUser, setCurrentUser, type CurrentUser } from '@/lib/auth-client'
 import { apiJson } from '@/lib/api-client'
 import { useErrorText, useLang, usePatois } from '@/lib/i18n-client'
@@ -58,6 +59,7 @@ const isCredit = (type: Transaction['type']) => type === 'REWARD' || type === 'T
 
 export default function ScanAndPayPage() {
   const tabActive = useTabActive('/pay')
+  const wide = useWide()
   const patois = usePatois()
   const router = useRouter()
   const { t, lang } = useLang()
@@ -251,16 +253,32 @@ export default function ScanAndPayPage() {
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: '96px' }}>
-      <div className="content-fade-in" style={{ padding: '16px' }}>
-        <span className="section-eyebrow">{t('m.sp.eyebrow')}</span>
-        <h1 style={{ fontSize: '28px', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--label-primary)', marginBottom: '4px' }}>{t('m.sp.title')}</h1>
-        {stage === 'scan' && <p style={{ fontSize: '14px', color: 'var(--label-secondary)', marginBottom: '14px' }}>{t('m.sp.sub')}</p>}
+      <div className={`content-fade-in${wide ? ' gw-page pay-page' : ''}`} style={wide ? undefined : { padding: '16px' }}>
+        {!(wide && stage === 'scan') && <><span className="section-eyebrow">{t('m.sp.eyebrow')}</span>
+        <h1 style={{ fontSize: '28px', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--label-primary)', marginBottom: '4px' }}>{t('m.sp.title')}</h1></>}
+        {stage === 'scan' && !wide && <p style={{ fontSize: '14px', color: 'var(--label-secondary)', marginBottom: '14px' }}>{t('m.sp.sub')}</p>}
 
-        {stage === 'scan' && (
+        {stage === 'scan' && !wide && (
           <>
             {scanError && <p role="alert" style={{ fontSize: '14px', color: 'var(--error)', marginBottom: '10px' }}>{scanError}</p>}
             <QrScanner key={scanKey} onCode={handleCode} active={tabActive} />
           </>
+        )}
+        {/* A big screen has no counter camera: hand Scan & Pay to the phone. */}
+        {stage === 'scan' && wide && (
+          <section className="pay-web">
+            <div>
+              <p className="wh-eyebrow">Scan &amp; Pay</p>
+              <h2 className="pay-web-h">Paying happens at the counter, on your phone</h2>
+              <p className="pay-web-sub">Scan the vendor’s ETA QR with your phone camera, check the amount, pay from your wallet. Points land straight away.</p>
+              <ol className="pay-web-steps">
+                <li><span>1</span>Open ETA on your phone</li>
+                <li><span>2</span>Tap the red ETA button and scan the counter QR</li>
+                <li><span>3</span>Pay from your wallet, get your receipt here too</li>
+              </ol>
+            </div>
+            <HandoffCard job="pay" path="/pay" extra={<a href="#wallet" className="ui-btn quiet md">See my wallet</a>} stacked />
+          </section>
         )}
 
         {stage === 'checking' && (
@@ -390,7 +408,7 @@ export default function ScanAndPayPage() {
 
         {/* Wallet */}
         {stage === 'scan' && (
-          <div style={{ marginTop: '28px' }}>
+          <div id="wallet" className="pay-wallet" style={{ marginTop: '28px' }}>
             <div className="card" style={{ padding: '18px 16px', marginBottom: '20px', cursor: 'default', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
               <span>
                 <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--label-secondary)' }}>{t('m.hub.balance')}</span>

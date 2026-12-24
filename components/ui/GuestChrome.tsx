@@ -19,13 +19,17 @@ export function guestChrome(pathname: string): { bar: boolean; footer: boolean }
   return { bar, footer: bar && !NO_FOOTER.some(r => r.test(pathname)) }
 }
 
+/** Browse pages use the full 1280 px; the rest read best in one centred column. */
+const FULL_WIDTH = [/^\/$/, /^\/experiences(\/browse)?$/, /^\/marketplace/, /^\/events$/, /^\/vendors/, /^\/search/, /^\/saved/, /^\/stories/, /^\/rewards$/]
+
 export function GuestChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/'
   const { bar, footer } = guestChrome(pathname)
+  if (!bar) return <>{children}</>
   return (
     <>
-      {bar && <GuestTopBar />}
-      {children}
+      <GuestTopBar />
+      <div className="gw-body" data-width={FULL_WIDTH.some(r => r.test(pathname)) ? 'full' : 'column'}>{children}</div>
       {footer && <GuestFooter />}
     </>
   )

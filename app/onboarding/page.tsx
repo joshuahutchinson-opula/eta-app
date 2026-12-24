@@ -1,55 +1,49 @@
-// app/onboarding/page.tsx — the first questions, a tap each (lib/stage.ts):
-//   "Visiting or live here?"
-//     Live here → which town → Local
-//     Visiting  → "Got a trip planned?"
-//        Yes     → dates + town → where you're staying (optional, a partner
-//                  code works too) → vibe → Countdown (or, when the dates
-//                  include today and the phone is in Jamaica, Arrival)
-//        Not yet → a town to browse (Negril first) → vibe → Browsing
-// Nothing here needs an account: the answers stay on the device and move
-// onto the account at sign-up (lib/stage-client.ts). Location and
-// notifications are asked for later, when first needed.
-// ?step=dates jumps straight to planning a trip.
+// app/onboarding/page.tsx — the three first questions after sign-up, full
+// screen over a video (docs/mockups/redesign/GuestWebOnboard*.dc.html):
+//   1 of 3  Visiting, or home?        two picture cards (keys 1, 2)
+//   2 of 3  When are you in <town>?   visiting: town chips + two-month
+//                                     calendar, "This weekend", "I don't know
+//                                     yet"; home: which town is home
+//   3 of 3  What's the vibe?          one or more of four cards (keys 1–4)
+// Back, "Skip for now" and Continue (Enter) on every step. Nothing here needs
+// an account: the answers stay on the device and move onto the account at
+// sign-up (lib/stage-client.ts). A stay or partner code is added later on the
+// trip (or by a /p/<code> link). ?step=dates jumps straight to the dates.
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Icon from '@/lib/icons'
-import { useErrorText, useLang } from '@/lib/i18n-client'
+import { useErrorText } from '@/lib/i18n-client'
 import { useRegion } from '@/components/RegionProvider'
-import { VIBES } from '@/lib/vibes'
-import { saveTrip } from '@/lib/trip-mode'
+import SmartVideo from '@/components/SmartVideo'
+import { useMe, useWide } from '@/components/ui'
+import { VIBES, saveVibes, type Vibe } from '@/lib/vibes'
 import { jamaicaDayKey } from '@/lib/trip-dates'
 import { markOnboarded } from '@/lib/onboarding'
 import { townFor, type CityCode } from '@/lib/regions'
-import { apiJson } from '@/lib/api-client'
 import { arrivalDone } from '@/lib/arrival-client'
 import { addTrip, setTravelerType } from '@/lib/stage-client'
 import { startTrip } from '@/lib/stage-actions'
 import { inJamaica } from '@/lib/places-geo'
 import { triggerHaptic } from '@/lib/haptics'
-import { DateRangeField } from '@/components/RangeCalendar'
-import { TownField, useTravelHistory } from '@/components/TownPicker'
-import type { StayResult } from '@/lib/stays'
+import { nightsBetween } from '@/components/RangeCalendar'
 
-type Step = 'who' | 'town' | 'planned' | 'dates' | 'stay' | 'vibe' | 'browse'
+type Step = 1 | 2 | 3
+type Who = 'visit' | 'home'
 
-const IMAGES: Record<Step, string> = {
-  who: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
-  town: 'https://images.unsplash.com/photo-1580237541049-2d715a09486e?w=800',
-  planned: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=800',
-  dates: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
-  stay: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=800',
-  vibe: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=800',
-  browse: 'https://images.unsplash.com/photo-1580237541049-2d715a09486e?w=800'
+const BG: Record<Step, string> = { 1: 'negril-lighthouse', 2: 'ricks-cafe-sunset', 3: 'west-end-cliffs' }
+const POPULAR_TOWNS: CityCode[] = ['NEGRIL', 'MONTEGO_BAY', 'OCHO_RIOS', 'KINGSTON', 'PORT_ANTONIO', 'TREASURE_BEACH', 'RUNAWAY_BAY', 'FALMOUTH']
+const VIBE_CARD: Record<Vibe, { media: string; video: boolean; sub: string }> = {
+  Party: { media: 'pushcart', video: false, sub: 'Out Til Sunrise · Rum & Bass' },
+  Chill: { media: 'seven-mile-beach', video: true, sub: 'R&R · Hangover Cures' },
+  Adventure: { media: 'ricks-cafe-sunset', video: true, sub: 'Water Life · Solo Missions' },
+  Romance: { media: 'blue-hole-mineral-spring', video: true, sub: 'Golden Hour · Sunset Chaser' }
 }
 
-/** The towns most visitors stay in, first. */
-const POPULAR_TOWNS: CityCode[] = ['NEGRIL', 'MONTEGO_BAY', 'OCHO_RIOS', 'KINGSTON', 'PORT_ANTONIO', 'TREASURE_BEACH', 'RUNAWAY_BAY', 'FALMOUTH']
-const VIBE_ICON: Record<string, string> = { Party: 'party', Chill: 'spa', Adventure: 'wave', Romance: 'heart' }
-
-const fieldStyle: React.CSSProperties = { width: '100%', padding: '14px', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.25)', background: 'rgba(26,24,21,0.8)', color: 'white', fontSize: '16px', fontFamily: 'inherit', colorScheme: 'dark' }
-const choiceStyle: React.CSSProperties = { width: '100%', padding: '18px', marginBottom: '10px', background: 'rgba(26,24,21,0.8)', border: '1px solid rgba(255,255,255,0.22)', borderRadius: '18px', cursor: 'pointer', color: 'white', fontFamily: 'inherit', fontSize: '17px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '12px', textAlign: 'left' }
+const ymd = (d: Date) => d.toISOString().slice(0, 10)
+const addDays = (day: string, n: number) => ymd(new Date(Date.parse(`${day}T12:00:00Z`) + n * 86400000))
+const dayLabel = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o })
 
 function position(): Promise<{ lat: number; lng: number } | null> {
   return new Promise(resolve => {
@@ -58,76 +52,60 @@ function position(): Promise<{ lat: number; lng: number } | null> {
   })
 }
 
+/** Friday to Sunday of this week (from today if it's already the weekend). */
+function thisWeekend(today: string): [string, string] {
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay()
+  if (dow === 0) return [today, today]
+  const fri = dow >= 5 ? today : addDays(today, 5 - dow)
+  return [fri, addDays(today, 7 - dow)]
+}
+
 export default function OnboardingPage() {
   const router = useRouter()
-  const { t } = useLang()
   const errorText = useErrorText()
   const { setCity } = useRegion()
-  const [path, setPath] = useState<Step[]>(['who'])
+  const { me } = useMe()
+  const wide = useWide()
   const today = jamaicaDayKey()
+  const [step, setStep] = useState<Step>(1)
+  const [who, setWho] = useState<Who>('visit')
   const [town, setTown] = useState<CityCode>('NEGRIL')
-  // Starts empty: the traveler picks dates or taps "Not sure yet".
+  const [moreTowns, setMoreTowns] = useState(false)
   const [dates, setDates] = useState<{ start: string | null; end: string | null }>({ start: null, end: null })
-  const [q, setQ] = useState('')
-  const [stays, setStays] = useState<StayResult[]>([])
-  const [stay, setStay] = useState<StayResult | null>(null)
-  const [code, setCode] = useState('')
-  const [codeState, setCodeState] = useState<{ busy: boolean; ok: string | null; error: string | null }>({ busy: false, ok: null, error: null })
-  const [planned, setPlanned] = useState(false)
+  const [noDates, setNoDates] = useState(false)
+  const [vibes, setVibes] = useState<Vibe[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const step = path[path.length - 1]
-  const history = useTravelHistory()
+  const townName = townFor(town).name
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('step') === 'dates') { setPlanned(true); setPath(['who', 'planned', 'dates']) }
+    if (new URLSearchParams(window.location.search).get('step') === 'dates') setStep(2)
   }, [])
 
-  useEffect(() => {
-    if (step !== 'stay' || q.trim().length < 2) { setStays([]); return }
-    let cancelled = false
-    const timer = setTimeout(() => {
-      fetch(`/api/stays?q=${encodeURIComponent(q.trim())}&city=${town}&limit=6`).then(r => (r.ok ? r.json() : [])).then(d => { if (!cancelled) setStays(Array.isArray(d) ? d : []) }).catch(() => {})
-    }, 220)
-    return () => { cancelled = true; clearTimeout(timer) }
-  }, [q, town, step])
+  const canGo = step !== 2 || who === 'home' || noDates || Boolean(dates.start && dates.end)
 
-  const go = (next: Step) => { triggerHaptic('light'); setError(null); setPath(p => [...p, next]) }
-  const back = () => { triggerHaptic('light'); setPath(p => (p.length > 1 ? p.slice(0, -1) : p)) }
-
-  const checkCode = async () => {
-    setCodeState({ busy: true, ok: null, error: null })
-    try {
-      const p = await apiJson<{ code: string; name: string; city: string; perk: { name: string } | null }>(`/api/partners/${encodeURIComponent(code.trim())}`)
-      setStay({ name: p.name, city: p.city, lat: null, lng: null, image: null, accommodationId: null, partner: { code: p.code } } as unknown as StayResult)
-      setTown(p.city as CityCode)
-      await saveTrip({ partnerCode: p.code })
-      setCodeState({ busy: false, ok: p.perk ? t('m.partner.perkWaiting', { name: p.name, perk: p.perk.name }) : t('m.partner.linked', { name: p.name }), error: null })
-    } catch (e) {
-      setCodeState({ busy: false, ok: null, error: errorText(e) })
-    }
-  }
-
-  const finish = async (vibe: string | null) => {
+  const finish = useCallback(async (picked: Vibe[]) => {
     triggerHaptic('medium')
-    try { if (vibe) localStorage.setItem('eta_vibe', vibe) } catch {}
+    saveVibes(picked)
     setBusy(true)
     setError(null)
     try {
       setCity(town)
-      if (!planned) {
+      if (who === 'home') {
+        await setTravelerType('LOCAL').catch(() => {})
+        markOnboarded()
+        router.push('/')
+        return
+      }
+      if (noDates || !dates.start || !dates.end) {
         await setTravelerType('VISITOR')
         markOnboarded()
         router.push('/')
         return
       }
-      if (!dates.start || !dates.end) throw new Error(t('m.onb.pickDates'))
       const start = dates.start
       const end = dates.end < start ? start : dates.end
-      const trip = await addTrip({
-        city: (stay?.city as CityCode | undefined) ?? town, start, end,
-        ...(stay ? { stayName: stay.name, stayCity: stay.city as CityCode, stayAccommodationId: stay.accommodationId ?? null, stayLat: stay.lat ?? null, stayLng: stay.lng ?? null } : {})
-      })
+      const trip = await addTrip({ city: town, start, end })
       markOnboarded()
       // Dates include today and they're in Jamaica: straight into the arrival.
       if (start <= today && end >= today) {
@@ -140,131 +118,186 @@ export default function OnboardingPage() {
     } finally {
       setBusy(false)
     }
-  }
+  }, [who, noDates, dates, town, today, router, setCity, errorText])
 
-  const liveHere = async (c: CityCode) => {
-    setBusy(true)
-    setCity(c)
-    await setTravelerType('LOCAL').catch(() => {})
-    markOnboarded()
-    triggerHaptic('medium')
-    router.push('/')
-  }
+  const next = useCallback(() => {
+    if (busy || !canGo) return
+    triggerHaptic('light')
+    setError(null)
+    if (step < 3) setStep((step + 1) as Step)
+    else finish(vibes)
+  }, [busy, canGo, step, vibes, finish])
+  const back = () => { triggerHaptic('light'); if (step > 1) setStep((step - 1) as Step); else router.back() }
+  const skip = () => { markOnboarded(); router.push('/') }
 
-  const titles: Record<Step, [string, string]> = {
-    who: [t('m.onb2.whoTitle'), t('m.onb2.whoText')],
-    town: [t('m.onb2.townTitle'), t('m.onb2.townText')],
-    planned: [t('m.onb2.plannedTitle'), t('m.onb2.plannedText')],
-    dates: [t('m.onb.datesTitle'), t('m.onb.datesText')],
-    stay: [t('m.onb.stayTitle'), t('m.onb2.stayText')],
-    vibe: [t('m.onb.vibeTitle'), t('m.onb.vibeText')],
-    browse: [t('m.onb2.browseTitle'), t('m.onb2.browseText')]
-  }
-  const townChips = (onPick: (c: CityCode) => void, selected: CityCode | null) => (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
-      {POPULAR_TOWNS.map(c => (
-        <button key={c} onClick={() => { triggerHaptic('selection'); onPick(c) }} disabled={busy} aria-pressed={selected === c} style={{ padding: '10px 14px', borderRadius: '999px', border: selected === c ? 'none' : '1px solid rgba(255,255,255,0.25)', background: selected === c ? 'var(--rum)' : 'rgba(26,24,21,0.8)', color: 'white', fontSize: '14px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}>
-          {townFor(c).name}
-        </button>
-      ))}
-    </div>
-  )
+  // Enter continues; number keys pick a card.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return
+      if (e.key === 'Enter' && !(el instanceof HTMLButtonElement)) { e.preventDefault(); next() }
+      const n = Number(e.key)
+      if (step === 1 && (n === 1 || n === 2)) setWho(n === 1 ? 'visit' : 'home')
+      if (step === 3 && n >= 1 && n <= 4) { const v = VIBES[n - 1]; setVibes(vs => (vs.includes(v) ? vs.filter(x => x !== v) : [...vs, v])) }
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [next, step])
+
+  const first = me?.name?.split(' ')[0]
+  const title = step === 1
+    ? <>{first ? <>Hi {first}.<br /></> : null}Visiting, or home?</>
+    : step === 2
+      ? (who === 'visit' ? <>When are you<br />in {townName}?</> : <>Which town<br />is home?</>)
+      : <>What’s the vibe?</>
+  const sub = step === 1
+    ? `Two taps and ${townName} is set up for you. Change it any time.`
+    : step === 2
+      ? (who === 'visit' ? 'We’ll fill Home with what’s on while you’re here.' : 'Home shows what’s on near you, and local prices.')
+      : 'Pick one or more. Experiences and Home lean that way.'
+  const nights = dates.start && dates.end ? nightsBetween(dates.start, dates.end) + 1 : 0
 
   return (
-    <main style={{ minHeight: '100vh', position: 'relative', zIndex: 1 }}>
-      <div style={{ position: 'fixed', inset: 0, backgroundImage: `url(${IMAGES[step]})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-      <div style={{ position: 'fixed', inset: 0, background: 'linear-gradient(180deg, rgba(15,14,12,0.3), rgba(15,14,12,0.95))' }} />
+    <main className="onb">
+      <div className="onb-bg" aria-hidden>
+        <SmartVideo key={BG[step]} src={`/media/${BG[step]}.mp4`} poster={`/media/${BG[step]}.jpg`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      </div>
+      <div className="onb-shade" aria-hidden />
 
-      <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', minHeight: '100vh', padding: '24px 24px 40px' }}>
-        {path.length > 1 && (
-          <button onClick={back} aria-label={t('m.common.back')} style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', left: '16px', width: '44px', height: '44px', borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,0.18)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-            <Icon name="chevronLeft" size={20} />
-          </button>
-        )}
-        <h1 style={{ fontSize: '32px', fontWeight: 800, marginBottom: '10px', color: 'white', lineHeight: 1.1 }}>{titles[step][0]}</h1>
-        <p style={{ fontSize: '16px', color: 'rgba(255,255,255,0.85)', marginBottom: '20px', lineHeight: 1.45 }}>{titles[step][1]}</p>
+      <div className="onb-in">
+        <header className="onb-top">
+          <span className="onb-logo">ETA</span>
+          <div className="onb-bars" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step} aria-label={`${step} of 3`}>
+            {[1, 2, 3].map(i => <span key={i} className={i <= step ? 'on' : ''} />)}
+          </div>
+          <span className="onb-count">{step} of 3</span>
+          <button type="button" className="onb-skip" onClick={skip}>Skip for now</button>
+        </header>
 
-        {step === 'who' && (
-          <>
-            <button style={choiceStyle} onClick={() => go('planned')}><Icon name="plane" size={22} style={{ color: 'var(--gold)' }} /> {t('m.onb2.visiting')}</button>
-            <button style={choiceStyle} onClick={() => go('town')}><Icon name="home" size={22} style={{ color: 'var(--gold)' }} /> {t('m.onb2.liveHere')}</button>
-          </>
-        )}
+        <h1 className="onb-h">{title}</h1>
+        <p className="onb-sub">{sub}</p>
 
-        {step === 'town' && townChips(c => liveHere(c), null)}
-
-        {step === 'planned' && (
-          <>
-            <button style={choiceStyle} onClick={() => { setPlanned(true); go('dates') }}><Icon name="calendar" size={22} style={{ color: 'var(--gold)' }} /> {t('m.onb2.plannedYes')}</button>
-            <button style={choiceStyle} onClick={() => { setPlanned(false); go('browse') }}><Icon name="compass" size={22} style={{ color: 'var(--gold)' }} /> {t('m.onb2.plannedNo')}</button>
-          </>
-        )}
-
-        {step === 'dates' && (
-          <>
-            <p style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(255,255,255,0.8)', marginBottom: '8px' }}>{t('m.onb2.whichTown')}</p>
-            <TownField value={town} onChange={setTown} title={t('m.onb2.whichTown')} visited={history.visited} explored={history.explored} tone="dark" />
-            <p style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(255,255,255,0.8)', margin: '16px 0 8px' }}>{t('m.plan.when')}</p>
-            <DateRangeField start={dates.start} end={dates.end} onChange={(start, end) => setDates({ start, end })} title={t('m.plan.when')} tone="dark" />
-            <div style={{ height: '20px' }} />
-            <button className="btn btn-primary" onClick={() => go(arrivalDone() ? 'vibe' : 'stay')} disabled={!dates.start || !dates.end}>{t('m.continue')}</button>
-            <button className="btn btn-secondary" style={{ marginTop: '10px' }} onClick={() => { setPlanned(false); setDates({ start: null, end: null }); go('vibe') }}>{t('m.onb.notSure')}</button>
-          </>
+        {step === 1 && (
+          <div className="onb-cards two">
+            {([
+              ['visit', 'I’m visiting', 'Trip mode: countdown, your day, recap', 'seven-mile-beach', true],
+              ['home', 'I live in Jamaica', 'Local perks, Yaadie prices, points for bringing visitors', 'border-bottle', false]
+            ] as const).map(([k, h, s, media, video], i) => (
+              <button key={k} type="button" className={`onb-card${who === k ? ' on' : ''}`} aria-pressed={who === k} onClick={() => { triggerHaptic('selection'); setWho(k) }}>
+                {video ? <SmartVideo src={`/media/${media}.mp4`} poster={`/media/${media}.jpg`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : <img src={`/media/${media}.jpg`} alt="" />}
+                {wide && <span className="onb-key">{i + 1}</span>}
+                <span className="onb-tick">{who === k && <Icon name="check" size={16} />}</span>
+                <span className="onb-card-t"><b>{h}</b><small>{s}</small></span>
+              </button>
+            ))}
+          </div>
         )}
 
-        {step === 'stay' && (
-          <>
-            {stay ? (
-              <p style={{ ...fieldStyle, display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                <Icon name="home" size={16} /> <span style={{ flex: 1 }}>{stay.name}</span>
-                <button onClick={() => setStay(null)} aria-label={t('m.plan.clearStay')} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer' }}><Icon name="close" size={14} /></button>
-              </p>
-            ) : (
-              <>
-                <input value={q} maxLength={120} onChange={e => setQ(e.target.value)} placeholder={t('m.onb.stayPlaceholder')} aria-label={t('m.onb.stayTitle')} style={{ ...fieldStyle, marginBottom: '8px' }} />
-                {stays.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
-                    {stays.map(s => <button key={`${s.accommodationId ?? s.name}`} onClick={() => { triggerHaptic('selection'); setStay(s); setTown(s.city as CityCode) }} style={{ ...fieldStyle, textAlign: 'left', cursor: 'pointer' }}>{s.name} · {townFor(s.city).name}</button>)}
-                  </div>
-                )}
-                {q.trim().length >= 2 && stays.length === 0 && (
-                  <button className="btn btn-secondary" style={{ marginBottom: '10px' }} onClick={() => setStay({ name: q.trim(), city: town, lat: null, lng: null, image: null, accommodationId: null, partner: null } as unknown as StayResult)}>{t('m.plan.useTyped', { name: q.trim() })}</button>
-                )}
-                <form onSubmit={e => { e.preventDefault(); if (code.trim().length >= 3) checkCode() }} style={{ display: 'flex', gap: '8px', marginBottom: '6px' }}>
-                  <input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder={t('m.onb.partnerCode')} aria-label={t('m.onb.partnerCode')} autoCapitalize="characters" autoComplete="off" className="num-font" style={{ ...fieldStyle, flex: 1, minWidth: 0, letterSpacing: '0.06em' }} />
-                  <button type="submit" className="btn btn-secondary" disabled={codeState.busy || code.trim().length < 3} style={{ padding: '0 16px' }}>{codeState.busy ? '…' : t('m.partner.apply')}</button>
-                </form>
-                {codeState.ok && <p role="status" style={{ fontSize: '13px', color: '#7CE38B', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}><Icon name="check" size={14} /> {codeState.ok}</p>}
-                {codeState.error && <p role="alert" style={{ fontSize: '13px', color: '#FF8A80', marginBottom: '8px' }}>{codeState.error}</p>}
-              </>
-            )}
-            <button className="btn btn-primary" style={{ marginTop: '10px' }} onClick={() => go('vibe')}>{stay ? t('m.continue') : t('m.plan.addLater')}</button>
-          </>
-        )}
-
-        {step === 'browse' && (
-          <>
-            {townChips(setTown, town)}
-            <button className="btn btn-primary" onClick={() => go('vibe')}>{t('m.continue')}</button>
-          </>
-        )}
-
-        {step === 'vibe' && (
-          <>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
-              {VIBES.map(v => (
-                <button key={v} onClick={() => finish(v)} disabled={busy} style={{ padding: '22px 14px', background: 'rgba(26,24,21,0.8)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '20px', cursor: 'pointer', color: 'white', fontFamily: 'inherit', fontSize: '16px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-                  <Icon name={VIBE_ICON[v] ?? 'sparkle'} size={24} style={{ color: 'var(--gold)' }} />
-                  {v}
-                </button>
-              ))}
+        {step === 2 && who === 'visit' && (
+          <div className="onb-dates">
+            <div className="onb-cal">
+              <div className="onb-towns">
+                {(moreTowns ? POPULAR_TOWNS : [town]).map(c => (
+                  <button key={c} type="button" className={`onb-town${c === town ? ' on' : ''}`} onClick={() => { setTown(c); setMoreTowns(false) }}>
+                    {c === town && <Icon name="mapPin" size={14} />}{townFor(c).name}
+                  </button>
+                ))}
+                {!moreTowns && <button type="button" className="onb-town" onClick={() => setMoreTowns(true)}>+ another town</button>}
+              </div>
+              <Months count={wide ? 2 : 1} today={today} start={dates.start} end={dates.end} onChange={(s, e) => { setNoDates(false); setDates({ start: s, end: e }) }} />
             </div>
-            <button className="btn btn-secondary" onClick={() => finish(null)} disabled={busy}>{t('m.skip')}</button>
-          </>
+            <div className="onb-side">
+              <div className="onb-trip">
+                <span className="onb-eyebrow">Your trip</span>
+                {dates.start && dates.end
+                  ? <><b>{dates.start.slice(0, 7) === dates.end.slice(0, 7) ? `${dayLabel(dates.start, { day: 'numeric' })} – ${dayLabel(dates.end, { day: 'numeric', month: 'short' })}` : `${dayLabel(dates.start, { day: 'numeric', month: 'short' })} – ${dayLabel(dates.end, { day: 'numeric', month: 'short' })}`}</b><small>{nights} {nights === 1 ? 'day' : 'days'} in {townName}</small></>
+                  : noDates ? <><b>Dates later</b><small>Home shows what’s on in {townName} now.</small></>
+                    : dates.start ? <><b>{dayLabel(dates.start, { day: 'numeric', month: 'short' })} – ?</b><small>Now tap the day you leave.</small></>
+                      : <><b>Pick your days</b><small>Tap the day you arrive, then the day you leave.</small></>}
+              </div>
+              <button type="button" className="onb-ghost" onClick={() => { const [s, e] = thisWeekend(today); setNoDates(false); setDates({ start: s, end: e }) }}>This weekend</button>
+              <button type="button" className={`onb-ghost${noDates ? ' on' : ''}`} onClick={() => { setDates({ start: null, end: null }); setNoDates(true) }}>I don’t know yet</button>
+            </div>
+          </div>
         )}
 
-        {error && <p role="alert" style={{ fontSize: '14px', color: '#FF8A80', marginTop: '10px' }}>{error}</p>}
+        {step === 2 && who === 'home' && (
+          <div className="onb-towns big">
+            {POPULAR_TOWNS.map(c => (
+              <button key={c} type="button" className={`onb-town${c === town ? ' on' : ''}`} aria-pressed={c === town} onClick={() => { triggerHaptic('selection'); setTown(c) }}>
+                {c === town && <Icon name="mapPin" size={14} />}{townFor(c).name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="onb-cards four">
+            {VIBES.map((v, i) => {
+              const on = vibes.includes(v)
+              const c = VIBE_CARD[v]
+              return (
+                <button key={v} type="button" className={`onb-card${on ? ' on' : ''}`} aria-pressed={on} onClick={() => { triggerHaptic('selection'); setVibes(vs => (on ? vs.filter(x => x !== v) : [...vs, v])) }}>
+                  {c.video ? <SmartVideo src={`/media/${c.media}.mp4`} poster={`/media/${c.media}.jpg`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : <img src={`/media/${c.media}.jpg`} alt="" />}
+                  {wide && <span className="onb-key">{i + 1}</span>}
+                  <span className="onb-tick">{on && <Icon name="check" size={16} />}</span>
+                  <span className="onb-card-t"><b>{v}</b><small>{c.sub}</small></span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {error && <p role="alert" className="onb-err">{error}</p>}
+
+        <footer className="onb-foot">
+          <button type="button" className="onb-back" onClick={back}>Back</button>
+          {wide && <span className="onb-hint">Press <span className="ui-kbd">↵</span> to continue</span>}
+          <button type="button" className="onb-go" onClick={next} disabled={busy || !canGo}>
+            {step === 3 ? (who === 'visit' || vibes.length ? `Show me ${townName}` : 'Done') : 'Continue'} <Icon name="chevronRight" size={18} />
+          </button>
+        </footer>
       </div>
     </main>
+  )
+}
+
+/** One or two month grids side by side, with earlier/later arrows. */
+function Months({ count, today, start, end, onChange }: { count: number; today: string; start: string | null; end: string | null; onChange: (s: string | null, e: string | null) => void }) {
+  const [offset, setOffset] = useState(0)
+  const base = useMemo(() => { const [y, m] = today.split('-').map(Number); return { y, m: m - 1 } }, [today])
+  const tap = (day: string) => {
+    triggerHaptic('selection')
+    if (!start || end) onChange(day, null)
+    else if (day < start) onChange(day, null)
+    else onChange(start, day)
+  }
+  return (
+    <div className="onb-months">
+      {Array.from({ length: count }, (_, k) => {
+        const d = new Date(Date.UTC(base.y, base.m + offset + k, 1))
+        const y = d.getUTCFullYear(), m = d.getUTCMonth()
+        const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
+        const lead = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7
+        return (
+          <section key={k} className="onb-month" aria-label={d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}>
+            <div className="onb-month-h">
+              {k === 0 && <button type="button" aria-label="Earlier" disabled={offset === 0} onClick={() => setOffset(o => o - 1)}><Icon name="chevronLeft" size={16} /></button>}
+              <b>{d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</b>
+              {k === count - 1 && <button type="button" aria-label="Later" disabled={offset > 11} onClick={() => setOffset(o => o + 1)}><Icon name="chevronRight" size={16} /></button>}
+            </div>
+            <div className="onb-grid">
+              {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w, i) => <span key={`w${i}`} className="onb-wd">{w}</span>)}
+              {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />)}
+              {Array.from({ length: days }, (_, i) => {
+                const day = `${y}-${String(m + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`
+                const cls = ['onb-day', day === start && 'start', day === end && 'end', start && end && day > start && day < end && 'in'].filter(Boolean).join(' ')
+                return <button key={day} type="button" className={cls} disabled={day < today} onClick={() => tap(day)} aria-pressed={Boolean(cls.includes(' '))}>{i + 1}</button>
+              })}
+            </div>
+          </section>
+        )
+      })}
+    </div>
   )
 }

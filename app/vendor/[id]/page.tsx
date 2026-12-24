@@ -42,6 +42,7 @@ import { jamaicaToday } from '@/lib/pricing'
 import { formatCity } from '@/lib/format'
 import { absoluteUrl } from '@/lib/site-url'
 import ReportButton from '@/components/ReportButton'
+import { HandoffCard, useWide } from '@/components/ui'
 import { responseError } from '@/lib/errors'
 import type { DictKey } from '@/lib/i18n'
 
@@ -195,6 +196,7 @@ export default function VendorDetailPage() {
   const locale = lang === 'en' ? 'en-US' : lang
   const params = useParams()
   const router = useRouter()
+  const wide = useWide()
   const vendorId = params.id as string
   // Adding to a trip belongs to the Experiences flow; from Market/Home the vendor is just browsed.
   const search = useSearchParams()
@@ -447,10 +449,306 @@ export default function VendorDetailPage() {
   const clockMin = (m: number) => new Date(Date.UTC(2000, 0, 1, Math.floor(m / 60) + 5, m % 60)).toLocaleTimeString(locale, { hour: 'numeric', minute: m % 60 ? '2-digit' : undefined, timeZone: 'America/Jamaica' })
   const minsLeft = (iso: string) => { const m = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m` }
 
+  const dealsBlock = (
+    <>
+        {/* Deals: perks, quiet-hour boosts and flash deals, right on the page (Market's tickets land here) */}
+        {((vendor.perks?.length ?? 0) + (vendor.quietHours?.length ?? 0) + vendor.flashDeals.length) > 0 && (
+          <section style={{ marginBottom: '16px' }} aria-label={t('m.mk.deals')}>
+            <h2 style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--label-primary)', marginBottom: '10px' }}>{t('m.mk.deals')}</h2>
+            <div className="list-in" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {(vendor.quietHours ?? []).map(q => (
+                <div key={q.id} id={`deal-${q.id}`} className={`card vd-deal ${dealLit === q.id ? 'lit' : ''}`} style={{ padding: '14px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'default' }}>
+                  <span className="num-font" style={{ flexShrink: 0, width: '48px', height: '48px', borderRadius: '12px', background: q.live ? '#B82010' : 'var(--rum-tint)', color: q.live ? '#FFFFFF' : 'var(--rum-text)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '17px', fontWeight: 700 }}>{q.multiplier}×</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: '16px', fontWeight: 700, color: 'var(--label-primary)' }}>{t('m.rw.xPoints', { x: q.multiplier })}</span>
+                    <span style={{ display: 'block', fontSize: '13px', color: q.live ? 'var(--rum-text)' : 'var(--label-secondary)', marginTop: '2px', fontWeight: q.live ? 600 : 400 }}>
+                      {q.live && q.endsAt ? `${t('m.rw.liveNow')} · ${t('m.rw.endsIn', { time: minsLeft(q.endsAt) })}` : q.startMin !== null && q.endMin !== null ? t('m.rw.quietLine', { range: `${clockMin(q.startMin)}–${clockMin(q.endMin)}` }) : null}
+                    </span>
+                  </span>
+                </div>
+              ))}
+              {(vendor.perks ?? []).map(p => (
+                <div key={p.id} id={`deal-${p.id}`} className={`card vd-deal ${dealLit === p.id ? 'lit' : ''}`} style={{ padding: '14px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'default' }}>
+                  <span style={{ flexShrink: 0, width: '48px', height: '48px', borderRadius: '12px', background: '#FFB800', color: '#000000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1.1 }}>
+                    <span className="num-font" style={{ fontSize: '14px', fontWeight: 700 }}>{p.cost.toLocaleString(locale)}</span>
+                    <span style={{ fontSize: '10px', fontWeight: 700 }}>{t('m.mk.pts')}</span>
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: '16px', fontWeight: 700, color: 'var(--label-primary)' }}>{p.name}</span>
+                    <span style={{ display: 'block', fontSize: '13px', color: 'var(--label-secondary)', marginTop: '2px' }}>{p.leftToday > 0 ? t('m.mk.leftToday', { n: p.leftToday }) : t('m.rw.soldOut')}</span>
+                  </span>
+                  <Link href="/rewards" className="btn btn-primary" style={{ minHeight: '36px', padding: '0 14px', fontSize: '14px', textDecoration: 'none' }}>{t('m.vd.redeem')}</Link>
+                </div>
+              ))}
+              {vendor.flashDeals.map(fd => (
+                <div key={fd.id} id={`deal-${fd.id}`} className={`card vd-deal ${dealLit === fd.id ? 'lit' : ''}`} style={{ padding: '14px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'default' }}>
+                  <span style={{ flex: 1 }}>
+                    <span style={{ display: 'block', fontSize: '16px', fontWeight: 700, color: 'var(--label-primary)' }}>{fd.deal}</span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', color: 'var(--label-secondary)', marginTop: '2px' }}><Icon name="clock" size={12} /> {formatCountdown(fd.expires, t)}</span>
+                  </span>
+                  <button className="btn btn-primary" onClick={() => claimDeal(fd.id)} disabled={claiming === fd.id} style={{ minHeight: '36px', padding: '0 14px', fontSize: '14px' }}>{claiming === fd.id ? '…' : t('m.vendor.claim')}</button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+    </>
+  )
+
+  /** One topic's content: in its sheet on a phone, inline from 900 px. */
+  const topicBody = (key: SheetKey) => (
+    <>
+            {key === 'about' && <p style={{ fontSize: '15px', lineHeight: 1.55, color: 'var(--label-primary)' }}>{vendor.description}</p>}
+
+            {key === 'menu' && (vendor.menuItems?.length ? <VendorMenu items={vendor.menuItems} /> : <LegacyMenu menu={vendor.menu} />)}
+
+            {key === 'hours' && (
+              <>
+                {hours && (
+                  <div className="card" style={{ padding: '8px 16px', marginBottom: '16px', cursor: 'default' }}>
+                    {[1, 2, 3, 4, 5, 6, 0].map(d => {
+                      const ranges = hours[DAYS[d]] ?? []
+                      return (
+                        <div key={d} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: '14px', fontWeight: d === todayIdx ? 700 : 400, color: d === todayIdx ? 'var(--label-primary)' : 'var(--label-secondary)' }}>
+                          <span>{t(`m.day.${DAYS[d]}` as 'm.day.mon')}</span>
+                          <span className="num-font">{ranges.length ? ranges.map(([a, b]) => `${formatTime(a)} – ${formatTime(b)}`).join(', ') : t('common.closed')}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+                <PopularTimes data={vendor.popularTimes} />
+              </>
+            )}
+
+            {key === 'reviews' && (vendor.reviews.length === 0 ? (
+              <div className="empty-state"><Icon name="star" size={28} style={{ color: 'var(--label-tertiary)' }} /><p>{patois.emptyReviews}</p></div>
+            ) : (
+              <>
+                <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px', marginBottom: '12px', cursor: 'default' }}>
+                  <div style={{ textAlign: 'center', flexShrink: 0 }}>
+                    <p className="num-font" style={{ fontSize: '36px', fontWeight: 700, color: 'var(--label-primary)', lineHeight: 1 }}>{vendor.rating?.toFixed(1)}</p>
+                    <p style={{ color: 'var(--gold)', fontSize: '13px', marginTop: '4px' }}>{'★'.repeat(Math.round(vendor.rating ?? 0))}</p>
+                    <p style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>{vendor.reviews.length} {vendor.reviews.length === 1 ? t('m.common.review1') : t('m.common.reviewsN')}</p>
+                  </div>
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    {ratingCounts.map(({ n, count }) => (
+                      <div key={n} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--label-secondary)' }}>
+                        <span className="num-font" style={{ width: '10px' }}>{n}</span>
+                        <div style={{ flex: 1, height: '6px', borderRadius: '3px', background: 'var(--system-bg-secondary)', overflow: 'hidden' }}>
+                          <div style={{ width: `${(count / vendor.reviews.length) * 100}%`, height: '100%', background: 'var(--gold)' }} />
+                        </div>
+                        <span className="num-font" style={{ width: '16px', textAlign: 'right' }}>{count}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {vendor.reviews.map(r => (
+                    <div key={r.id} className="card" style={{ padding: '12px', cursor: 'default' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+                        <div style={{ width: '36px', height: '36px', borderRadius: '50%', overflow: 'hidden', flexShrink: 0, background: 'var(--system-bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          {r.user.avatarUrl ? <img src={r.user.avatarUrl} alt={r.user.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Icon name="user" size={16} style={{ color: 'var(--label-tertiary)' }} />}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{r.user.name}</p>
+                          <div className="rating-text" style={{ gap: 0 }}>
+                            <span style={{ color: 'var(--gold)' }}>{'★'.repeat(Math.max(0, Math.min(5, r.rating)))}</span>
+                            <span style={{ color: 'var(--label-tertiary)' }}>{'★'.repeat(Math.max(0, 5 - r.rating))}</span>
+                          </div>
+                        </div>
+                        <span style={{ fontSize: '12px', color: 'var(--label-tertiary)', flexShrink: 0 }}>{formatDate(r.createdAt, locale)}</span>
+                      </div>
+                      {r.comment && <p style={{ fontSize: '14px', color: 'var(--label-secondary)', lineHeight: 1.4 }}>{r.comment}</p>}
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-6px', marginBottom: '-10px' }}><ReportButton targetType="REVIEW" targetId={r.id} /></div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ))}
+
+            {key === 'location' && (
+              <div className="card" style={{ overflow: 'hidden', cursor: 'default' }}>
+                <div style={{ position: 'relative', height: '240px' }}>
+                  <EtaMap center={{ lat: vendor.lat, lng: vendor.lng }} zoom={15} markers={[{ id: vendor.id, lat: vendor.lat, lng: vendor.lng, color: cat.color, size: 22, label: vendor.name, labelAlways: true }]} label={t('m.vendor.mapOf', { name: vendor.name })} />
+                </div>
+                {vendor.locationStatus === 'UNCONFIRMED' && (
+                  <p style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 16px 0', fontSize: '12px', color: 'var(--label-secondary)' }}>
+                    <Icon name="mapPin" size={12} /> {t('m.vendor.pinUnconfirmed')}
+                  </p>
+                )}
+                <button onClick={handleDirections} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 16px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+                  <Icon name="mapPin" size={18} style={{ color: cat.color, flexShrink: 0 }} />
+                  <span style={{ flex: 1 }}>
+                    <span style={{ display: 'block', fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{vendor.neighborhood}</span>
+                    <span style={{ display: 'block', fontSize: '13px', color: 'var(--label-secondary)' }}>{formatCity(vendor.city)} · {t('m.vendor.getDirections')}</span>
+                  </span>
+                  <Icon name="chevronRight" size={16} style={{ color: 'var(--label-tertiary)' }} />
+                </button>
+              </div>
+            )}
+
+            {key === 'info' && (
+              <div className="card" style={{ padding: '4px 16px', cursor: 'default' }}>
+                {goodToKnow.map((g, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: '0.5px solid var(--separator)' }}>
+                    <Icon name={g.icon} size={18} style={{ color: cat.color, flexShrink: 0 }} />
+                    <span style={{ fontSize: '15px', color: 'var(--label-primary)' }}>{g.text}</span>
+                  </div>
+                ))}
+                {vendor.accessibility && vendor.accessibility.length > 0 && (
+                  <div style={{ padding: '12px 0', borderBottom: '0.5px solid var(--separator)' }} aria-label={t('m.exp.accessibility')}>
+                    <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--label-secondary)', marginBottom: '8px' }}>{t('m.vendor.accessConfirmed')}</p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {vendor.accessibility.map(k => <span key={k} className="chip" style={{ cursor: 'default', minHeight: '32px', padding: '4px 12px', fontSize: '13px' }}>♿ {labels.access(k)}</span>)}
+                    </div>
+                  </div>
+                )}
+                {vendor.instagram && (
+                  <a href={vendor.instagram} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: vendor.website ? '0.5px solid var(--separator)' : 'none', color: 'var(--label-primary)', textDecoration: 'none' }}>
+                    <Icon name="instagram" size={18} style={{ color: cat.color, flexShrink: 0 }} /><span style={{ flex: 1, fontSize: '15px' }}>Instagram</span><Icon name="chevronRight" size={16} style={{ color: 'var(--label-tertiary)' }} />
+                  </a>
+                )}
+                {vendor.website && (
+                  <a href={vendor.website} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', color: 'var(--label-primary)', textDecoration: 'none' }}>
+                    <Icon name="globe" size={18} style={{ color: cat.color, flexShrink: 0 }} /><span style={{ flex: 1, fontSize: '15px' }}>{t('m.vendor.website')}</span><Icon name="chevronRight" size={16} style={{ color: 'var(--label-tertiary)' }} />
+                  </a>
+                )}
+              </div>
+            )}
+
+            {key === 'deals' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {vendor.flashDeals.map(fd => (
+                  <div key={fd.id} className="card" style={{ padding: '14px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'default' }}>
+                    <span style={{ flex: 1 }}>
+                      <span style={{ display: 'block', fontSize: '16px', fontWeight: 700, color: 'var(--label-primary)' }}>{fd.deal}</span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', color: 'var(--label-secondary)', marginTop: '2px' }}><Icon name="clock" size={12} /> {formatCountdown(fd.expires, t)}</span>
+                    </span>
+                    <button className="btn btn-primary" onClick={() => claimDeal(fd.id)} disabled={claiming === fd.id} style={{ minHeight: '36px', padding: '0 14px', fontSize: '14px' }}>{claiming === fd.id ? '…' : t('m.vendor.claim')}</button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {key === 'experiences' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {vendor.experiences.map(exp => (
+                  <Link key={exp.id} href={`/experiences/${exp.id}`} className="card" style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', textDecoration: 'none' }}>
+                    <span style={{ width: '64px', height: '64px', borderRadius: '12px', overflow: 'hidden', flexShrink: 0, background: 'var(--system-bg-secondary)' }}>
+                      {exp.imageUrl && <Img src={exp.imageUrl} alt="" width={128} height={128} sizes="64px" />}
+                    </span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: '15px', fontWeight: 700, color: 'var(--label-primary)' }}>{exp.name}</span>
+                      <span style={{ display: 'block', fontSize: '13px', color: 'var(--label-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{exp.tagline}</span>
+                      <Price usd={exp.price} className="card-price" />
+                    </span>
+                    <Icon name="chevronRight" size={14} style={{ color: 'var(--label-tertiary)' }} />
+                  </Link>
+                ))}
+              </div>
+            )}
+
+            {key === 'stories' && (
+              <div className="horizontal-scroll">
+                {vendor.stories.map(story => (
+                  <Link key={story.id} href={`/stories?start=${vendor.id}`} aria-label={t('m.stories.open', { name: vendor.name })} style={{ textAlign: 'center', flexShrink: 0 }}>
+                    <div className={`story-ring ${vendor.isPremium ? 'premium' : 'standard'}`}>{story.imageUrl && <img src={story.imageUrl} alt="" />}</div>
+                  </Link>
+                ))}
+              </div>
+            )}
+    </>
+  )
+
   return (
     <main className="screen-push-in" style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: 'calc(32px + env(safe-area-inset-bottom, 0px))' }}>
-      {BackButton}
+      {!wide && BackButton}
 
+      {wide ? (
+        <div className="gw-page vd-web">
+          <div>
+            <Link href={fromExperiences ? '/experiences' : '/marketplace'} className="vd-back"><Icon name="chevronLeft" size={16} /> {fromExperiences ? t('m.home.experiences') : 'Market'}</Link>
+            <div className="vd-badges">
+              {vendor.isPremium && <span className="vd-badge gold">★ B.O.N member</span>}
+              {vendor.fairPrice && <span className="vd-badge">Fair price, same as locals</span>}
+            </div>
+            <div className="vd-titlebar">
+              <div>
+                <h1 className="vd-h1">{vendor.name}</h1>
+                <p className="vd-meta">{[labels.category(vendor.category), vendor.neighborhood, formatCity(vendor.city)].filter(Boolean).join(' · ')}</p>
+              </div>
+              <div className="vd-acts">
+                <button className="ui-btn outline sm" onClick={share}><Icon name="share" size={14} /> {shareMsg ?? t('m.events.share')}</button>
+                <button className="ui-btn outline sm" onClick={toggleSave} aria-pressed={saved}><Icon name="heart" size={14} className={saved ? 'filled' : ''} /> {saved ? t('m.saved.unsave') : t('m.saved.save')}</button>
+              </div>
+            </div>
+          </div>
+
+          {media.length > 0 && (
+            <div className={`vd-mosaic n${Math.min(media.length, 4)}`}>
+              {media.slice(0, 4).map((m, i) => (
+                <div key={m.src} className="vd-tile">
+                  {m.type === 'video' ? <SmartVideo src={m.src} poster={vendor.images[0]} alt={vendor.name} /> : <Img src={m.src} alt={vendor.name} width={i === 0 ? 1200 : 600} height={i === 0 ? 900 : 450} priority={i === 0} />}
+                  {i === 0 && vendor.whoThere > 0 && <span className="vd-live"><span className="live-dot" /> {vendor.whoThere} {t('m.home.hereNow')}</span>}
+                  {i === Math.min(media.length, 4) - 1 && media.length > 4 && <span className="vd-count">All {media.length} photos</span>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="vd-stats">
+            <div><b>{vendor.rating ? <><span style={{ color: 'var(--gold)' }}>★</span> {vendor.rating.toFixed(1)}</> : '—'}</b><small>{vendor.reviewCount ? `${vendor.reviewCount} ${vendor.reviewCount === 1 ? t('m.common.review1') : t('m.common.reviewsN')}` : t('m.common.newOnEta')}</small></div>
+            <div><b>{'$'.repeat(tier)}</b><small>{labels.priceNoun(vendor.category) || t('m.priceNoun.OTHER')}</small></div>
+            <div><b style={{ color: isOpen ? 'var(--ok-ink)' : undefined }}>{isOpen ? t('common.open') : t('common.closed')}</b><small>{hoursDetail ?? t('m.vendor.rightNow')}</small></div>
+            {vendor.whoThere > 0 && <div><b>{vendor.whoThere}</b><small>{t('m.home.hereNow')}</small></div>}
+          </div>
+
+          <nav className="vd-tabs" aria-label="On this page">
+            {rows.filter(r => r.show).map(r => <a key={r.key} href={`#vd-${r.key}`}>{r.label}</a>)}
+          </nav>
+
+          <div className="vd-cols">
+            <div className="vd-main">
+              {dealsBlock}
+              {rows.filter(r => r.show).map(r => (
+                <section key={r.key} id={`vd-${r.key}`} className="vd-sec">
+                  <div className="vd-sec-h">
+                    <h2>{sheetTitle[r.key]}</h2>
+                    {r.key === 'reviews' && flags.emailLive && <button className="ui-btn outline sm" onClick={() => (getCurrentUser() ? setReviewOpen(true) : router.push('/login'))}>{t('m.review.write')}</button>}
+                  </div>
+                  {topicBody(r.key)}
+                </section>
+              ))}
+              {related.length > 0 && (
+                <section className="vd-sec">
+                  <div className="vd-sec-h"><h2>{t('m.vendor.alsoLike')}</h2></div>
+                  <div className="vd-related">{related.map(r => <VendorCard key={r.id} vendor={r} variant="tile" />)}</div>
+                </section>
+              )}
+            </div>
+            <aside className="vd-aside">
+              <HandoffCard job="pay" path={`/vendor/${vendor.id}`} title="Pay here, earn here" text="Scan the counter QR with ETA on your phone. Points on every visit and payment." stacked />
+              {saved && !alertsOn && (
+                <div className="ui-card pad vd-alert"><Icon name="bell" size={18} /><span>{alertMsg ?? t('m.vendor.alertPrompt', { name: vendor.name })}</span><button className="ui-btn outline sm" onClick={turnOnLiveAlerts}>{t('m.vendor.turnOn')}</button></div>
+              )}
+              <div className="vd-aside-go">
+                {book && <button className="ui-btn main md" disabled={reserveSoon} onClick={book.run}>{t(book.label)}{reserveSoon ? ` · ${t('m.soon')}` : ''}</button>}
+                <button className={`ui-btn ${book ? 'outline' : 'main'} md`} onClick={handleDirections}><Icon name="navigate" size={16} /> {t('m.nav.directions')}</button>
+                <button className="ui-btn quiet md" onClick={() => setShowAddToTrip(true)}><Icon name="plus" size={16} /> {t('m.addTrip.title')}</button>
+              </div>
+              {(vendor.phone || waLink) && (
+                <div className="vd-aside-go">
+                  {vendor.phone && <a className="ui-btn outline sm" href={`tel:${vendor.phone.replace(/[^+\d]/g, '')}`}><Icon name="phone" size={14} /> {vendor.phone}</a>}
+                  {waLink && <a className="ui-btn outline sm" href={waLink} target="_blank" rel="noopener noreferrer"><Icon name="send" size={14} /> WhatsApp</a>}
+                </div>
+              )}
+            </aside>
+          </div>
+        </div>
+      ) : (
+        <>
       {/* Photos: videos first, then photos; swipe through */}
       <div ref={heroRef} style={{ position: 'relative', height: '40vh', background: 'var(--system-bg-secondary)', overflow: 'hidden', borderBottom: `3px solid ${cat.color}` }}>
         <div onScroll={e => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} style={{ display: 'flex', height: '100%', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none' }}>
@@ -548,47 +846,7 @@ export default function VendorDetailPage() {
           </div>
         )}
 
-        {/* Deals: perks, quiet-hour boosts and flash deals, right on the page (Market's tickets land here) */}
-        {((vendor.perks?.length ?? 0) + (vendor.quietHours?.length ?? 0) + vendor.flashDeals.length) > 0 && (
-          <section style={{ marginBottom: '16px' }} aria-label={t('m.mk.deals')}>
-            <h2 style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--label-primary)', marginBottom: '10px' }}>{t('m.mk.deals')}</h2>
-            <div className="list-in" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {(vendor.quietHours ?? []).map(q => (
-                <div key={q.id} id={`deal-${q.id}`} className={`card vd-deal ${dealLit === q.id ? 'lit' : ''}`} style={{ padding: '14px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'default' }}>
-                  <span className="num-font" style={{ flexShrink: 0, width: '48px', height: '48px', borderRadius: '12px', background: q.live ? '#B82010' : 'var(--rum-tint)', color: q.live ? '#FFFFFF' : 'var(--rum-text)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '17px', fontWeight: 700 }}>{q.multiplier}×</span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: '16px', fontWeight: 700, color: 'var(--label-primary)' }}>{t('m.rw.xPoints', { x: q.multiplier })}</span>
-                    <span style={{ display: 'block', fontSize: '13px', color: q.live ? 'var(--rum-text)' : 'var(--label-secondary)', marginTop: '2px', fontWeight: q.live ? 600 : 400 }}>
-                      {q.live && q.endsAt ? `${t('m.rw.liveNow')} · ${t('m.rw.endsIn', { time: minsLeft(q.endsAt) })}` : q.startMin !== null && q.endMin !== null ? t('m.rw.quietLine', { range: `${clockMin(q.startMin)}–${clockMin(q.endMin)}` }) : null}
-                    </span>
-                  </span>
-                </div>
-              ))}
-              {(vendor.perks ?? []).map(p => (
-                <div key={p.id} id={`deal-${p.id}`} className={`card vd-deal ${dealLit === p.id ? 'lit' : ''}`} style={{ padding: '14px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'default' }}>
-                  <span style={{ flexShrink: 0, width: '48px', height: '48px', borderRadius: '12px', background: '#FFB800', color: '#000000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1.1 }}>
-                    <span className="num-font" style={{ fontSize: '14px', fontWeight: 700 }}>{p.cost.toLocaleString(locale)}</span>
-                    <span style={{ fontSize: '10px', fontWeight: 700 }}>{t('m.mk.pts')}</span>
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: '16px', fontWeight: 700, color: 'var(--label-primary)' }}>{p.name}</span>
-                    <span style={{ display: 'block', fontSize: '13px', color: 'var(--label-secondary)', marginTop: '2px' }}>{p.leftToday > 0 ? t('m.mk.leftToday', { n: p.leftToday }) : t('m.rw.soldOut')}</span>
-                  </span>
-                  <Link href="/rewards" className="btn btn-primary" style={{ minHeight: '36px', padding: '0 14px', fontSize: '14px', textDecoration: 'none' }}>{t('m.vd.redeem')}</Link>
-                </div>
-              ))}
-              {vendor.flashDeals.map(fd => (
-                <div key={fd.id} id={`deal-${fd.id}`} className={`card vd-deal ${dealLit === fd.id ? 'lit' : ''}`} style={{ padding: '14px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'default' }}>
-                  <span style={{ flex: 1 }}>
-                    <span style={{ display: 'block', fontSize: '16px', fontWeight: 700, color: 'var(--label-primary)' }}>{fd.deal}</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', color: 'var(--label-secondary)', marginTop: '2px' }}><Icon name="clock" size={12} /> {formatCountdown(fd.expires, t)}</span>
-                  </span>
-                  <button className="btn btn-primary" onClick={() => claimDeal(fd.id)} disabled={claiming === fd.id} style={{ minHeight: '36px', padding: '0 14px', fontSize: '14px' }}>{claiming === fd.id ? '…' : t('m.vendor.claim')}</button>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        {dealsBlock}
 
         {/* One row per topic; each opens a sheet */}
         <div className="card" style={{ padding: '0 16px', marginBottom: '28px', cursor: 'default' }}>
@@ -618,6 +876,9 @@ export default function VendorDetailPage() {
         )}
       </div>
 
+        </>
+      )}
+
       {/* Topic sheet */}
       <div className={`bottom-sheet-overlay ${sheet ? 'open' : ''}`} onClick={() => setSheet(null)} />
       <div className={`bottom-sheet ${sheet ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label={sheet ? sheetTitle[sheet] : undefined} style={{ maxHeight: '85vh', overflowY: 'auto' }}>
@@ -633,166 +894,7 @@ export default function VendorDetailPage() {
               )}
             </div>
 
-            {sheet === 'about' && <p style={{ fontSize: '15px', lineHeight: 1.55, color: 'var(--label-primary)' }}>{vendor.description}</p>}
-
-            {sheet === 'menu' && (vendor.menuItems?.length ? <VendorMenu items={vendor.menuItems} /> : <LegacyMenu menu={vendor.menu} />)}
-
-            {sheet === 'hours' && (
-              <>
-                {hours && (
-                  <div className="card" style={{ padding: '8px 16px', marginBottom: '16px', cursor: 'default' }}>
-                    {[1, 2, 3, 4, 5, 6, 0].map(d => {
-                      const ranges = hours[DAYS[d]] ?? []
-                      return (
-                        <div key={d} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: '14px', fontWeight: d === todayIdx ? 700 : 400, color: d === todayIdx ? 'var(--label-primary)' : 'var(--label-secondary)' }}>
-                          <span>{t(`m.day.${DAYS[d]}` as 'm.day.mon')}</span>
-                          <span className="num-font">{ranges.length ? ranges.map(([a, b]) => `${formatTime(a)} – ${formatTime(b)}`).join(', ') : t('common.closed')}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-                <PopularTimes data={vendor.popularTimes} />
-              </>
-            )}
-
-            {sheet === 'reviews' && (vendor.reviews.length === 0 ? (
-              <div className="empty-state"><Icon name="star" size={28} style={{ color: 'var(--label-tertiary)' }} /><p>{patois.emptyReviews}</p></div>
-            ) : (
-              <>
-                <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px', marginBottom: '12px', cursor: 'default' }}>
-                  <div style={{ textAlign: 'center', flexShrink: 0 }}>
-                    <p className="num-font" style={{ fontSize: '36px', fontWeight: 700, color: 'var(--label-primary)', lineHeight: 1 }}>{vendor.rating?.toFixed(1)}</p>
-                    <p style={{ color: 'var(--gold)', fontSize: '13px', marginTop: '4px' }}>{'★'.repeat(Math.round(vendor.rating ?? 0))}</p>
-                    <p style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>{vendor.reviews.length} {vendor.reviews.length === 1 ? t('m.common.review1') : t('m.common.reviewsN')}</p>
-                  </div>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    {ratingCounts.map(({ n, count }) => (
-                      <div key={n} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--label-secondary)' }}>
-                        <span className="num-font" style={{ width: '10px' }}>{n}</span>
-                        <div style={{ flex: 1, height: '6px', borderRadius: '3px', background: 'var(--system-bg-secondary)', overflow: 'hidden' }}>
-                          <div style={{ width: `${(count / vendor.reviews.length) * 100}%`, height: '100%', background: 'var(--gold)' }} />
-                        </div>
-                        <span className="num-font" style={{ width: '16px', textAlign: 'right' }}>{count}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {vendor.reviews.map(r => (
-                    <div key={r.id} className="card" style={{ padding: '12px', cursor: 'default' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-                        <div style={{ width: '36px', height: '36px', borderRadius: '50%', overflow: 'hidden', flexShrink: 0, background: 'var(--system-bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          {r.user.avatarUrl ? <img src={r.user.avatarUrl} alt={r.user.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Icon name="user" size={16} style={{ color: 'var(--label-tertiary)' }} />}
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <p style={{ fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{r.user.name}</p>
-                          <div className="rating-text" style={{ gap: 0 }}>
-                            <span style={{ color: 'var(--gold)' }}>{'★'.repeat(Math.max(0, Math.min(5, r.rating)))}</span>
-                            <span style={{ color: 'var(--label-tertiary)' }}>{'★'.repeat(Math.max(0, 5 - r.rating))}</span>
-                          </div>
-                        </div>
-                        <span style={{ fontSize: '12px', color: 'var(--label-tertiary)', flexShrink: 0 }}>{formatDate(r.createdAt, locale)}</span>
-                      </div>
-                      {r.comment && <p style={{ fontSize: '14px', color: 'var(--label-secondary)', lineHeight: 1.4 }}>{r.comment}</p>}
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-6px', marginBottom: '-10px' }}><ReportButton targetType="REVIEW" targetId={r.id} /></div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            ))}
-
-            {sheet === 'location' && (
-              <div className="card" style={{ overflow: 'hidden', cursor: 'default' }}>
-                <div style={{ position: 'relative', height: '240px' }}>
-                  <EtaMap center={{ lat: vendor.lat, lng: vendor.lng }} zoom={15} markers={[{ id: vendor.id, lat: vendor.lat, lng: vendor.lng, color: cat.color, size: 22, label: vendor.name, labelAlways: true }]} label={t('m.vendor.mapOf', { name: vendor.name })} />
-                </div>
-                {vendor.locationStatus === 'UNCONFIRMED' && (
-                  <p style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 16px 0', fontSize: '12px', color: 'var(--label-secondary)' }}>
-                    <Icon name="mapPin" size={12} /> {t('m.vendor.pinUnconfirmed')}
-                  </p>
-                )}
-                <button onClick={handleDirections} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 16px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-                  <Icon name="mapPin" size={18} style={{ color: cat.color, flexShrink: 0 }} />
-                  <span style={{ flex: 1 }}>
-                    <span style={{ display: 'block', fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{vendor.neighborhood}</span>
-                    <span style={{ display: 'block', fontSize: '13px', color: 'var(--label-secondary)' }}>{formatCity(vendor.city)} · {t('m.vendor.getDirections')}</span>
-                  </span>
-                  <Icon name="chevronRight" size={16} style={{ color: 'var(--label-tertiary)' }} />
-                </button>
-              </div>
-            )}
-
-            {sheet === 'info' && (
-              <div className="card" style={{ padding: '4px 16px', cursor: 'default' }}>
-                {goodToKnow.map((g, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: '0.5px solid var(--separator)' }}>
-                    <Icon name={g.icon} size={18} style={{ color: cat.color, flexShrink: 0 }} />
-                    <span style={{ fontSize: '15px', color: 'var(--label-primary)' }}>{g.text}</span>
-                  </div>
-                ))}
-                {vendor.accessibility && vendor.accessibility.length > 0 && (
-                  <div style={{ padding: '12px 0', borderBottom: '0.5px solid var(--separator)' }} aria-label={t('m.exp.accessibility')}>
-                    <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--label-secondary)', marginBottom: '8px' }}>{t('m.vendor.accessConfirmed')}</p>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                      {vendor.accessibility.map(k => <span key={k} className="chip" style={{ cursor: 'default', minHeight: '32px', padding: '4px 12px', fontSize: '13px' }}>♿ {labels.access(k)}</span>)}
-                    </div>
-                  </div>
-                )}
-                {vendor.instagram && (
-                  <a href={vendor.instagram} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: vendor.website ? '0.5px solid var(--separator)' : 'none', color: 'var(--label-primary)', textDecoration: 'none' }}>
-                    <Icon name="instagram" size={18} style={{ color: cat.color, flexShrink: 0 }} /><span style={{ flex: 1, fontSize: '15px' }}>Instagram</span><Icon name="chevronRight" size={16} style={{ color: 'var(--label-tertiary)' }} />
-                  </a>
-                )}
-                {vendor.website && (
-                  <a href={vendor.website} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', color: 'var(--label-primary)', textDecoration: 'none' }}>
-                    <Icon name="globe" size={18} style={{ color: cat.color, flexShrink: 0 }} /><span style={{ flex: 1, fontSize: '15px' }}>{t('m.vendor.website')}</span><Icon name="chevronRight" size={16} style={{ color: 'var(--label-tertiary)' }} />
-                  </a>
-                )}
-              </div>
-            )}
-
-            {sheet === 'deals' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {vendor.flashDeals.map(fd => (
-                  <div key={fd.id} className="card" style={{ padding: '14px', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'default' }}>
-                    <span style={{ flex: 1 }}>
-                      <span style={{ display: 'block', fontSize: '16px', fontWeight: 700, color: 'var(--label-primary)' }}>{fd.deal}</span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', color: 'var(--label-secondary)', marginTop: '2px' }}><Icon name="clock" size={12} /> {formatCountdown(fd.expires, t)}</span>
-                    </span>
-                    <button className="btn btn-primary" onClick={() => claimDeal(fd.id)} disabled={claiming === fd.id} style={{ minHeight: '36px', padding: '0 14px', fontSize: '14px' }}>{claiming === fd.id ? '…' : t('m.vendor.claim')}</button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {sheet === 'experiences' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {vendor.experiences.map(exp => (
-                  <Link key={exp.id} href={`/experiences/${exp.id}`} className="card" style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', textDecoration: 'none' }}>
-                    <span style={{ width: '64px', height: '64px', borderRadius: '12px', overflow: 'hidden', flexShrink: 0, background: 'var(--system-bg-secondary)' }}>
-                      {exp.imageUrl && <Img src={exp.imageUrl} alt="" width={128} height={128} sizes="64px" />}
-                    </span>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: 'block', fontSize: '15px', fontWeight: 700, color: 'var(--label-primary)' }}>{exp.name}</span>
-                      <span style={{ display: 'block', fontSize: '13px', color: 'var(--label-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{exp.tagline}</span>
-                      <Price usd={exp.price} className="card-price" />
-                    </span>
-                    <Icon name="chevronRight" size={14} style={{ color: 'var(--label-tertiary)' }} />
-                  </Link>
-                ))}
-              </div>
-            )}
-
-            {sheet === 'stories' && (
-              <div className="horizontal-scroll">
-                {vendor.stories.map(story => (
-                  <Link key={story.id} href={`/stories?start=${vendor.id}`} aria-label={t('m.stories.open', { name: vendor.name })} style={{ textAlign: 'center', flexShrink: 0 }}>
-                    <div className={`story-ring ${vendor.isPremium ? 'premium' : 'standard'}`}>{story.imageUrl && <img src={story.imageUrl} alt="" />}</div>
-                  </Link>
-                ))}
-              </div>
-            )}
+            {topicBody(sheet)}
           </div>
         )}
       </div>
@@ -875,7 +977,7 @@ export default function VendorDetailPage() {
         </div>
       )}
 
-      {fromExperiences && (
+      {(fromExperiences || wide) && (
         <AddToTripSheet vendor={showAddToTrip ? { id: vendor.id, name: vendor.name } : null} onClose={() => setShowAddToTrip(false)} />
       )}
     </main>

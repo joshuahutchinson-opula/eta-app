@@ -7,6 +7,7 @@
 'use client'
 
 import ComingSoon from '@/components/ComingSoon'
+import { HandoffCard, useWide } from '@/components/ui'
 import { useFlags } from '@/lib/flags-client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -54,6 +55,7 @@ export default function ExploreModePage() {
   const router = useRouter()
   const { t } = useLang()
   const flags = useFlags()
+  const wide = useWide()
   const errorText = useErrorText()
   const { city, ready } = useRegion()
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
@@ -156,6 +158,23 @@ export default function ExploreModePage() {
 
   const activeQuest = state?.quests.find(q => q.started && !q.completed) ?? null
   const hintText = hint ? (hint.band <= 1 ? t('m.ex.hint.burning') : hint.band === 2 ? t('m.ex.hint.hot') : hint.band === 3 ? t('m.ex.hint.warm') : t('m.ex.hint.cold')) : null
+
+  // Explore mode follows you on foot: on a big screen, hand it to the phone.
+  if (wide) {
+    return (
+      <main className="gw-page" style={{ minHeight: '70vh', justifyContent: 'center' }}>
+        <div className="pay-web">
+          <div>
+            <p className="wh-eyebrow">Explore mode</p>
+            <h1 className="pay-web-h">The map lifts as you walk</h1>
+            <p className="pay-web-sub">Secret spots, quests and badges unlock where you stand, so Explore mode lives on your phone. Everything you find shows up here too.</p>
+            <Link href="/experiences?mode=discover" className="ui-btn outline md">Browse the map here</Link>
+          </div>
+          <HandoffCard job="explore" path="/explore" stacked />
+        </div>
+      </main>
+    )
+  }
 
   if (signedIn === false) {
     return (

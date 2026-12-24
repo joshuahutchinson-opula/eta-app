@@ -13,10 +13,12 @@ import { haversineKm } from '@/lib/routing'
 import { CHECKIN_RADIUS_M } from '@/lib/checkins'
 import { useLang, useErrorText } from '@/lib/i18n-client'
 import { hapticRewardRedeemed } from '@/lib/haptics'
+import { HandoffCard, useWide } from '@/components/ui'
 
 export default function CheckInButton({ target }: { target: { kind: 'photospot'; id: string; lat: number; lng: number } }) {
   const { t } = useLang()
   const errorText = useErrorText()
+  const wide = useWide()
   const [watching, setWatching] = useState(false)
   const pos = useWatchedLocation(watching)
   const [busy, setBusy] = useState(false)
@@ -48,6 +50,9 @@ export default function CheckInButton({ target }: { target: { kind: 'photospot';
       setBusy(false)
     }
   }
+
+  // Checking in needs you standing there: from a computer, hand it to the phone.
+  if (wide) return <HandoffCard job="checkin" title="Check in from your phone" text="Points for checking in need you at the spot. Open this page on your phone when you get there." />
 
   return (
     <div className="card" style={{ padding: '12px 14px', marginBottom: '20px', cursor: 'default' }}>

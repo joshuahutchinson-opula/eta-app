@@ -4,6 +4,8 @@
 // help, embassies, vetted transport, and sharing your booked trip.
 'use client'
 
+import { HandoffCard, useWide } from '@/components/ui'
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Dock from '@/components/Dock'
@@ -47,6 +49,9 @@ export default function SafetyPage() {
   const [user, setUser] = useState<CurrentUser | null>(null)
   // "I feel unsafe"
   const [unsafeOpen, setUnsafeOpen] = useState(false)
+  const wide = useWide()
+  const wideRef = useRef(wide)
+  wideRef.current = wide
   const [live, setLive] = useState<{ token: string; url: string } | null>(null)
   const [liveState, setLiveState] = useState<'idle' | 'locating' | 'sharing' | 'noLocation'>('idle')
   const [liveError, setLiveError] = useState<string | null>(null)
@@ -94,6 +99,8 @@ export default function SafetyPage() {
     triggerHaptic('heavy')
     setUnsafeOpen(true)
     setLiveError(null)
+    // A computer can't follow you: the numbers, and the live link from the phone.
+    if (wideRef.current) return
     if (live || !getCurrentUser()) return
     if (!navigator.geolocation) { setLiveState('noLocation'); return }
     setLiveState('locating')
@@ -116,6 +123,11 @@ export default function SafetyPage() {
       { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
     )
   }
+
+  // Handed off from a computer (?unsafe=1): open I feel unsafe straight away.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('unsafe') === '1' && !window.matchMedia('(min-width: 900px)').matches) feelUnsafe()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const stopSharing = async () => {
     if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current)
@@ -245,7 +257,9 @@ export default function SafetyPage() {
           <div style={{ padding: '0 20px 24px' }}>
             <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '20px', fontWeight: 700, color: 'var(--error)', marginBottom: '12px' }}><Icon name="shield" size={20} /> {t('m.safety.unsafe')}</h3>
             {numbers}
-            {!user ? (
+            {wide ? (
+              <HandoffCard job="safety" path="/safety?unsafe=1" title="Share your live location from your phone" text="Your phone knows where you are; this computer doesn’t. Scan or send it, then tap I feel unsafe there." stacked />
+            ) : !user ? (
               <p style={{ fontSize: '13px', color: 'var(--label-secondary)', margin: '8px 0 12px' }}>{t('m.safety.loginForLive')} <Link href="/login?next=/safety" style={{ color: 'var(--rum-text)', fontWeight: 600 }}>{t('m.profile.login')}</Link></p>
             ) : liveState === 'noLocation' ? (
               <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', margin: '8px 0 12px' }}>{t('m.safety.locationNeeded')}</p>
