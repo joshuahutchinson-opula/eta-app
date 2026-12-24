@@ -34,6 +34,7 @@ import { categoryStyle } from '@/lib/vendor-style'
 import type { DictKey } from '@/lib/i18n'
 import type { MarketData } from '@/lib/market'
 import { Chapter, MkIcon, useNow } from '@/components/market/bits'
+import { useWide } from '@/components/ui'
 import { AllVendors, BarsGrid, BonPanel, CraftsMosaic, DealsRow, DishesRow, Essentials, JerkSpots, LocalFavs, NearYouNow, OpenLate, StaysRow, type Ctx } from '@/components/market/Sections'
 
 const EtaMap = dynamic(() => import('@/components/map/EtaMap'), { ssr: false })
@@ -59,6 +60,8 @@ export default function MarketTab() {
   const [jumpFixed, setJumpFixed] = useState(false)
   const [active, setActive] = useState<ChapterId>('picks')
   const jumpRef = useRef<HTMLDivElement>(null)
+  const filtersRef = useRef<HTMLDivElement>(null)
+  const wide = useWide()
   const ticking = Boolean(data?.deals.some(d => d.kind === 'boost' && d.endsAt))
   const now = useNow(ticking ? 1000 : 30000)
 
@@ -140,6 +143,21 @@ export default function MarketTab() {
     document.getElementById(`mk-${id}`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
   }
 
+  // Wide: one sticky chapter bar under the top bar, with Map and Filters on its right.
+  const webBar = (
+    <div className="mkw-bar">
+      <div className="mkw-bar-in">
+        <div className="mkw-chs" role="tablist" aria-label={t('m.mk.jumpTo')}>
+          {chapters.map(id => <button key={id} role="tab" aria-selected={active === id} className={`ui-chip sm${active === id ? ' on' : ''}`} onClick={() => jump(id)}>{t(CHAPTER_KEYS[id])}</button>)}
+        </div>
+        <div className="mkw-bar-go">
+          <button className="ui-btn outline sm" onClick={() => setMapOpen(true)}><MkIcon name="map" size={14} /> {t('m.mk.map')}</button>
+          {chapters.includes('all') && <button className="ui-btn outline sm" onClick={() => { jump('all'); setTimeout(() => filtersRef.current?.focus({ preventScroll: true }), 400) }}><Icon name="filter" size={14} /> Filters</button>}
+        </div>
+      </div>
+    </div>
+  )
+
   const jumpBar = (fixed: boolean) => (
     <div ref={fixed ? undefined : jumpRef} className={`mk-jump ${fixed ? `fixed ${jumpFixed ? 'on' : ''}` : ''}`} aria-hidden={fixed && !jumpFixed}>
       <div className="mk-scroll" role="tablist" aria-label={t('m.mk.jumpTo')}>
@@ -161,10 +179,19 @@ export default function MarketTab() {
     </header>
   )
 
+  const openLateCount = data ? data.openLate.filter(r => Date.parse(r.closesAt) > now).length : 0
+  const webTop = (
+    <header className="mkw-top">
+      <h1 className="xw-h1">{t('m.mk.title')}</h1>
+      {data && <p className="ui-small">{data.vendors.length} places in {town.name}{openLateCount ? ` · ${openLateCount} open late tonight` : ''}</p>}
+    </header>
+  )
+
   return (
-    <main className="mk">
-      <BrandedRefresh refreshing={refreshing} onRefresh={refresh} />
-      {top}
+    <main className={`mk${wide ? ' mk-web' : ''}`}>
+      {!wide && <BrandedRefresh refreshing={refreshing} onRefresh={refresh} />}
+      {wide && data && chapters.length > 0 && webBar}
+      {wide ? webTop : top}
 
       {!data ? (
         failed ? <div className="mk-body" style={{ paddingTop: '24px' }}><ErrorState onRetry={load} /></div> : (
@@ -182,8 +209,8 @@ export default function MarketTab() {
         </div>
       ) : (
         <div key={city} className="content-fade-in">
-          {jumpBar(false)}
-          {jumpBar(true)}
+          {!wide && jumpBar(false)}
+          {!wide && jumpBar(true)}
           <div className="mk-body">
             {lateFirst && <OpenLate ctx={ctx} rows={data.openLate} />}
 
@@ -216,7 +243,7 @@ export default function MarketTab() {
 
             {chapters.includes('all') && <>
               <Chapter id="mk-all" title={t('m.mk.ch.all')} first={chapters[0] === 'all'} />
-              <AllVendors ctx={ctx} vendors={data.vendors} />
+              <AllVendors ctx={ctx} vendors={data.vendors} wide={wide} filtersRef={filtersRef} />
             </>}
           </div>
         </div>
@@ -239,7 +266,7 @@ export default function MarketTab() {
         </div>
       )}
 
-      <Dock />
+      {!wide && <Dock />}
     </main>
   )
 }

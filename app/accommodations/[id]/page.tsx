@@ -19,6 +19,8 @@ import BackButton from '@/components/BackButton'
 import Img from '@/components/Img'
 import { directionsUrl } from '@/lib/calendar'
 import { triggerHaptic } from '@/lib/haptics'
+import { useWide } from '@/components/ui'
+import StayWide from '@/components/market/StayWide'
 
 interface Accommodation {
   id: string
@@ -52,6 +54,7 @@ export default function AccommodationDetailPage() {
   useMorphIn(heroRef, Boolean(accom))
   const [state, setState] = useState<'loading' | 'ready' | 'notFound' | 'error'>('loading')
   const [slide, setSlide] = useState(0)
+  const wide = useWide()
 
   const load = useCallback(async () => {
     setState('loading')
@@ -95,6 +98,8 @@ export default function AccommodationDetailPage() {
     accom.email && { key: 'mail', icon: 'journal', label: t('m.stay.email'), href: `mailto:${accom.email}?subject=${encodeURIComponent(t('m.stay.mailSubject', { name: accom.name }))}` }
   ].filter(Boolean) as Array<{ key: string; icon: string; label: string; href: string; primary?: boolean }>
   const directions = directionsUrl({ lat: accom.lat, lng: accom.lng, name: accom.name })
+
+  if (wide) return <StayWide accom={accom} photos={photos} contacts={contacts} directions={directions} />
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', position: 'relative', paddingBottom: '40px' }}>

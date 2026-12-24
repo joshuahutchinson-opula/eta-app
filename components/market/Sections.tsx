@@ -63,7 +63,7 @@ export function BonPanel({ ctx, items, signedIn }: { ctx: Ctx; items: MarketData
   const shown = items.map(b => ({ b, v: ctx.vendor(b.vendorId) })).filter(x => x.v).slice(0, 4)
   if (!shown.length) return null
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.bon')}>
+    <section className="mk-sec" data-s="bon" aria-label={ctx.t('m.mk.bon')}>
       <div className="mk-bon">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
           <h2 className="mk-st">{ctx.t('m.mk.bon')}</h2>
@@ -89,7 +89,7 @@ export function DishesRow({ ctx, dishes }: { ctx: Ctx; dishes: MarketData['dishe
   const reduce = useReducedMotion()
   if (!dishes.length) return null
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.dishes')}>
+    <section className="mk-sec" data-s="dishes" aria-label={ctx.t('m.mk.dishes')}>
       <SectionHead title={ctx.t('m.mk.dishes')} />
       <div className="mk-scroll list-in">
         {dishes.map(d => (
@@ -117,7 +117,7 @@ export function DealsRow({ ctx, deals }: { ctx: Ctx; deals: MarketData['deals'] 
   if (!live.length) return null
   const x = (m: number) => (Number.isInteger(m) ? String(m) : m.toFixed(1))
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.deals')}>
+    <section className="mk-sec" data-s="deals" aria-label={ctx.t('m.mk.deals')}>
       <SectionHead title={ctx.t('m.mk.deals')} action={<Link href="/rewards" className="mk-all">{ctx.t('m.common.seeAll')}</Link>} />
       <div className="mk-scroll list-in">
         {live.map(d => d.kind === 'perk' ? (
@@ -213,7 +213,7 @@ export function NearYouNow({ ctx, vendors, onOpenMap }: { ctx: Ctx; vendors: MkV
   if (!near.length) return null
   const line = (v: MkVendor) => [ctx.category(v.category), v.note ?? (v.open.state === 'open' && v.open.closes ? ctx.t('m.mk.closesAt', { time: clockHHMM(v.open.closes, ctx.locale) }) : v.neighborhood)].filter(Boolean).join(' · ')
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.near')}>
+    <section className="mk-sec" data-s="near" aria-label={ctx.t('m.mk.near')}>
       <SectionHead title={ctx.t('m.mk.near')} action={<button className="mk-all" onClick={() => { tap(); onOpenMap() }}>{ctx.t('m.mk.openMap')}</button>} />
       {!ctx.hasLocation && <p className="sub" style={{ margin: '-4px 0 10px', fontSize: '13px', fontWeight: 600 }}>{ctx.t('m.near.central', { town: ctx.town })}</p>}
       <div className="mk-card mk-near">
@@ -241,7 +241,7 @@ export function LocalFavs({ ctx, favs }: { ctx: Ctx; favs: MarketData['localFavs
   const shown = favs.map(f => ({ f, v: ctx.vendor(f.vendorId) })).filter(x => x.v)
   if (!shown.length) return null
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.localFavs')}>
+    <section className="mk-sec" data-s="localFavs" aria-label={ctx.t('m.mk.localFavs')}>
       <SectionHead title={ctx.t('m.mk.localFavs')} />
       <div className="mk-scroll list-in">
         {shown.map(({ f, v }) => (
@@ -272,7 +272,7 @@ export function JerkSpots({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
   const heatLabel = (n: number) => ctx.t('m.mk.heatOf', { n })
   const topMeta = [top.note, walkText(ctx, top)].filter(Boolean).join(' · ') || top.neighborhood
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.jerk')}>
+    <section className="mk-sec" data-s="jerk" aria-label={ctx.t('m.mk.jerk')}>
       <SectionHead title={ctx.t('m.mk.jerk')} action={list.length > 3 ? <Link href="/search?q=jerk" className="mk-all">{ctx.t('m.common.seeAll')}</Link> : undefined} />
       <Link href={`/vendor/${top.id}`} onClick={tap} className="mk-ph mk-jerk-hero press">
         <span data-morph style={{ position: 'absolute', inset: 0 }}><Photo src={top.image} sizes="100vw" alt={top.name} /></span>
@@ -330,7 +330,7 @@ export function BarsGrid({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
     return { live: false, pct: 0, text: ctx.t('m.mk.happyHour', { range }) }
   }
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.bars')}>
+    <section className="mk-sec" data-s="bars" aria-label={ctx.t('m.mk.bars')}>
       <SectionHead title={ctx.t('m.mk.bars')} action={ids.length > 4 ? <Link href="/vendors?category=DRINKS" className="mk-all">{ctx.t('m.common.seeAll')}</Link> : undefined} />
       <div className="mk-bars list-in">
         {list.map(v => {
@@ -368,7 +368,7 @@ export function OpenLate({ ctx, rows }: { ctx: Ctx; rows: MarketData['openLate']
   if (!live.length) return null
   const openCount = live.filter(x => Date.parse(x.r.opensAt) <= ctx.now).length
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.openLate')}>
+    <section className="mk-sec" data-s="openLate" aria-label={ctx.t('m.mk.openLate')}>
       <div className="mk-late">
         <div className="mk-late-glow" aria-hidden />
         <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '10px' }}>
@@ -412,7 +412,7 @@ export function CraftsMosaic({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
   const list = ids.map(ctx.vendor).filter((v): v is MkVendor => Boolean(v)).slice(0, 3)
   if (!list.length) return null
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.crafts')}>
+    <section className="mk-sec" data-s="crafts" aria-label={ctx.t('m.mk.crafts')}>
       <SectionHead title={ctx.t('m.mk.crafts')} action={ids.length > 3 ? <Link href="/search?q=craft" className="mk-all">{ctx.t('m.common.seeAll')}</Link> : undefined} />
       <div className="mk-mosaic list-in">
         {list.map((v, i) => (
@@ -480,7 +480,7 @@ export function StaysRow({ ctx, stays }: { ctx: Ctx; stays: MarketData['stays'] 
     try { localStorage.setItem(STAY_KEY, JSON.stringify(next)) } catch {}
   }
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.stays')}>
+    <section className="mk-sec" data-s="stays" aria-label={ctx.t('m.mk.stays')}>
       <SectionHead title={ctx.t('m.mk.stays')} />
       <div className="mk-scroll list-in" style={{ scrollSnapType: 'x mandatory' }}>
         {stays.map(s => <div key={s.id} style={{ position: 'relative', flex: '0 0 290px', scrollSnapAlign: 'start' }}><StayCard ctx={ctx} s={s} saved={saved.includes(s.id)} onSave={() => toggle(s.id)} /></div>)}
@@ -500,7 +500,7 @@ export function Essentials({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
   const shops = list.filter(v => !topups.includes(v)).slice(0, 4)
   const closes = (v: MkVendor) => v.open.state === 'open' && v.open.closes ? ctx.t('m.mk.closesAt', { time: clockHHMM(v.open.closes, ctx.locale) }) : null
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.essentials')}>
+    <section className="mk-sec" data-s="essentials" aria-label={ctx.t('m.mk.essentials')}>
       <SectionHead title={ctx.t('m.mk.essentials')} />
       <div className="mk-card mk-ess list-in">
         {shops.map(v => {
@@ -551,12 +551,13 @@ function inFilter(v: MkVendor, f: Filter) {
   return ['WELLNESS', 'ACTIVITY', 'BEACH', 'TRANSPORT'].includes(v.category) && !v.tags.some(t => SHOP_TAGS.includes(t))
 }
 
-export function AllVendors({ ctx, vendors }: { ctx: Ctx; vendors: MkVendor[] }) {
+export function AllVendors({ ctx, vendors, wide = false, filtersRef }: { ctx: Ctx; vendors: MkVendor[]; wide?: boolean; filtersRef?: React.Ref<HTMLDivElement> }) {
   const [filter, setFilter] = useState<Filter>('all')
   const shown = vendors.filter(v => inFilter(v, filter))
   const km = (v: MkVendor) => { const m = ctx.hasLocation ? minutesTo(ctx.from, v) : null; return m ? `${m.min} ${m.walk ? ctx.t('m.mk.minWalk') : ctx.t('m.mk.minDrive')}` : null }
+  if (wide) return <AllVendorsWide ctx={ctx} vendors={vendors} filtersRef={filtersRef} />
   return (
-    <section className="mk-sec" aria-label={ctx.t('m.mk.all')}>
+    <section className="mk-sec" data-s="all" aria-label={ctx.t('m.mk.all')}>
       <SectionHead title={ctx.t('m.mk.all')} action={<span className="sub num" style={{ fontSize: '13px', minHeight: '44px', display: 'flex', alignItems: 'center' }}>{vendors.length}</span>} />
       <div className="mk-scroll" role="tablist" aria-label={ctx.t('m.mk.all')} style={{ marginBottom: '8px' }}>
         {FILTERS.map(f => (
@@ -575,6 +576,80 @@ export function AllVendors({ ctx, vendors }: { ctx: Ctx; vendors: MkVendor[] }) 
         ))}
       </div>
       {shown.length > 8 && <Link href="/vendors" className="mk-all" style={{ justifyContent: 'center' }}>{ctx.t('m.common.seeAll')}</Link>}
+    </section>
+  )
+}
+
+// ---------- All vendors, from 900 px: filters on the left, cards on the right ----------
+
+const W_TYPES: Array<{ id: Exclude<Filter, 'all'>; label: DictKey }> = [
+  { id: 'food', label: 'm.mk.f.food' }, { id: 'drinks', label: 'm.mk.f.drinks' }, { id: 'shops', label: 'm.mk.f.shops' }, { id: 'services', label: 'm.mk.f.services' }
+]
+const W_PRICES = ['$', '$$', '$$$']
+type Sort = 'near' | 'rating' | 'name'
+
+function AllVendorsWide({ ctx, vendors, filtersRef }: { ctx: Ctx; vendors: MkVendor[]; filtersRef?: React.Ref<HTMLDivElement> }) {
+  const [types, setTypes] = useState<string[]>([])
+  const [prices, setPrices] = useState<string[]>([])
+  const [openOnly, setOpenOnly] = useState(false)
+  const [bonOnly, setBonOnly] = useState(false)
+  const [sort, setSort] = useState<Sort>('near')
+  const [more, setMore] = useState(false)
+  const flip = (list: string[], set: (v: string[]) => void, id: string) => set(list.includes(id) ? list.filter(x => x !== id) : [...list, id])
+  const mins = (v: MkVendor) => minutesTo(ctx.from, v)
+  const shown = vendors
+    .filter(v => !types.length || types.some(t => inFilter(v, t as Filter)))
+    .filter(v => !prices.length || prices.includes(v.priceRange))
+    .filter(v => !openOnly || v.open.state === 'open')
+    .filter(v => !bonOnly || v.isPremium)
+    .sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'rating' ? (b.rating ?? 0) - (a.rating ?? 0) : (mins(a)?.min ?? 999) - (mins(b)?.min ?? 999))
+  const box = (on: boolean, label: string, onChange: () => void) => (
+    <label className="mkw-check"><input type="checkbox" checked={on} onChange={onChange} /> {label}</label>
+  )
+  const list = more ? shown : shown.slice(0, 12)
+  return (
+    <section className="mk-sec mkw-all" data-s="all" aria-label={ctx.t('m.mk.all')}>
+      <div className="mkw-filters" ref={filtersRef} tabIndex={-1}>
+        <p className="mkw-ft">Filters</p>
+        <p className="mkw-fh">Type</p>
+        {W_TYPES.map(x => <div key={x.id}>{box(types.includes(x.id), ctx.t(x.label), () => flip(types, setTypes, x.id))}</div>)}
+        <p className="mkw-fh">Price</p>
+        {W_PRICES.map(p => <div key={p}>{box(prices.includes(p), p, () => flip(prices, setPrices, p))}</div>)}
+        <p className="mkw-fh">Good to know</p>
+        <div>{box(openOnly, 'Open now', () => setOpenOnly(o => !o))}</div>
+        <div>{box(bonOnly, 'B.O.N member', () => setBonOnly(o => !o))}</div>
+      </div>
+      <div className="mkw-results">
+        <div className="mkw-rhead">
+          <b>{shown.length} places in {ctx.town}</b>
+          <label className="mkw-sort">Sort
+            <select value={sort} onChange={e => setSort(e.target.value as Sort)}>
+              <option value="near">Nearest</option><option value="rating">Top rated</option><option value="name">A to Z</option>
+            </select>
+          </label>
+        </div>
+        {shown.length === 0 ? <p className="sub" style={{ padding: '40px 0', textAlign: 'center' }}>Nothing matches those filters.</p> : (
+          <div className="mkw-grid">
+            {list.map(v => {
+              const m = ctx.hasLocation ? mins(v) : null
+              return (
+                <Link key={v.id} href={`/vendor/${v.id}`} className="wh-place">
+                  <span className="wh-place-img">
+                    {v.image && <Img src={v.image} alt="" width={600} height={420} sizes="300px" />}
+                    {v.isPremium && <span className="wh-badge">★ B.O.N</span>}
+                    {m && <span className="mkw-min">{m.min} min</span>}
+                  </span>
+                  <span className="wh-place-t">
+                    <span className="mkw-name"><b>{v.name}</b>{v.rating ? <small className="mkw-rate">★ {v.rating.toFixed(1)}</small> : null}</span>
+                    <small>{[ctx.category(v.category), v.priceRange].filter(Boolean).join(' · ')}</small>
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
+        )}
+        {shown.length > 12 && !more && <button className="ui-btn outline md mkw-more" onClick={() => setMore(true)}>Show all {shown.length}</button>}
+      </div>
     </section>
   )
 }
