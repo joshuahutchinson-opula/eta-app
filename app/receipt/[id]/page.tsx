@@ -67,7 +67,7 @@ export default function ReceiptPage() {
   )
 
   return (
-    <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', padding: '16px 16px 40px' }}>
+    <main className="rc-page" style={{ minHeight: '100dvh', background: 'var(--system-bg)', padding: '16px 16px 40px' }}>
       <div style={{ marginBottom: '16px' }}><BackButton fallback="/bookings" /></div>
 
       {state === 'loading' ? (

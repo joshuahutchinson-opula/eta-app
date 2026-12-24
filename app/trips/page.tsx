@@ -23,6 +23,8 @@ import { answerChange, deleteTrip, refreshTrips, STAGE_EVENT, allTrips, type Tri
 import { jamaicaDayKey } from '@/lib/trip-dates'
 import { townFor } from '@/lib/regions'
 import { triggerHaptic } from '@/lib/haptics'
+import { Avatar, Button, Card, StatusTag, useWide } from '@/components/ui'
+import { spotMedia } from '@/lib/spot-media'
 
 interface Stats { places: number; explored: number; photos: string[] }
 
@@ -34,6 +36,7 @@ export default function TripsPage() {
   const [stats, setStats] = useState<Record<string, Stats>>({})
   const [msg, setMsg] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<TripView | null>(null)
+  const wide = useWide()
 
   useEffect(() => {
     const read = () => setTrips(allTrips())
@@ -68,6 +71,69 @@ export default function TripsPage() {
   const days = (trip: TripView) => {
     const n = Math.round((Date.parse(trip.start) - Date.parse(today)) / 86400000)
     return n <= 0 ? t('m.trips.onNow') : n === 1 ? t('m.trips.oneDay') : t('m.trips.days', { n })
+  }
+
+  if (wide) {
+    const now = upcoming.filter(x => x.start <= today)
+    const later = upcoming.filter(x => x.start > today)
+    const name = (trip: TripView) => [townFor(trip.city).name, ...trip.legs.slice(1).map(l => townFor(l.city).name)].join(' → ')
+    return (
+      <main className="xe">
+        <div className="gw-page">
+          <div className="xr-head">
+            <h1 className="xe-h1">{t('m.trips.title')}</h1>
+            <Button size="lg" icon="plus" onClick={() => openPlanTrip({})}>{t('m.trips.plan')}</Button>
+          </div>
+          {msg && <p role="status" className="ui-small">{msg}</p>}
+          {now.length > 0 && <p className="wh-eyebrow tr-eb">Now</p>}
+          {now.map(trip => (
+            <Card key={trip.id} className="tr-now" href={`/trips/${trip.id}/plan`}>
+              <span className="tr-now-img"><Img src={spotMedia('sevenMile').photo} alt="" width={900} height={500} sizes="40vw" /><span className="wh-tag"><span className="live-dot" /> {t('m.trips.onNow')}</span></span>
+              <span className="tr-now-t">
+                <b>{name(trip)}</b>
+                <small>{range(trip.start, trip.end)}{trip.stayName ? ` · stay: ${trip.stayName}` : ''}</small>
+                {trip.members.length > 1 && <span className="tp-faces">{trip.members.slice(0, 5).map(m => <Avatar key={m.name} name={m.name} size={26} />)}<small>{trip.members.length} in the crew</small></span>}
+              </span>
+            </Card>
+          ))}
+          <p className="wh-eyebrow tr-eb">{t('m.trips.upcoming')}</p>
+          {later.length === 0 ? <p className="ui-small">{t('m.trips.noneUpcoming')}</p> : later.map(trip => (
+            <Card key={trip.id} className="tr-row">
+              <span className="tr-thumb"><Img src={spotMedia(trip.city === 'NEGRIL' ? 'lighthouse' : 'blueHole').photo} alt="" width={220} height={160} sizes="110px" /></span>
+              <span className="tr-row-t">
+                <b>{name(trip)}</b>
+                <small>{range(trip.start, trip.end)} · {trip.stayName ?? t('m.trips.noStay')}{trip.members.length > 1 ? ` · ${trip.members.map(m => m.name).join(', ')}` : ''}</small>
+                {trip.pendingChange && <small className="tr-change">{trip.pendingChange.mine ? t('m.trips.changeWaiting', { dates: range(trip.pendingChange.start, trip.pendingChange.end) }) : t('m.trips.changeAsk', { name: trip.pendingChange.proposedBy, dates: range(trip.pendingChange.start, trip.pendingChange.end) })}</small>}
+              </span>
+              <StatusTag tone="dark">{days(trip)}</StatusTag>
+              {trip.pendingChange && !trip.pendingChange.mine && !trip.pendingChange.approvedByMe && <>
+                <Button size="sm" onClick={() => answerChange(trip.id, trip.pendingChange!.id, true).catch(e => setMsg(errorText(e)))}>{t('m.trips.confirm')}</Button>
+                <Button size="sm" variant="outline" onClick={() => answerChange(trip.id, trip.pendingChange!.id, false).catch(e => setMsg(errorText(e)))}>{t('m.trips.decline')}</Button>
+              </>}
+              <Button size="sm" variant="outline" href={`/trips/${trip.id}/plan`}>Plan</Button>
+              <Button size="sm" variant="outline" onClick={() => openPlanTrip({ tripId: trip.id })}>{t('m.trips.edit')}</Button>
+              {trip.inviteCode && <Button size="sm" variant="outline" onClick={() => invite(trip)}>{t('m.trips.invite')}</Button>}
+              <Button size="sm" variant="danger" onClick={() => remove(trip)}>{trip.isOwner === false ? t('m.trips.leave') : t('m.trips.delete')}</Button>
+            </Card>
+          ))}
+          <p className="wh-eyebrow tr-eb">{t('m.trips.past')}</p>
+          {past.length === 0 ? <p className="ui-small">{t('m.trips.nonePast')}</p> : (
+            <div className="xev-grid">
+              {past.map(trip => {
+                const st = stats[trip.id]
+                return (
+                  <Link key={trip.id} href="/recap" className="wh-spot tr-past">
+                    {st?.photos[0] ? <Img src={st.photos[0]} alt="" width={700} height={500} sizes="33vw" /> : <Img src={spotMedia('lighthouse').photo} alt="" width={700} height={500} sizes="33vw" />}
+                    <span className="wh-shade" />
+                    <span className="wh-hero-t"><b>{townFor(trip.city).name}</b><small>{range(trip.start, trip.end)} · {t('m.trips.pastStats', { places: st?.places ?? 0, explored: st?.explored ?? 0 })}</small><small className="tr-recap">{t('m.trips.recap')}</small></span>
+                  </Link>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </main>
+    )
   }
 
   return (

@@ -10,7 +10,8 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import QRCode from '@/components/QRCode'
-import { HandoffCard, useWide } from '@/components/ui'
+import { Avatar, Button, Card, HandoffCard, StatusTag, useWide } from '@/components/ui'
+import Icon from '@/lib/icons'
 import BackButton from '@/components/BackButton'
 import Price from '@/components/Price'
 import { apiJson } from '@/lib/api-client'
@@ -82,6 +83,73 @@ export default function TicketPage() {
   if (!view) return <main style={{ padding: 16 }}><BackButton fallback="/bookings" />{msg && <p role="alert">{msg}</p>}</main>
   const start = new Date(view.event.startAt)
   const live = view.qr?.mode === 'LIVE'
+
+  if (wide) {
+    const fixed = view.qr?.mode === 'FIXED' ? view.qr : null
+    const hero = start.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'America/Jamaica' })
+    const doors = start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Jamaica' })
+    return (
+      <main className="xe">
+        <div className="gw-page">
+          <Link href="/bookings" className="xe-back"><Icon name="chevronLeft" size={16} /> Bookings</Link>
+          <div className="tk-grid">
+            <div className="ui-card tk-card">
+              <div className="tk-top">
+                <p className="gd-eyebrow">{hero} · {doors}</p>
+                <h1>{view.event.title}</h1>
+                <p>{view.event.venueName}</p>
+              </div>
+              <div className="tk-body">
+                {view.status === 'USED' && <StatusTag tone="dark" icon="check">Checked in</StatusTag>}
+                {view.status === 'CONFIRMED' && live && <HandoffCard job="ticket" title="The QR shows on your phone" text="It changes every 30 s from 24 h before, so a screenshot won’t work." stacked />}
+                {view.status === 'CONFIRMED' && fixed && code && <QRCode value={code} size={200} label="Ticket QR" />}
+                {fixed && <p className="tk-code num">{fixed.code}</p>}
+                {view.status === 'CONFIRMED' && view.qr && 'availableAt' in view.qr && <p className="ui-small">Your live QR appears {new Date(view.qr.availableAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Jamaica' })}, 24 hours before the start.</p>}
+                <b className="tk-holder">{view.holder} · {view.type}</b>
+                {view.status === 'CONFIRMED' && <p className="ui-small">{view.warning}</p>}
+                {view.table && <p className="ui-small"><b>Table:</b> {view.table.name}</p>}
+                <Button variant="outline" href={`/events/${view.event.id}`}>Event page</Button>
+              </div>
+            </div>
+            <div className="tk-side">
+              <Card pad className="tk-sec">
+                <div className="xe-rev-head"><b>Your ticket</b><StatusTag tone={view.status === 'CONFIRMED' ? 'ok' : view.status === 'USED' ? 'dark' : 'bad'}>{view.status === 'CONFIRMED' ? 'Paid' : view.status === 'USED' ? 'Used' : view.status.charAt(0) + view.status.slice(1).toLowerCase()}</StatusTag></div>
+                <div className="tk-line"><span>{view.type} × 1</span><b><Price usd={view.priceCents / 100} /></b></div>
+                <div className="tk-line tk-total"><span>Paid</span><b><Price usd={view.paidCents / 100} /></b></div>
+                {view.status === 'CONFIRMED' && <p className="ui-small">{view.refundLine}</p>}
+                {view.status === 'CONFIRMED' && (
+                  <div className="tk-acts">
+                    {refund?.ok && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => apiJson(`/api/tickets/${id}/cancel`, { method: 'POST' }), 'Refunded to your ETA Wallet.')}>Get a refund · <Price usd={refund.refundCents / 100} /></Button>}
+                    {view.sellBackAt
+                      ? <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => apiJson(`/api/tickets/${id}/sell-back`, { method: 'DELETE' }), 'It’s yours again.')}>Selling back · Keep it instead</Button>
+                      : <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => apiJson(`/api/tickets/${id}/sell-back`, { method: 'POST' }), 'Listed. You get the full price back when someone buys it; until then it’s still yours.')}>Sell back</Button>}
+                  </div>
+                )}
+              </Card>
+              {msg && <p role="status" className="ui-card tk-msg">{msg}</p>}
+              {view.status === 'CONFIRMED' && (
+                <Card pad className="tk-sec">
+                  <b>Can’t make it?</b>
+                  <p className="ui-small">Send your ticket to a friend on ETA. Up to 2 hours before the start. They get a new QR and yours stops working.</p>
+                  <div className="tk-send">
+                    <input id="send-to" type="email" aria-label="Their email" placeholder="Their email" value={sendTo} onChange={e => setSendTo(e.target.value)} />
+                    <Button size="sm" variant="outline" disabled={busy || !sendTo.includes('@')} onClick={send}>Send my ticket</Button>
+                  </div>
+                </Card>
+              )}
+              {view.verified18 && (
+                <Card pad className="tk-sec tk-row">
+                  {view.verifiedPhotoUrl ? <Avatar name={view.holder ?? ''} src={view.verifiedPhotoUrl} size={40} /> : <Icon name="shield" size={22} />}
+                  <span className="tp-t"><b>Verified 18+</b><small>Skip the ID line at the door</small></span>
+                  <StatusTag tone="ok">Done</StatusTag>
+                </Card>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', padding: '16px 16px 40px' }}>

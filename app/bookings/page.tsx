@@ -7,7 +7,7 @@
 // listed too. Everything is kept for offline use (lib/offline.ts).
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import Dock from '@/components/Dock'
 import BackButton from '@/components/BackButton'
@@ -29,6 +29,7 @@ import { cacheForOffline, readOffline, saveOffline, saveReceiptsOffline } from '
 import { absoluteUrl } from '@/lib/site-url'
 import { triggerHaptic } from '@/lib/haptics'
 import type { SlotState } from '@/lib/slots'
+import { Button, EmptyState, ErrorBox, HandoffCard, Segmented, Skeleton, StatusTag, useWide } from '@/components/ui'
 
 interface BookingRow {
   id: string
@@ -100,6 +101,8 @@ export default function MyBookingsPage() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [sheetError, setSheetError] = useState<string | null>(null)
+  const wide = useWide()
+  const [view, setView] = useState<'up' | 'past' | 'off'>('up')
 
   const locale = lang === 'en' ? 'en-US' : lang
   const fmtWhen = (iso: string) => new Date(iso).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: TZ })
@@ -362,76 +365,8 @@ export default function MyBookingsPage() {
     </div>
   )
 
-  const nothing = all.length === 0 && tickets.length === 0 && reservations.length === 0
-
-  return (
-    <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: '80px' }}>
-      <div style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <BackButton fallback="/profile" />
-        <div className="section-heading">
-          <span className="section-eyebrow">{t('m.bookings.eyebrow')}</span>
-          <h1 className="section-title">{t('m.profile.bookings')}</h1>
-        </div>
-      </div>
-
-      <div style={{ padding: '0 16px' }}>
-        {offlineAt && <p role="status" style={{ fontSize: '13px', color: 'var(--warning)', marginBottom: '12px' }}>{t('m.bookings.offline', { when: fmtWhen(offlineAt) })}</p>}
-        {signedIn && <PlanBCard padded={false} onSwapped={load} />}
-        {notice && (
-          <p role="status" style={{ fontSize: '14px', color: 'var(--label-primary)', marginBottom: '12px' }}>
-            <Icon name="check" size={14} style={{ color: 'var(--success)' }} />{' '}
-            {notice === 'refund' && refundNotice ? <Filled text={t('m.bookings.cancelled')} values={{ amount: <Price usd={refundNotice} compact /> }} /> : notice}
-          </p>
-        )}
-        {signedIn === false ? (
-          <div className="empty-state">
-            <Icon name="user" size={32} style={{ color: 'var(--label-tertiary)' }} />
-            <p style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.bookings.loginTitle')}</p>
-            <Link href="/login?next=/bookings" className="btn btn-primary" style={{ textDecoration: 'none' }}>{t('m.profile.login')}</Link>
-          </div>
-        ) : failed ? (
-          <ErrorState onRetry={load} />
-        ) : data === null ? (
-          [0, 1].map(i => <div key={i} className="skeleton-card" style={{ height: '120px', marginBottom: '10px' }}><div className="skeleton-image" style={{ height: '100%' }} /></div>)
-        ) : nothing ? (
-          <div className="empty-state">
-            <Icon name="route" size={32} style={{ color: 'var(--label-tertiary)' }} />
-            <p style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.bookings.empty')}</p>
-            <Link href="/experiences/browse" className="btn btn-primary" style={{ textDecoration: 'none' }}>{t('m.exp.browseAll')}</Link>
-          </div>
-        ) : (
-          <>
-            <div className="section-header"><div className="section-heading"><span className="section-title">{t('m.bookings.upcoming')}</span></div></div>
-            {byDay.length === 0 ? (
-              <p style={{ fontSize: '14px', color: 'var(--label-secondary)', marginBottom: '12px' }}>{t('m.bookings.noUpcoming')}</p>
-            ) : byDay.map(([key, list]) => (
-              <section key={key} style={{ marginBottom: '12px' }}>
-                <p style={{ fontSize: '13px', fontWeight: 700, color: 'var(--rum-text)', margin: '4px 0 8px' }}>{dayHeading(key)}</p>
-                {list.map(card)}
-              </section>
-            ))}
-            {tickets.length > 0 && (
-              <>
-                <div className="section-header"><div className="section-heading"><span className="section-title">{t('m.bookings.tickets')}</span></div></div>
-                {tickets.map(ticketCard)}
-              </>
-            )}
-            {reservations.length > 0 && (
-              <>
-                <div className="section-header"><div className="section-heading"><span className="section-title">{t('m.bookings.reservations')}</span></div></div>
-                {reservations.map(reservationCard)}
-              </>
-            )}
-            {past.length > 0 && (
-              <>
-                <div className="section-header"><div className="section-heading"><span className="section-title">{t('m.bookings.past')}</span></div></div>
-                {past.map(card)}
-              </>
-            )}
-          </>
-        )}
-      </div>
-
+  const sheets = (
+    <>
       {/* Ticket / QR */}
       <div className={`bottom-sheet-overlay ${ticket ? 'open' : ''}`} onClick={() => setTicket(null)} />
       <div className={`bottom-sheet ${ticket ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label={t('m.bookings.ticket')}>
@@ -510,6 +445,185 @@ export default function MyBookingsPage() {
           </div>
         )}
       </div>
+    </>
+  )
+
+  const nothing = all.length === 0 && tickets.length === 0 && reservations.length === 0
+
+  if (wide) {
+    type Row = { key: string; day: string; at: number; time: string; img: string | null; icon?: 'party'; title: string; sub: ReactNode; tag: ReactNode; actions: ReactNode; when: 'up' | 'past' | 'off' }
+    const clockOf = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TZ }).replace(/\s?[AP]M$/, '')
+    const bookingRow = (b: BookingRow): Row => {
+      const title = b.experience?.name ?? b.accommodation?.name ?? b.vendor?.name ?? b.trip?.name ?? t('m.bookings.title.fallback')
+      const active = b.status === 'CONFIRMED' || b.status === 'PENDING'
+      const future = Date.parse(b.date) > Date.now()
+      const tier = parseTier(b.experience?.cancellationTier)
+      const meeting = b.experience ? { lat: b.experience.meetingLat, lng: b.experience.meetingLng, name: b.experience.meetingPoint } : b.accommodation ? { lat: b.accommodation.lat, lng: b.accommodation.lng, name: b.accommodation.name } : b.vendor ? { lat: b.vendor.lat, lng: b.vendor.lng, name: b.vendor.name } : null
+      const directions = meeting ? directionsUrl(meeting) : null
+      const when: Row['when'] = b.status === 'CANCELLED' ? 'off' : upcoming.includes(b) ? 'up' : 'past'
+      return {
+        key: `b${b.id}`, day: dayKey(b.date), at: Date.parse(b.date), time: b.accommodation ? '' : clockOf(b.date), img: imageOf(b), title: `${title} · ${b.partySize}`,
+        sub: <>{b.accommodation && b.endDate ? `${new Date(b.date).toLocaleDateString(locale, { month: 'short', day: 'numeric', timeZone: TZ })} → ${new Date(b.endDate).toLocaleDateString(locale, { month: 'short', day: 'numeric', timeZone: TZ })} · ` : ''}{b.experience?.meetingPoint ?? b.vendor?.neighborhood ?? ''}{b.experience?.meetingPoint || b.vendor ? ' · ' : ''}<Price usd={b.totalPrice} compact />{b.status === 'CANCELLED' && b.refundAmount ? <> · <Filled text={t('m.bookings.refunded')} values={{ amount: <Price usd={b.refundAmount} compact /> }} /></> : null}</>,
+        tag: <StatusTag tone={b.status === 'CONFIRMED' ? 'ok' : b.status === 'PENDING' ? 'due' : b.status === 'CANCELLED' ? 'bad' : 'dark'}>{t(`m.bookings.status.${b.status}` as 'm.bookings.status.CONFIRMED')}</StatusTag>,
+        when,
+        actions: <>
+          {b.transactions.filter(tx => tx.type !== 'REFUND').map((tx, i, list) => <Button key={tx.id} size="sm" variant="outline" href={`/receipt/${tx.id}`}>{list.length > 1 ? `${t('m.bookings.receipt')} ${i + 1}` : t('m.bookings.receipt')}</Button>)}
+          {active && future && <AddToCalendar compact uid={`booking-${b.id}`} item={{ title, start: new Date(b.date), end: b.endDate ? new Date(b.endDate) : null, location: meeting?.name ?? null, description: `${t('m.bookings.ticket')}: ${bookingCode(b.id)}`, url: absoluteUrl('/bookings') }} />}
+          {active && directions && <Button size="sm" variant="outline" href={directions}>{t('m.nav.directions')}</Button>}
+          {b.trip?.status === 'COMPLETED' && <Button size="sm" variant="outline" href={`/trip/${b.trip.slug}/recap`}>{t('m.bookings.recap')}</Button>}
+          {active && future && b.experience && !b.accommodation && canReschedule(tier, new Date(b.date)) && <Button size="sm" variant="outline" onClick={() => { setSheetError(null); setMoveDate(dayKey(b.date) > today ? dayKey(b.date) : jamaicaToday(1)); setMoveTime(b.time); setMoving(b) }}>Change</Button>}
+          {active && future && <Button size="sm" variant="outline" onClick={() => openCancel(b)}>{t('m.bookings.cancel')}</Button>}
+        </>
+      }
+    }
+    const ticketRow = (tk: TicketRow): Row => {
+      const live = Date.parse(tk.event.endAt ?? tk.event.startAt) > Date.now()
+      return {
+        key: `t${tk.id}`, day: dayKey(tk.event.startAt), at: Date.parse(tk.event.startAt), time: clockOf(tk.event.startAt), img: tk.event.imageUrl, icon: 'party',
+        title: `${tk.event.title} · ${tk.quantity === 1 ? 'your ticket' : t('m.bookings.ticketCount', { n: tk.quantity })}`,
+        sub: <>{tk.event.venueName} · <Price usd={tk.totalPrice} compact /></>,
+        tag: <StatusTag tone={tk.status === 'CANCELLED' ? 'bad' : tk.status === 'USED' ? 'dark' : 'bad'}>{tk.status === 'CONFIRMED' ? 'Ticket' : t(`m.bookings.ticketStatus.${tk.status}` as 'm.bookings.ticketStatus.USED')}</StatusTag>,
+        when: tk.status === 'CANCELLED' ? 'off' : live && tk.status === 'CONFIRMED' ? 'up' : 'past',
+        actions: <>
+          {(tk.status === 'CONFIRMED' || tk.status === 'USED') && <Button size="sm" variant="outline" href={`/tickets/${tk.id}`}>View ticket</Button>}
+          {tk.transactionId && <Button size="sm" variant="outline" href={`/receipt/${tk.transactionId}`}>{t('m.bookings.receipt')}</Button>}
+          {live && tk.status === 'CONFIRMED' && <AddToCalendar compact uid={`ticket-${tk.id}`} item={{ title: tk.event.title, start: new Date(tk.event.startAt), end: tk.event.endAt ? new Date(tk.event.endAt) : null, location: tk.event.venueName, url: absoluteUrl(`/events/${tk.event.id}`) }} />}
+        </>
+      }
+    }
+    const resRow = (r: ReservationRow): Row => ({
+      key: `r${r.id}`, day: dayKey(r.date), at: Date.parse(r.date), time: clockOf(r.date), img: r.vendor.images[0] ?? null,
+      title: `${r.vendor.name} · ${t('m.bookings.people', { n: r.partySize })}`,
+      sub: r.vendorNote ? t('m.bookings.vendorSaid', { note: r.vendorNote }) : r.status === 'REQUESTED' ? `Waiting for ${r.vendor.name} to accept · nothing paid yet` : 'Pay at the table with Scan & Pay',
+      tag: <StatusTag tone={r.status === 'CONFIRMED' ? 'ok' : r.status === 'REQUESTED' ? 'due' : 'bad'}>{t(`m.bookings.res.${r.status}` as 'm.bookings.res.REQUESTED')}</StatusTag>,
+      when: r.status === 'DECLINED' ? 'off' : Date.parse(r.date) > Date.now() - 3 * 3600000 ? 'up' : 'past',
+      actions: <>
+        <Button size="sm" variant="outline" href={`/vendor/${r.vendor.id}`}>Details</Button>
+        {r.status !== 'DECLINED' && directionsUrl(r.vendor) && <Button size="sm" variant="outline" href={directionsUrl(r.vendor)!}>{t('m.nav.directions')}</Button>}
+        {r.status === 'REQUESTED' && <Button size="sm" variant="outline" onClick={() => withdraw(r)}>Cancel request</Button>}
+      </>
+    })
+    const rows = [...all.map(bookingRow), ...tickets.map(ticketRow), ...reservations.map(resRow)].filter(r => r.when === view)
+    rows.sort((x, y) => view === 'up' ? x.at - y.at : y.at - x.at)
+    const groups = Array.from(rows.reduce((m, r) => m.set(r.day, [...(m.get(r.day) ?? []), r]), new Map<string, Row[]>()))
+    const head = (key: string) => {
+      const d = new Date(`${key}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+      return key === today ? `Today · ${d}` : d
+    }
+    return (
+      <main className="xe bk-web">
+        <div className="gw-page">
+          <div className="xr-head">
+            <h1 className="xe-h1">Bookings and tickets</h1>
+            <Segmented label="Show" value={view} onChange={v => setView(v as typeof view)} options={[{ value: 'up', label: t('m.bookings.upcoming') }, { value: 'past', label: t('m.bookings.past') }, { value: 'off', label: 'Cancelled' }]} />
+          </div>
+          {offlineAt && <p role="status" className="ui-small">{t('m.bookings.offline', { when: fmtWhen(offlineAt) })}</p>}
+          {notice && <p role="status" className="ui-small"><Icon name="check" size={14} /> {notice === 'refund' && refundNotice ? <Filled text={t('m.bookings.cancelled')} values={{ amount: <Price usd={refundNotice} compact /> }} /> : notice}</p>}
+          {signedIn === false ? (
+            <EmptyState icon="user" title={t('m.bookings.loginTitle')} action={<Button href="/login?next=/bookings">{t('m.profile.login')}</Button>} />
+          ) : failed ? (
+            <ErrorBox onRetry={load} />
+          ) : data === null ? (
+            [0, 1, 2].map(i => <Skeleton key={i} h={92} r={20} />)
+          ) : (
+            <>
+              <HandoffCard job="ticket" path="/bookings" title="Tickets and QR codes open on your phone" text="At the door you show your phone, not your laptop." className="bk-hand" />
+              {signedIn && <PlanBCard padded={false} onSwapped={load} />}
+              {nothing ? (
+                <EmptyState icon="route" title={t('m.bookings.empty')} action={<Button href="/experiences">{t('m.exp.browseAll')}</Button>} />
+              ) : rows.length === 0 ? (
+                <p className="ui-small">{view === 'up' ? t('m.bookings.noUpcoming') : view === 'past' ? 'Nothing here yet.' : 'Nothing cancelled.'}</p>
+              ) : groups.map(([key, list]) => (
+                <section key={key} className="bk-day">
+                  <p className="wh-eyebrow">{head(key)}</p>
+                  {list.map(r => (
+                    <div key={r.key} className="ui-card bk-row">
+                      <span className="bk-time num">{r.time}</span>
+                      <span className="bk-img">{r.img ? <Img src={r.img} alt="" width={128} height={128} sizes="64px" /> : <Icon name={r.icon ?? 'calendar'} size={22} />}</span>
+                      <span className="bk-t"><b>{r.title}</b><small>{r.sub}</small></span>
+                      {r.tag}
+                      <span className="bk-acts">{r.actions}</span>
+                    </div>
+                  ))}
+                </section>
+              ))}
+            </>
+          )}
+        </div>
+        {sheets}
+      </main>
+    )
+  }
+
+  return (
+    <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: '80px' }}>
+      <div style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <BackButton fallback="/profile" />
+        <div className="section-heading">
+          <span className="section-eyebrow">{t('m.bookings.eyebrow')}</span>
+          <h1 className="section-title">{t('m.profile.bookings')}</h1>
+        </div>
+      </div>
+
+      <div style={{ padding: '0 16px' }}>
+        {offlineAt && <p role="status" style={{ fontSize: '13px', color: 'var(--warning)', marginBottom: '12px' }}>{t('m.bookings.offline', { when: fmtWhen(offlineAt) })}</p>}
+        {signedIn && <PlanBCard padded={false} onSwapped={load} />}
+        {notice && (
+          <p role="status" style={{ fontSize: '14px', color: 'var(--label-primary)', marginBottom: '12px' }}>
+            <Icon name="check" size={14} style={{ color: 'var(--success)' }} />{' '}
+            {notice === 'refund' && refundNotice ? <Filled text={t('m.bookings.cancelled')} values={{ amount: <Price usd={refundNotice} compact /> }} /> : notice}
+          </p>
+        )}
+        {signedIn === false ? (
+          <div className="empty-state">
+            <Icon name="user" size={32} style={{ color: 'var(--label-tertiary)' }} />
+            <p style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.bookings.loginTitle')}</p>
+            <Link href="/login?next=/bookings" className="btn btn-primary" style={{ textDecoration: 'none' }}>{t('m.profile.login')}</Link>
+          </div>
+        ) : failed ? (
+          <ErrorState onRetry={load} />
+        ) : data === null ? (
+          [0, 1].map(i => <div key={i} className="skeleton-card" style={{ height: '120px', marginBottom: '10px' }}><div className="skeleton-image" style={{ height: '100%' }} /></div>)
+        ) : nothing ? (
+          <div className="empty-state">
+            <Icon name="route" size={32} style={{ color: 'var(--label-tertiary)' }} />
+            <p style={{ fontSize: '17px', fontWeight: 600, color: 'var(--label-primary)' }}>{t('m.bookings.empty')}</p>
+            <Link href="/experiences/browse" className="btn btn-primary" style={{ textDecoration: 'none' }}>{t('m.exp.browseAll')}</Link>
+          </div>
+        ) : (
+          <>
+            <div className="section-header"><div className="section-heading"><span className="section-title">{t('m.bookings.upcoming')}</span></div></div>
+            {byDay.length === 0 ? (
+              <p style={{ fontSize: '14px', color: 'var(--label-secondary)', marginBottom: '12px' }}>{t('m.bookings.noUpcoming')}</p>
+            ) : byDay.map(([key, list]) => (
+              <section key={key} style={{ marginBottom: '12px' }}>
+                <p style={{ fontSize: '13px', fontWeight: 700, color: 'var(--rum-text)', margin: '4px 0 8px' }}>{dayHeading(key)}</p>
+                {list.map(card)}
+              </section>
+            ))}
+            {tickets.length > 0 && (
+              <>
+                <div className="section-header"><div className="section-heading"><span className="section-title">{t('m.bookings.tickets')}</span></div></div>
+                {tickets.map(ticketCard)}
+              </>
+            )}
+            {reservations.length > 0 && (
+              <>
+                <div className="section-header"><div className="section-heading"><span className="section-title">{t('m.bookings.reservations')}</span></div></div>
+                {reservations.map(reservationCard)}
+              </>
+            )}
+            {past.length > 0 && (
+              <>
+                <div className="section-header"><div className="section-heading"><span className="section-title">{t('m.bookings.past')}</span></div></div>
+                {past.map(card)}
+              </>
+            )}
+          </>
+        )}
+      </div>
+
+      {sheets}
       <Dock />
     </main>
   )
