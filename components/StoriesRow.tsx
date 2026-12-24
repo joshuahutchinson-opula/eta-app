@@ -102,7 +102,7 @@ export default function StoriesRow() {
   )
 
   return (
-    <div style={{ padding: '8px 16px 0' }}>
+    <div className="stories-row" style={{ padding: '8px 16px 0' }}>
       <div className="horizontal-scroll" style={{ padding: '0 0 4px' }}>
         <div style={{ textAlign: 'center', flexShrink: 0, position: 'relative' }}>
           {mine ? (

@@ -55,7 +55,7 @@ function Card({ ev, onPreview }: { ev: EventItem; onPreview: (ev: EventItem) => 
         <p className="hev-meta num-font"><Icon name="clock" size={11} /> {when(ev.startAt)}</p>
         <p className="hev-meta"><Icon name="mapPin" size={11} /> {ev.venueName}</p>
         <p className="hev-price">
-          {ev.isFree ? t('m.events.free') : ev.price !== null ? <Price usd={ev.price} /> : <span style={{ color: 'var(--label-tertiary)', fontWeight: 500 }}>{t('m.events.priceNotListed')}</span>}
+          {ev.isFree ? t('m.events.free') : ev.price !== null ? <Price usd={ev.price} /> : <span style={{ color: 'var(--label-secondary)', fontWeight: 500 }}>{t('m.events.priceNotListed')}</span>}
           {ev.interestedCount ? <span className="hev-interest">{ev.interestedCount === 1 ? t('m.events.oneInterested') : t('m.events.interestedCount', { n: ev.interestedCount })}</span> : null}
         </p>
       </div>
@@ -94,7 +94,7 @@ export default function HomeEvents({ onPreview, dates }: { onPreview: (ev: Event
       {failed ? (
         <div style={{ padding: '0 20px' }}><ErrorState compact onRetry={load} /></div>
       ) : events === null ? (
-        <div className="horizontal-scroll" style={{ padding: '4px 20px 12px' }}>
+        <div className="horizontal-scroll hev-row" style={{ padding: '4px 20px 12px' }}>
           {[0, 1].map(i => <div key={i} className="home-skel" style={{ width: '72%', height: '262px', flexShrink: 0 }} aria-hidden />)}
         </div>
       ) : events.length === 0 ? (

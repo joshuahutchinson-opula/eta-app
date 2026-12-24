@@ -303,7 +303,7 @@ export function CountdownBlock({ trip }: { trip: TripView }) {
 
   return (
     <section className="home-section" style={{ marginTop: '18px' }} aria-label={t('m.stage.countdownAria')}>
-      <div style={{ padding: '0 20px' }}><Tiles start={trip.start} /></div>
+      <div className="cd-tiles" style={{ padding: '0 20px' }}><Tiles start={trip.start} /></div>
       <div className="cd-cards">
         {trip.kind === 'VISIT' && (
           <button className="cd-card press" onClick={() => { triggerHaptic('light'); setRideOpen(true) }}>
