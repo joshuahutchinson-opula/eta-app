@@ -4,7 +4,7 @@
 // help, embassies, vetted transport, and sharing your booked trip.
 'use client'
 
-import { HandoffCard, useWide } from '@/components/ui'
+import { Button, Card, HandoffCard, ListRow, Skeleton, useWide } from '@/components/ui'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -182,6 +182,121 @@ export default function SafetyPage() {
     </a>
   ))
 
+  const sheets = (
+    <>
+      {/* Emergency numbers */}
+      <div className={`bottom-sheet-overlay ${numbersOpen ? 'open' : ''}`} onClick={() => setNumbersOpen(false)} />
+      <div className={`bottom-sheet ${numbersOpen ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label={t('m.safety.emergency')}>
+        <div className="sheet-grabber" />
+        <div style={{ padding: '0 20px 24px' }}>
+          <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--label-primary)', marginBottom: '4px' }}>{t('m.safety.emergency')}</h3>
+          <p style={{ fontSize: '13px', color: 'var(--label-secondary)', marginBottom: '16px' }}>{t('m.safety.emergencyNote')}</p>
+          {numbers}
+          <button className="btn btn-tertiary" onClick={() => setNumbersOpen(false)} style={{ width: '100%' }}>{t('m.profile.done')}</button>
+        </div>
+      </div>
+
+      {/* I feel unsafe */}
+      <div className={`bottom-sheet-overlay ${unsafeOpen ? 'open' : ''}`} onClick={() => setUnsafeOpen(false)} />
+      <div className={`bottom-sheet ${unsafeOpen ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label={t('m.safety.unsafe')}>
+        <div className="sheet-grabber" />
+        {unsafeOpen && (
+          <div style={{ padding: '0 20px 24px' }}>
+            <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '20px', fontWeight: 700, color: 'var(--error)', marginBottom: '12px' }}><Icon name="shield" size={20} /> {t('m.safety.unsafe')}</h3>
+            {numbers}
+            {wide ? (
+              <HandoffCard job="safety" path="/safety?unsafe=1" title="Share your live location from your phone" text="Your phone knows where you are; this computer doesn’t. Scan or send it, then tap I feel unsafe there." stacked />
+            ) : !user ? (
+              <p style={{ fontSize: '13px', color: 'var(--label-secondary)', margin: '8px 0 12px' }}>{t('m.safety.loginForLive')} <Link href="/login?next=/safety" style={{ color: 'var(--rum-text)', fontWeight: 600 }}>{t('m.profile.login')}</Link></p>
+            ) : liveState === 'noLocation' ? (
+              <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', margin: '8px 0 12px' }}>{t('m.safety.locationNeeded')}</p>
+            ) : !live ? (
+              <p role="status" style={{ fontSize: '13px', color: 'var(--label-secondary)', margin: '8px 0 12px' }}>{t('m.safety.locating')}</p>
+            ) : (
+              <div className="card" style={{ padding: '12px 14px', margin: '8px 0 12px', cursor: 'default' }}>
+                <p style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 700, color: 'var(--live)' }}><span className="live-dot" /> {t('m.safety.sharingLive')}</p>
+                <p style={{ fontSize: '12px', color: 'var(--label-secondary)', margin: '2px 0 10px' }}>{t('m.safety.keepOpen')}</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {phoneDigits && <a href={`sms:${phoneDigits}?&body=${encodeURIComponent(message)}`} className="btn btn-primary" style={{ textDecoration: 'none' }}><Icon name="send" size={16} /> {t('m.safety.sendSms', { name: contactName })}</a>}
+                  {phoneDigits && <a href={`https://wa.me/${phoneDigits.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ textDecoration: 'none' }}><Icon name="journal" size={16} /> {t('m.safety.sendWhatsapp', { name: contactName })}</a>}
+                  <button className="btn btn-secondary" onClick={() => shareOrCopy({ title: t('m.safety.unsafe'), text: message, url: live.url })}><Icon name="share" size={16} /> {t('m.safety.shareLink')}</button>
+                  {!phoneDigits && <p style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>{t('m.safety.noContact')} <Link href="/profile?settings=1" style={{ color: 'var(--rum-text)', fontWeight: 600 }}>{t('m.safety.addContact')}</Link></p>}
+                  <button className="btn btn-tertiary" onClick={stopSharing}>{t('m.safety.stopSharing')}</button>
+                </div>
+              </div>
+            )}
+            {liveError && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginBottom: '8px' }}>{liveError}</p>}
+            <button className="btn btn-tertiary" onClick={() => setUnsafeOpen(false)} style={{ width: '100%' }}>{t('m.common.close')}</button>
+          </div>
+        )}
+      </div>
+    </>
+  )
+
+  if (wide) {
+    const help = [...(contacts?.medical.slice(0, 3) ?? []), ...(contacts?.police.slice(0, 2) ?? [])]
+    const firstPolice = contacts?.police.find(c => c.phone)
+    return (
+      <main className="xe wsheet">
+        <div className="gw-page">
+          <h1 className="xe-h1">{t('m.safety.title')}</h1>
+          <section className="sf-hero" aria-label={t('m.safety.unsafe')}>
+            <span className="sf-ic"><Icon name="shield" size={34} /></span>
+            <span className="tp-t"><b>{t('m.safety.unsafe')}</b><small>On your phone, one tap sends {contactName || 'your safety contact'} a live location link by SMS or WhatsApp, and shows the numbers below.</small></span>
+            <Button variant="outline" size="lg" icon="phone" onClick={feelUnsafe}>Open on my phone</Button>
+          </section>
+          <div className="sf-nums">
+            {EMERGENCY.map(e => (
+              <a key={e.key} href={`tel:${e.number}`} className="ui-card sf-num"><b className="num">{e.number}</b><span className="tp-t"><b>{t(`m.safety.${e.key}` as 'm.safety.police')}</b><small>Emergency</small></span></a>
+            ))}
+            {firstPolice?.phone && <a href={tel(firstPolice.phone)} className="ui-card sf-num"><b className="num sm">{firstPolice.phone}</b><span className="tp-t"><b>{firstPolice.name}</b><small>{firstPolice.address ?? formatCity(firstPolice.city ?? city)}</small></span></a>}
+            <button className="ui-card sf-num" onClick={() => setNumbersOpen(true)}><b className="num sm"><Icon name="bell" size={28} /></b><span className="tp-t"><b>{t('m.safety.emergency')}</b><small>{t('m.safety.emergencyNote')}</small></span></button>
+          </div>
+          <div className="rw-two">
+            <Card pad className="sf-sec">
+              <h2 className="ac-h">Nearest help</h2>
+              {contacts === null ? <Skeleton h={160} /> : help.length === 0 ? <p className="ui-small">{t('m.safety.contactsEmpty')}</p> : help.map(c => (
+                <ListRow key={c.id} lead={<Icon name="shield" size={18} />} title={c.name} sub={<>{c.address ?? ''}{c.km !== null ? ` · ${t('m.safety.kmAway', { km: c.km })}` : ''}</>} trail={c.phone ? <Button size="sm" variant="outline" href={tel(c.phone)}>{t('m.safety.call')}</Button> : undefined} />
+              ))}
+            </Card>
+            <div className="sf-col">
+              <Card pad className="sf-sec">
+                <h2 className="ac-h">{t('m.trip.shareLive')}</h2>
+                <p className="ui-small">{t('m.safety.shareBody')}</p>
+                {trips.length === 0 ? <p className="ui-small">{t('m.safety.noTrip')}</p> : trips.map(tr => <Button key={tr.slug} variant="outline" icon="share" onClick={() => shareTrip(tr)}>{shareMsg ?? tr.name}</Button>)}
+              </Card>
+              <Card pad className="sf-sec">
+                <h2 className="ac-h">Safety contact</h2>
+                <p className="ui-small">{contactName ? `${contactName} gets your live location if you tap I feel unsafe.` : t('m.safety.noContact')}</p>
+                <Button size="sm" variant="outline" href="/profile#safety">{contactName ? 'Change' : t('m.safety.addContact')}</Button>
+              </Card>
+            </div>
+          </div>
+          {contacts && contacts.embassies.length > 0 && (
+            <Card pad className="sf-sec">
+              <h2 className="ac-h">{t('m.safety.embassies')}</h2>
+              <div className="sf-grid">
+                {contacts.embassies.map(c => <ListRow key={c.id} title={c.country ? t(`m.safety.country.${c.country}` as 'm.safety.country.US') : c.name} sub={c.address ?? c.name} trail={c.phone ? <Button size="sm" variant="outline" href={tel(c.phone)}>{t('m.safety.call')}</Button> : undefined} />)}
+              </div>
+            </Card>
+          )}
+          <Card pad className="sf-sec">
+            <h2 className="ac-h">{t('m.safety.transport')}</h2>
+            <p className="ui-small">{t('m.safety.transportEyebrow')}</p>
+            {failed ? <ErrorState compact onRetry={load} /> : transport === null ? <Skeleton h={120} /> : transport.length === 0 ? <p className="ui-small">{t('m.safety.noTransport')}</p> : (
+              <div className="sf-grid">
+                {[...local, ...elsewhere].map(v => (
+                  <ListRow key={v.id} lead={v.images[0] ? <span className="bk-img" style={{ width: 48, height: 48 }}><Img src={v.images[0]} alt="" width={96} height={96} sizes="48px" /></span> : <Icon name="route" size={20} />} title={v.name} sub={`${v.neighborhood}, ${formatCity(v.city)}`} trail={v.whatsapp ? <Button size="sm" variant="outline" href={`https://wa.me/${v.whatsapp.replace(/\D/g, '')}`}>WhatsApp</Button> : v.phone ? <Button size="sm" variant="outline" href={tel(v.phone)}>{t('m.vendor.call')}</Button> : undefined} />
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+        {sheets}
+      </main>
+    )
+  }
+
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: '80px' }}>
       <div style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -237,52 +352,7 @@ export default function SafetyPage() {
         )}
       </div>
 
-      {/* Emergency numbers */}
-      <div className={`bottom-sheet-overlay ${numbersOpen ? 'open' : ''}`} onClick={() => setNumbersOpen(false)} />
-      <div className={`bottom-sheet ${numbersOpen ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label={t('m.safety.emergency')}>
-        <div className="sheet-grabber" />
-        <div style={{ padding: '0 20px 24px' }}>
-          <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--label-primary)', marginBottom: '4px' }}>{t('m.safety.emergency')}</h3>
-          <p style={{ fontSize: '13px', color: 'var(--label-secondary)', marginBottom: '16px' }}>{t('m.safety.emergencyNote')}</p>
-          {numbers}
-          <button className="btn btn-tertiary" onClick={() => setNumbersOpen(false)} style={{ width: '100%' }}>{t('m.profile.done')}</button>
-        </div>
-      </div>
-
-      {/* I feel unsafe */}
-      <div className={`bottom-sheet-overlay ${unsafeOpen ? 'open' : ''}`} onClick={() => setUnsafeOpen(false)} />
-      <div className={`bottom-sheet ${unsafeOpen ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label={t('m.safety.unsafe')}>
-        <div className="sheet-grabber" />
-        {unsafeOpen && (
-          <div style={{ padding: '0 20px 24px' }}>
-            <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '20px', fontWeight: 700, color: 'var(--error)', marginBottom: '12px' }}><Icon name="shield" size={20} /> {t('m.safety.unsafe')}</h3>
-            {numbers}
-            {wide ? (
-              <HandoffCard job="safety" path="/safety?unsafe=1" title="Share your live location from your phone" text="Your phone knows where you are; this computer doesn’t. Scan or send it, then tap I feel unsafe there." stacked />
-            ) : !user ? (
-              <p style={{ fontSize: '13px', color: 'var(--label-secondary)', margin: '8px 0 12px' }}>{t('m.safety.loginForLive')} <Link href="/login?next=/safety" style={{ color: 'var(--rum-text)', fontWeight: 600 }}>{t('m.profile.login')}</Link></p>
-            ) : liveState === 'noLocation' ? (
-              <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', margin: '8px 0 12px' }}>{t('m.safety.locationNeeded')}</p>
-            ) : !live ? (
-              <p role="status" style={{ fontSize: '13px', color: 'var(--label-secondary)', margin: '8px 0 12px' }}>{t('m.safety.locating')}</p>
-            ) : (
-              <div className="card" style={{ padding: '12px 14px', margin: '8px 0 12px', cursor: 'default' }}>
-                <p style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 700, color: 'var(--live)' }}><span className="live-dot" /> {t('m.safety.sharingLive')}</p>
-                <p style={{ fontSize: '12px', color: 'var(--label-secondary)', margin: '2px 0 10px' }}>{t('m.safety.keepOpen')}</p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {phoneDigits && <a href={`sms:${phoneDigits}?&body=${encodeURIComponent(message)}`} className="btn btn-primary" style={{ textDecoration: 'none' }}><Icon name="send" size={16} /> {t('m.safety.sendSms', { name: contactName })}</a>}
-                  {phoneDigits && <a href={`https://wa.me/${phoneDigits.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ textDecoration: 'none' }}><Icon name="journal" size={16} /> {t('m.safety.sendWhatsapp', { name: contactName })}</a>}
-                  <button className="btn btn-secondary" onClick={() => shareOrCopy({ title: t('m.safety.unsafe'), text: message, url: live.url })}><Icon name="share" size={16} /> {t('m.safety.shareLink')}</button>
-                  {!phoneDigits && <p style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>{t('m.safety.noContact')} <Link href="/profile?settings=1" style={{ color: 'var(--rum-text)', fontWeight: 600 }}>{t('m.safety.addContact')}</Link></p>}
-                  <button className="btn btn-tertiary" onClick={stopSharing}>{t('m.safety.stopSharing')}</button>
-                </div>
-              </div>
-            )}
-            {liveError && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginBottom: '8px' }}>{liveError}</p>}
-            <button className="btn btn-tertiary" onClick={() => setUnsafeOpen(false)} style={{ width: '100%' }}>{t('m.common.close')}</button>
-          </div>
-        )}
-      </div>
+      {sheets}
       <Dock />
     </main>
   )
