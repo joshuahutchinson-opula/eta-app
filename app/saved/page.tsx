@@ -20,6 +20,10 @@ import { useErrorText, useLang, usePatois } from '@/lib/i18n-client'
 import { hapticSaved, triggerHaptic } from '@/lib/haptics'
 import type { EventItem } from '@/lib/events'
 import { cacheForOffline, readOffline, saveOffline } from '@/lib/offline'
+import Img from '@/components/Img'
+import Price from '@/components/Price'
+import { Button, Chip, EmptyState, ErrorBox, Skeleton, useWide } from '@/components/ui'
+import { useLabels } from '@/lib/labels'
 
 type Tab = SavedKind | 'lists'
 interface SavedList { id: string; name: string; items: Array<{ kind: SavedKind; refId: string }> }
@@ -43,6 +47,10 @@ export default function SavedPage() {
   const [offlineAt, setOfflineAt] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const signedIn = typeof window !== 'undefined' && Boolean(getCurrentUser())
+  const wide = useWide()
+  const labels = useLabels()
+  const [kind, setKind] = useState<'all' | SavedKind>('all')
+  const [naming, setNaming] = useState(false)
 
   const fetchByIds = async <T,>(path: string, ids: string[]): Promise<T[]> => {
     if (!ids.length) return []
@@ -156,6 +164,120 @@ export default function SavedPage() {
   const tabLabel = (k: Tab) => t(k === 'vendors' ? 'm.saved.vendors' : k === 'experiences' ? 'm.saved.experiences' : k === 'events' ? 'm.saved.events' : 'm.saved.lists')
   const loading = vendors === null || experiences === null || events === null
 
+  const addSheet = (
+    <>
+      <div className={`bottom-sheet-overlay ${adding ? 'open' : ''}`} onClick={() => setAdding(null)} />
+      <div className={`bottom-sheet ${adding ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label={t('m.saved.addToList')}>
+        <div className="sheet-grabber" />
+        {adding && (
+          <div style={{ padding: '0 20px 24px' }}>
+            <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--label-primary)', marginBottom: '12px' }}>{t('m.saved.addToList')}</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
+              {(lists ?? []).map(l => {
+                const inIt = l.items.some(i => i.kind === adding.kind && i.refId === adding.refId)
+                return (
+                  <button key={l.id} className="card" disabled={inIt} onClick={() => addTo(l)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', border: 'none', fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer', opacity: inIt ? 0.6 : 1 }}>
+                    <Icon name={inIt ? 'check' : 'list'} size={16} style={{ color: 'var(--rum-text)' }} />
+                    <span style={{ flex: 1, fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{l.name}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input value={newList} maxLength={40} onChange={e => setNewList(e.target.value)} placeholder={t('m.saved.newListPlaceholder')} aria-label={t('m.saved.newList')} style={{ flex: 1, padding: '12px', borderRadius: '14px', border: '1px solid var(--separator)', background: 'var(--system-bg)', fontSize: '16px', fontFamily: 'inherit', color: 'var(--label-primary)', minHeight: '44px' }} />
+              <button className="btn btn-primary" onClick={createList} disabled={!newList.trim()}>{t('m.saved.create')}</button>
+            </div>
+            {error && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginTop: '8px' }}>{error}</p>}
+          </div>
+        )}
+      </div>
+    </>
+  )
+
+  if (wide) {
+    type Tile = { key: string; kind: SavedKind; id: string; href: string; img: string | null; title: string; sub: React.ReactNode; rating?: number | null; bon?: boolean }
+    const tiles: Tile[] = [
+      ...(vendors ?? []).map(v => ({ key: `v${v.id}`, kind: 'vendors' as const, id: v.id, href: `/vendor/${v.id}`, img: v.images[0] ?? null, title: v.name, sub: <>{labels.category(v.category)} · {v.priceRange}</>, rating: v.rating, bon: v.isPremium })),
+      ...(experiences ?? []).map(e => ({ key: `e${e.id}`, kind: 'experiences' as const, id: e.id, href: `/experiences/${e.id}`, img: e.imageUrl, title: e.name, sub: <>Experience · <Price usd={e.price} compact /></>, rating: e.rating })),
+      ...(events ?? []).map(ev => ({ key: `ev${ev.id}`, kind: 'events' as const, id: ev.id, href: `/events/${ev.id}`, img: ev.imageUrl, title: ev.title, sub: <>{new Date(ev.startAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Jamaica' })} · {ev.venueName}</> }))
+    ]
+    const inList = (tl: Tile) => !openList || openList.items.some(i => i.kind === tl.kind && i.refId === tl.id)
+    const shown = tiles.filter(tl => inList(tl) && (kind === 'all' || tl.kind === kind))
+    const cover = (items: Tile[]) => items.map(x => x.img).filter((x): x is string => Boolean(x)).slice(0, 3)
+    const collage = (imgs: string[]) => (
+      <span className="svd-col">{[0, 1, 2].map(i => <span key={i}>{imgs[i] ? <Img src={imgs[i]} alt="" width={400} height={300} sizes="20vw" /> : null}</span>)}</span>
+    )
+    const listTiles = (l: SavedList) => tiles.filter(tl => l.items.some(i => i.kind === tl.kind && i.refId === tl.id))
+    return (
+      <main className="xe wsheet">
+        <div className="gw-page">
+          <div className="xr-head">
+            <h1 className="xe-h1">{t('m.saved.title')}</h1>
+            {signedIn && <Button size="sm" variant="outline" icon="plus" onClick={() => setNaming(true)}>New list</Button>}
+          </div>
+          {offlineAt && <p role="status" className="ui-small">{t('m.bookings.offline', { when: new Date(offlineAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })}</p>}
+          {naming && (
+            <div className="svd-new">
+              <input autoFocus value={newList} maxLength={40} onChange={e => setNewList(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { createList(); setNaming(false) } if (e.key === 'Escape') setNaming(false) }} placeholder={t('m.saved.newListPlaceholder')} aria-label={t('m.saved.newList')} className="ui-input" />
+              <Button onClick={() => { createList(); setNaming(false) }} disabled={!newList.trim()}>{t('m.saved.create')}</Button>
+              <Button variant="quiet" onClick={() => setNaming(false)}>Cancel</Button>
+            </div>
+          )}
+          {error && <p role="alert" className="ui-small" style={{ color: 'var(--bad-ink)' }}>{error}</p>}
+          {failed ? <ErrorBox onRetry={load} /> : loading ? <div className="svd-lists">{[0, 1, 2, 3].map(i => <Skeleton key={i} h={230} r={20} />)}</div> : (
+            <>
+              <div className="svd-lists">
+                <button className={`ui-card svd-list${!openList ? ' on' : ''}`} onClick={() => setOpenList(null)}>
+                  {collage(cover(tiles))}
+                  <span className="tp-t"><b>All saved</b><small>{tiles.length} saved</small></span>
+                </button>
+                {(lists ?? []).map(l => (
+                  <button key={l.id} className={`ui-card svd-list${openList?.id === l.id ? ' on' : ''}`} onClick={() => setOpenList(l)}>
+                    {collage(cover(listTiles(l)))}
+                    <span className="tp-t"><b>{l.name}</b><small>{t('m.saved.itemCount', { n: l.items.length })}</small></span>
+                  </button>
+                ))}
+                {signedIn && <button className="svd-list svd-add" onClick={() => setNaming(true)}><Icon name="plus" size={26} /><b>New list</b></button>}
+              </div>
+              <div className="xr-head svd-head">
+                <h2 className="xe-h2" style={{ margin: 0 }}>{openList ? openList.name : 'All saved'}</h2>
+                <div className="ui-hstack">
+                  {openList && <Button size="sm" variant="quiet" icon="close" onClick={() => deleteList(openList)}>{t('m.saved.deleteList')}</Button>}
+                  {([['all', 'All'], ['vendors', 'Places'], ['experiences', 'Experiences'], ['events', 'Events']] as const).map(([k, l]) => <Chip key={k} on={kind === k} onClick={() => setKind(k)}>{l}</Chip>)}
+                </div>
+              </div>
+              {shown.length === 0 ? (
+                openList ? <p className="ui-small">{t('m.saved.listEmpty')}</p> : <EmptyState icon="heart" title={patois.emptySaved} text={t('m.saved.emptyVendors')} action={<Button href="/marketplace">{t('m.tab.market')}</Button>} />
+              ) : (
+                <div className="svd-grid">
+                  {shown.map(tl => (
+                    <div key={tl.key} className="ui-card svd-tile">
+                      <Link href={tl.href} className="svd-img">
+                        {tl.img ? <Img src={tl.img} alt="" width={600} height={420} sizes="25vw" /> : <span className="svd-ph"><Icon name="image" size={24} /></span>}
+                        {tl.bon && <span className="svd-bon">★ B.O.N</span>}
+                      </Link>
+                      <span className="svd-acts">
+                        {signedIn && !openList && <button className="svd-ic" aria-label={`${t('m.saved.addToList')}: ${tl.title}`} onClick={() => { setError(null); setAdding({ kind: tl.kind, refId: tl.id }) }}><Icon name="plus" size={15} /></button>}
+                        {openList
+                          ? <button className="svd-ic" aria-label={`${t('m.saved.removeFromList')}: ${tl.title}`} onClick={() => removeFromList(openList, { kind: tl.kind, refId: tl.id })}><Icon name="close" size={15} /></button>
+                          : tl.kind !== 'experiences' && <button className="svd-ic on" aria-label={`${t('m.saved.unsave')}: ${tl.title}`} onClick={() => unsave(tl.kind, tl.id)}><Icon name="heart" size={15} /></button>}
+                      </span>
+                      <Link href={tl.href} className="svd-t">
+                        <span className="tp-t"><b>{tl.title}</b><small>{tl.sub}</small></span>
+                        {tl.rating ? <span className="svd-rate"><Icon name="star" size={13} /> {tl.rating.toFixed(1)}</span> : null}
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+        {addSheet}
+      </main>
+    )
+  }
+
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: '80px' }}>
       <div style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -244,31 +366,7 @@ export default function SavedPage() {
         )}
       </div>
 
-      <div className={`bottom-sheet-overlay ${adding ? 'open' : ''}`} onClick={() => setAdding(null)} />
-      <div className={`bottom-sheet ${adding ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label={t('m.saved.addToList')}>
-        <div className="sheet-grabber" />
-        {adding && (
-          <div style={{ padding: '0 20px 24px' }}>
-            <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--label-primary)', marginBottom: '12px' }}>{t('m.saved.addToList')}</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
-              {(lists ?? []).map(l => {
-                const inIt = l.items.some(i => i.kind === adding.kind && i.refId === adding.refId)
-                return (
-                  <button key={l.id} className="card" disabled={inIt} onClick={() => addTo(l)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', border: 'none', fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer', opacity: inIt ? 0.6 : 1 }}>
-                    <Icon name={inIt ? 'check' : 'list'} size={16} style={{ color: 'var(--rum-text)' }} />
-                    <span style={{ flex: 1, fontSize: '15px', fontWeight: 600, color: 'var(--label-primary)' }}>{l.name}</span>
-                  </button>
-                )
-              })}
-            </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input value={newList} maxLength={40} onChange={e => setNewList(e.target.value)} placeholder={t('m.saved.newListPlaceholder')} aria-label={t('m.saved.newList')} style={{ flex: 1, padding: '12px', borderRadius: '14px', border: '1px solid var(--separator)', background: 'var(--system-bg)', fontSize: '16px', fontFamily: 'inherit', color: 'var(--label-primary)', minHeight: '44px' }} />
-              <button className="btn btn-primary" onClick={createList} disabled={!newList.trim()}>{t('m.saved.create')}</button>
-            </div>
-            {error && <p role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginTop: '8px' }}>{error}</p>}
-          </div>
-        )}
-      </div>
+      {addSheet}
       <Dock />
     </main>
   )

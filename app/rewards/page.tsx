@@ -34,6 +34,9 @@ import { useLabels } from '@/lib/labels'
 import { triggerHaptic } from '@/lib/haptics'
 import { REWARD_TIERS } from '@/lib/rewardTiers'
 import type { RewardItem } from '@/lib/rewards'
+import { Button, Card, ErrorBox, Skeleton, useWide } from '@/components/ui'
+import { absoluteUrl } from '@/lib/site-url'
+import { authHeaders } from '@/lib/api-client'
 
 interface Hub {
   city: string
@@ -57,6 +60,9 @@ export default function RewardsHub() {
   const [hub, setHub] = useState<Hub | null>(null)
   const [failed, setFailed] = useState(false)
   const [catalog, setCatalog] = useState<RewardItem[] | null>(null)
+  const wide = useWide()
+  const [referral, setReferral] = useState<{ code: string; link: string; friendBonus: number; inviterBonus: number; invited: number; rewarded: number; pointsEarned: number; invitesLeftThisYear: number } | null>(null)
+  const [copied, setCopied] = useState(false)
 
   const load = useCallback(async () => {
     setFailed(false)
@@ -82,12 +88,115 @@ export default function RewardsHub() {
   }, [])
 
   useEffect(() => {
+    if (!wide || !user) return
+    fetch('/api/referrals', { headers: authHeaders() }).then(r => (r.ok ? r.json() : null)).then(d => d && setReferral(d)).catch(() => {})
+  }, [wide, user])
+
+  useEffect(() => {
     if (!ready || !mounted) return
     setCatalog(null)
     load()
   }, [ready, mounted, load])
 
   if (!mounted) return <main className="rw"><Dock /></main>
+
+  if (wide) {
+    const status: HubStatus | null = user && hub?.status ? { ...hub.status, points: user.points, lifetimePoints: user.lifetimePoints ?? hub.status.lifetimePoints } : null
+    const month = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : lang, { month: 'long', timeZone: 'America/Jamaica' })
+    const life = status?.lifetimePoints ?? 0
+    const top = REWARD_TIERS[REWARD_TIERS.length - 1].threshold
+    const since = user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : null
+    const link = referral ? referral.link || absoluteUrl(`/r/${encodeURIComponent(referral.code)}`) : null
+    const copy = async () => { if (!link) return; await navigator.clipboard?.writeText(link).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }
+    return (
+      <main className="xe rw-web">
+        <div className="gw-page">
+          <h1 className="xe-h1">{t('m.rw.title')}</h1>
+          {failed && !hub ? <ErrorBox onRetry={load} /> : (
+            <>
+              <section className="rw-hero" aria-label="Your points">
+                <div className="rw-hero-l">
+                  {user ? (
+                    <>
+                      <p className="rw-chiprow"><span className="rw-tier">{labels.tier(status?.tier ?? 'VISITOR')}</span>{since && <span>Member since {since}</span>}</p>
+                      <p className="rw-pts"><span className="num">{(user.points ?? 0).toLocaleString('en-US')}</span><small>points</small></p>
+                      <p className="rw-next">{status?.next ? `${status.pointsToNext.toLocaleString('en-US')} more to ${labels.tier(status.next)}` : 'Top tier. Your status never drops.'} · {life.toLocaleString('en-US')} lifetime</p>
+                      <div className="rw-bar"><i style={{ width: `${Math.min(100, (life / top) * 100)}%` }} /></div>
+                      <div className="rw-ticks">
+                        {REWARD_TIERS.map(x => <span key={x.key} className={x.key === status?.tier ? 'on' : ''}>{labels.tier(x.key)}{x.threshold ? ` · ${x.threshold.toLocaleString('en-US')}` : ''}</span>)}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="rw-pts" style={{ fontSize: 44 }}>{t('m.rw.guestEarn')}</p>
+                      <p className="rw-next">{t('m.rewards.loginBody')}</p>
+                      <div className="ui-hstack"><Button href="/register?next=/rewards" variant="gold">{t('m.signUp')}</Button><Button href="/login?next=/rewards" variant="outline">{t('m.logIn')}</Button></div>
+                    </>
+                  )}
+                </div>
+                <nav className="rw-nav" aria-label="Rewards pages">
+                  <Link href="/rewards/tiers"><b>Tiers and earning</b><Icon name="chevronRight" size={16} /></Link>
+                  {user && <Link href="/rewards/mine"><b>My rewards</b>{hub?.activeVouchers ? <em>{hub.activeVouchers} active</em> : <Icon name="chevronRight" size={16} />}</Link>}
+                  {user && <Link href="/rewards/passport"><b>Passport</b><Icon name="chevronRight" size={16} /></Link>}
+                  {user && <Link href="/rewards/history"><b>Points history</b><Icon name="chevronRight" size={16} /></Link>}
+                </nav>
+              </section>
+
+              {hub?.crewProgress && (
+                <Card pad>
+                  <b>{hub.crewProgress.text}</b>
+                  <div className="rw-bar light"><i style={{ width: `${Math.min(100, Math.round((hub.crewProgress.spentCents / hub.crewProgress.qualifyCents) * 100))}%` }} /></div>
+                </Card>
+              )}
+
+              {user && (
+                <section className="rw-boosts" aria-label={t('m.rw.boostsTitle')}>
+                  <h2 className="xe-h2">{t('m.rw.boostsTitle')}</h2>
+                  {hub ? <Boosts boosts={hub.boosts} indoorSpots={hub.indoorSpots ?? 0} /> : <Skeleton h={76} r={16} />}
+                </section>
+              )}
+
+              <div className="rw-two">
+                {user && (
+                  <Card pad className="rw-badges">
+                    {hub ? <Badges badges={hub.badges} /> : <Skeleton h={160} />}
+                  </Card>
+                )}
+                {hub?.cause && <GiveBack cause={hub.cause} townName={town.name} points={user?.points ?? 0} signedIn={Boolean(user)} onDonated={cause => { setHub(h => h ? { ...h, cause } : h); load() }} />}
+              </div>
+
+              <section className="rw-cat" aria-label={t('m.rw.rewards')}>
+                <h2 className="xe-h2">Spend your points</h2>
+                {failed && catalog === null ? <ErrorBox onRetry={load} /> : <RewardsCatalog rewards={catalog} points={user?.points ?? 0} lifetimePoints={status?.lifetimePoints ?? 0} signedIn={Boolean(user)} onRedeemed={load} />}
+              </section>
+
+              {user && (
+                <div className="rw-two">
+                  <Card pad className="rw-board">
+                    <h2 className="xe-h2" style={{ margin: 0 }}>This month in {town.name}</h2>
+                    <p className="ui-small">{month} · the most active ETA members</p>
+                    {hub ? <Leaderboard board={hub.leaderboard} optedIn={hub.status?.leaderboardOptIn ?? false} townName={town.name} signedIn onChange={load} /> : <Skeleton h={200} />}
+                  </Card>
+                  <Card pad className="rw-crew">
+                    <h2 className="xe-h2" style={{ margin: 0 }}>Bring your crew</h2>
+                    {referral ? (
+                      <>
+                        <p className="xe-line">When a friend joins with your link and makes their first payment, they get {referral.friendBonus} points and you get {referral.inviterBonus}.</p>
+                        <div className="rw-link"><span>{link?.replace(/^https?:\/\//, '')}</span><Button size="sm" onClick={copy}>{copied ? 'Copied' : 'Copy'}</Button></div>
+                        <p className="ui-small">{referral.invited} invited · {referral.rewarded} rewarded · +{referral.pointsEarned} pts · {referral.invitesLeftThisYear} left this year</p>
+                      </>
+                    ) : <Skeleton h={90} />}
+                  </Card>
+                </div>
+              )}
+              <p className="ui-small wl-c">{t('m.rw.footer')}</p>
+            </>
+          )}
+        </div>
+      </main>
+    )
+  }
+
 
   // Guests see the hub too — tiers, rewards and Give Back — with "Sign up to start earning".
   if (!user) {
