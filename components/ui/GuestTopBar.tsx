@@ -6,6 +6,7 @@
 // For businesses, language and currency, Log in, Sign up.
 'use client'
 
+import SearchOverlay from './SearchOverlay'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -58,6 +59,7 @@ export function GuestTopBar() {
   const [townQuery, setTownQuery] = useState('')
   const [locErr, setLocErr] = useState<string | null>(null)
   const barRef = useRef<HTMLElement>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
 
   // "/" opens search from anywhere that isn't a text box.
   useEffect(() => {
@@ -66,7 +68,8 @@ export function GuestTopBar() {
       const t = e.target as HTMLElement
       if (e.key === '/' && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA|SELECT/.test(t.tagName) && !t.isContentEditable && window.innerWidth >= 900) {
         e.preventDefault()
-        router.push('/search')
+        setPop(null)
+        setSearchOpen(true)
       }
     }
     const onDown = (e: MouseEvent) => { if (barRef.current && !barRef.current.contains(e.target as Node)) setPop(null) }
@@ -75,7 +78,7 @@ export function GuestTopBar() {
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('mousedown', onDown) }
   }, [router])
 
-  useEffect(() => { setPop(null) }, [pathname])
+  useEffect(() => { setPop(null); setSearchOpen(false) }, [pathname])
 
   useEffect(() => {
     if (!me) { setNotes(null); return }
@@ -101,9 +104,10 @@ export function GuestTopBar() {
         style={pathname === '/' ? undefined : { background: 'var(--card)', color: 'var(--ink)' }}>
         <Icon name="mapPin" size={16} />{town.name}<Icon name="chevronDown" size={14} />
       </button>
-      <Link href="/search" className="ui-search gw-search" aria-label="Search (press /)">
+      <button type="button" className="ui-search gw-search" aria-label="Search (press /)" aria-haspopup="dialog" aria-expanded={searchOpen} onClick={() => { setPop(null); setSearchOpen(true) }}>
         <Icon name="search" size={17} /><span className="ui-trunc">Search</span><span style={{ marginLeft: 'auto' }}><Kbd>/</Kbd></span>
-      </Link>
+      </button>
+      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
       <nav aria-label="Main" className="gw-nav">
         {NAV.map(n => <Link key={n.href} href={n.href} aria-current={n.match(pathname) ? 'page' : undefined}>{n.label}</Link>)}
       </nav>

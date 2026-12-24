@@ -937,3 +937,41 @@ button.biz-nav { border: 0; background: transparent; font: inherit; font-weight:
 .gd { font-family: var(--font-ui); color: var(--ink); }
 .xr-head { flex-wrap: wrap; }
 .xr-head > .ui-chips { flex: none; flex-wrap: nowrap; }
+
+/* Search overlay from 900 px (components/ui/SearchOverlay.tsx) */
+.so-back { position: fixed; inset: 76px 0 0; z-index: 950; background: rgba(0,0,0,.32); display: flex; justify-content: center; align-items: flex-start; padding-top: 8px; }
+.so { width: min(720px, calc(100vw - 48px)); max-height: calc(100vh - 110px); display: flex; flex-direction: column; background: var(--card); border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.25); padding: 16px 12px 12px; font-family: var(--font-ui); color: var(--ink); }
+.so-field { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; margin: 0 8px; border: 2px solid var(--ink); border-radius: 14px; }
+.so-field input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 18px; font-weight: 600; color: var(--ink); }
+.so-list { overflow-y: auto; margin-top: 10px; }
+.so-hint { padding: 22px 20px; color: var(--label-secondary); font-size: 15px; margin: 0; }
+.so-group + .so-group { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.so-gt { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--label-secondary); margin: 12px 20px 6px; }
+.so-row { width: 100%; display: flex; align-items: center; gap: 14px; padding: 8px 12px; border: 0; background: none; border-radius: 14px; cursor: pointer; text-align: left; font: inherit; color: var(--ink); }
+.so-row[aria-selected="true"] { background: var(--bg); }
+.so-row > svg { color: var(--label-tertiary); }
+.so-img { position: relative; width: 48px; height: 48px; border-radius: 10px; overflow: hidden; flex: none; background: var(--bg); display: flex; align-items: center; justify-content: center; }
+.so-img img { width: 100%; height: 100%; object-fit: cover; }
+.so-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.so-t b { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.so-t small { font-size: 13px; color: var(--label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.so-t mark { background: #FFF1C2; color: inherit; border-radius: 3px; }
+.so-all { margin: 10px auto 2px; border: 0; background: none; color: var(--rum-text); font: inherit; font-weight: 700; font-size: 16px; text-decoration: underline; cursor: pointer; padding: 6px 10px; border-radius: 8px; }
+.so-all.on { background: var(--bg); }
+button.gw-search { border: 0; cursor: pointer; font: inherit; text-align: left; }
+
+/* Stories from 900 px: one story in the middle, the people either side dimmed */
+.sv-web-close, .sv-web-hint { display: none; }
+@media (min-width: 900px) {
+  .sv-feed { z-index: 1000 !important; background: #0B0B10; display: flex; align-items: center; gap: 64px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; padding: 0 calc(50vw - 220px); }
+  .sv-feed > .sv-slide { flex: 0 0 440px; width: 440px; height: min(780px, calc(100vh - 140px)); min-height: 0; border-radius: 22px; overflow: hidden; scroll-snap-align: center; position: relative; transform: scale(.58); opacity: .55; transition: transform .3s ease, opacity .3s ease; }
+  .sv-feed > .sv-slide.on { transform: none; opacity: 1; }
+  .sv-web-close { display: flex; position: fixed; top: 24px; right: 30px; z-index: 1001; width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255,255,255,.14); color: #fff; align-items: center; justify-content: center; cursor: pointer; }
+  .sv-web-hint { display: block; position: fixed; left: 0; right: 0; bottom: 22px; text-align: center; color: rgba(255,255,255,.7); font-size: 14px; z-index: 1001; font-family: var(--font-ui); }
+  .sv-web-hint .ui-kbd { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.2); }
+}
+@media (min-width: 900px) and (prefers-reduced-motion: reduce) { .sv-feed > .sv-slide { transition: none; } }
+@media (min-width: 900px) {
+  .vibe-feed.sv-feed { padding: 0 !important; }
+  .vibe-feed.sv-feed::before, .vibe-feed.sv-feed::after { content: ''; flex: 0 0 calc(50vw - 284px); height: 1px; }
+}

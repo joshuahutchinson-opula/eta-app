@@ -105,6 +105,18 @@ export default function StoriesPage() {
   useEffect(() => {
     const el = feed.current
     if (!el) return
+    // Wide screens scroll sideways: the story in the middle is the one playing.
+    if (window.matchMedia('(min-width: 900px)').matches) {
+      const onScroll = () => {
+        const first = el.children[0] as HTMLElement | undefined
+        const second = el.children[1] as HTMLElement | undefined
+        if (!first) return
+        const step = second ? second.offsetLeft - first.offsetLeft : 1
+        setActive(Math.max(0, Math.min(groups.length - 1, Math.round(el.scrollLeft / step))))
+      }
+      el.addEventListener('scroll', onScroll, { passive: true })
+      return () => el.removeEventListener('scroll', onScroll)
+    }
     const io = new IntersectionObserver(entries => {
       for (const e of entries) if (e.isIntersecting && e.intersectionRatio > 0.6) setActive(Number((e.target as HTMLElement).dataset.index))
     }, { root: el, threshold: [0.6] })
@@ -116,7 +128,7 @@ export default function StoriesPage() {
   const goTo = useCallback((i: number) => {
     if (i < 0) return
     if (i >= groups.length) { exit(); return }
-    feed.current?.children[i]?.scrollIntoView({ behavior: 'smooth' })
+    feed.current?.children[i]?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'center' })
   }, [groups.length, exit])
 
   if (stories === null) {
@@ -137,6 +149,8 @@ export default function StoriesPage() {
       {groups.map((g, i) => (
         <GroupSlide key={g.key} index={i} group={g} active={i === active} onNextGroup={() => goTo(i + 1)} onPrevGroup={() => goTo(i - 1)} onClose={exit} />
       ))}
+      <button type="button" className="sv-web-close" aria-label={t('m.common.close')} onClick={exit}><Icon name="close" size={20} /></button>
+      <p className="sv-web-hint"><span className="ui-kbd">←</span> <span className="ui-kbd">→</span> to move · <span className="ui-kbd">Esc</span> to close · post stories from your phone</p>
     </main>
   )
 }
@@ -188,6 +202,19 @@ function GroupSlide({ group, index, active, onNextGroup, onPrevGroup, onClose }:
     if (item > 0) setItem(item - 1)
     else onPrevGroup()
   }
+
+  // Keyboard (wide screens): arrows move between stories, Esc closes.
+  useEffect(() => {
+    if (!active) return
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).tagName === 'INPUT') return
+      if (e.key === 'ArrowRight') { e.preventDefault(); next() }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); prev() }
+      else if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   // Photos advance on a timer; videos when they end (or at 30 s).
   useEffect(() => {
@@ -245,7 +272,7 @@ function GroupSlide({ group, index, active, onNextGroup, onPrevGroup, onClose }:
   const canReply = story.source !== 'instagram' && !group.mine
 
   return (
-    <section className="vibe-slide sv-slide" data-index={index} aria-label={group.name}>
+    <section className={`vibe-slide sv-slide${active ? ' on' : ''}`} data-index={index} aria-label={group.name}>
       <img className="vibe-poster" src={story.imageUrl} alt="" />
       {hasVideo && (
         <video
