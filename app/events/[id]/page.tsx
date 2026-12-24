@@ -32,6 +32,8 @@ import { directionsUrl } from '@/lib/calendar'
 import { hapticSaved, triggerHaptic } from '@/lib/haptics'
 import { useEventFormat, type EventItem } from '@/lib/events'
 import dynamic from 'next/dynamic'
+import SmartVideo from '@/components/SmartVideo'
+import { Avatar, Button, Card, useWide } from '@/components/ui'
 
 const EtaMap = dynamic(() => import('@/components/map/EtaMap'), { ssr: false })
 
@@ -49,6 +51,7 @@ export default function EventDetailPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [ticketsOpen, setTicketsOpen] = useState(false)
   const [inviter, setInviter] = useState<{ name: string; avatarUrl: string | null } | null>(null)
+  const wide = useWide()
 
   useEffect(() => {
     const inv = new URLSearchParams(window.location.search).get('inv')
@@ -141,6 +144,91 @@ export default function EventDetailPage() {
   // Paid tickets wait for real payments; a paid event with no tickets and no link shows the same.
   const ticketsSoon = !event.isFree && ((inApp && Boolean(unit) && !flags.paymentsLive) || (!inApp && !event.ticketUrl))
   const calendarItem = { title: event.title, start: new Date(event.startAt), end: event.endAt ? new Date(event.endAt) : null, location: `${event.venueName}, ${formatCity(event.city)}`, description: event.description, url: absoluteUrl(`/events/${event.id}`) }
+
+  if (wide) {
+    const start = new Date(event.startAt)
+    const tz = { timeZone: 'America/Jamaica' } as const
+    const day = start.toLocaleDateString('en-US', { day: 'numeric', ...tz })
+    const when = [start.toLocaleDateString('en-US', { weekday: 'long', ...tz }), start.toLocaleDateString('en-US', { month: 'long', ...tz }), start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...tz })].join(' · ')
+    const media = promoItems(event).slice(0, 2)
+    const tone = ['red', 'gold', 'dark', 'green', 'brown', 'blue'][Number(day) % 6]
+    return (
+      <main className="xe xev">
+        <div className="gw-page">
+          <Link href="/events" className="xe-back"><Icon name="chevronLeft" size={16} /> {t('m.events.eyebrow')}</Link>
+          {inviter && <div className="invite-banner" style={{ marginBottom: 16 }}><span className="invite-initial">{inviter.name.charAt(0)}</span><span style={{ flex: 1, fontSize: '15px', fontWeight: 600 }}>{t('m.inv.banner', { name: inviter.name })}</span></div>}
+          <div className="xe-cols xev-cols">
+            <div className="xe-main">
+              <div className={`xev-hero${media.length ? '' : ' solo'}`}>
+                <div className={`xev-date ${tone}`}>
+                  <b className="num">{day}</b>
+                  <span className="xev-when">{when}</span>
+                  <h1>{event.title}</h1>
+                  <p>{[event.venueName, formatCity(event.city)].join(' · ')}</p>
+                </div>
+                {media.length > 0 && (
+                  <div className="xev-media">
+                    {media.map((m, i) => (
+                      <span key={m.url} className="xe-ph">
+                        {m.kind === 'video' ? <SmartVideo src={m.url} poster={m.poster ?? undefined} /> : <Img src={m.url} alt="" width={600} height={500} sizes="25vw" priority={i === 0} />}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <Card className="xe-host">
+                <Avatar name={event.promoterName} size={48} />
+                <span className="xe-host-t"><b>{t('m.events.promotedBy', { name: event.promoterName })}</b><small>{range(event.startAt, event.endAt)}</small></span>
+                {event.interestedCount ? <span className="ui-small">{event.interestedCount === 1 ? t('m.events.oneInterested') : t('m.events.interestedCount', { n: event.interestedCount })}</span> : null}
+              </Card>
+
+              {event.description && (
+                <section>
+                  <h2 className="xe-h2">{t('m.events.about')}</h2>
+                  <p className="xs-desc" style={{ whiteSpace: 'pre-line' }}>{event.description}</p>
+                </section>
+              )}
+
+              <div className="xe-info">
+                {hasCoords && <div className="xe-map" style={{ minHeight: 220 }}><EtaMap center={{ lat: event.lat!, lng: event.lng! }} zoom={15} markers={[{ id: event.id, lat: event.lat!, lng: event.lng!, size: 22, label: event.venueName, labelAlways: true }]} label={event.venueName} /></div>}
+                <Card pad className="xev-know">
+                  <b>Good to know</b>
+                  <p className="ui-small">{event.venueName}, {formatCity(event.city)}</p>
+                  <p className="ui-small">{t('m.events.reminderNote')}</p>
+                  <div className="xe-acts">
+                    {directions && <a className="ui-btn outline sm" href={directions} target="_blank" rel="noopener noreferrer"><Icon name="navigate" size={14} /> {t('m.events.directions')}</a>}
+                    <AddToCalendar item={calendarItem} uid={`event-${event.id}`} />
+                  </div>
+                  {event.vendor && <Link href={`/vendor/${event.vendor.id}`} className="wh-more">{t('m.events.venueOnEta')} <Icon name="chevronRight" size={14} /></Link>}
+                </Card>
+              </div>
+            </div>
+
+            <aside className="xe-side">
+              {inApp && !ticketsSoon ? (
+                <TicketSheet inline eventId={event.id} open onClose={() => {}} onChanged={load} />
+              ) : (
+                <Card pad className="xe-book">
+                  <h2 className="xs-bh">{event.isFree ? t('m.events.free') : t('m.ev.buyTicket')}</h2>
+                  {!event.isFree && event.price !== null && <p className="ui-small" style={{ margin: 0 }}><Price usd={event.price} /></p>}
+                  {ticketsSoon ? <><Button size="lg" className="xe-wide" icon="ticket" disabled>{t('m.ev.buyTicket')}</Button><ComingSoon /></>
+                    : event.isFree ? <Button size="lg" className="xe-wide" icon={event.interested ? 'check' : 'ticket'} variant={event.interested ? 'quiet' : 'main'} loading={interestBusy} onClick={toggleInterest}>{event.interested ? t('m.ev.going') : t('m.ev.freeRsvp')}</Button>
+                    : event.ticketUrl ? <a className="ui-btn main lg xe-wide" href={event.ticketUrl} target="_blank" rel="noopener noreferrer"><Icon name="ticket" size={16} /> {t('m.ev.buyTicket')}</a> : null}
+                </Card>
+              )}
+              {notice && <p role="alert" className="xe-err" style={{ marginTop: 10 }}>{notice} {!getCurrentUser() && <Link href={`/login?next=/events/${id}`}>{t('m.profile.login')}</Link>}</p>}
+              <div className="xe-acts" style={{ marginTop: 12 }}>
+                {!event.isFree && <Button variant="outline" size="sm" icon="star" aria-pressed={Boolean(event.interested)} onClick={toggleInterest}>{event.interested ? t('m.events.interestedOn') : t('m.events.interested')}</Button>}
+                <Button variant="outline" size="sm" icon="heart" aria-pressed={saved} onClick={toggleSave}>{saved ? t('m.events.saved') : t('m.events.save')}</Button>
+                <Button variant="outline" size="sm" icon="share" onClick={share}>{copied ? t('m.events.linkCopied') : t('m.events.share')}</Button>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main className="screen-push-in" style={{ minHeight: '100dvh', background: 'var(--system-bg)', paddingBottom: '92px' }}>

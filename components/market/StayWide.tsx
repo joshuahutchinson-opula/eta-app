@@ -5,18 +5,17 @@
 // stays: every button goes straight to the property.
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import Icon from '@/lib/icons'
 import Img from '@/components/Img'
 import Price from '@/components/Price'
-import { SaveHeart } from '@/components/home/bits'
+import NearbyPlaces from '@/components/market/NearbyPlaces'
 import { Button, Card, StatusTag } from '@/components/ui'
 import { useLang } from '@/lib/i18n-client'
 import { useLabels } from '@/lib/labels'
 import { formatCity } from '@/lib/format'
 import { shareOrCopy } from '@/lib/share'
-import { haversineKm } from '@/lib/routing'
 
 interface Stay {
   id: string; name: string; type: string; googleStars: number; description: string; amenities: string[]
@@ -24,24 +23,11 @@ interface Stay {
   partner: { code: string; name: string } | null
 }
 interface Contact { key: string; icon: string; label: string; href: string; primary?: boolean }
-interface Near { id: string; name: string; category: string; neighborhood: string | null; lat: number | null; lng: number | null; images?: string[]; isPremium?: boolean }
 
 export default function StayWide({ accom, photos, contacts, directions }: { accom: Stay; photos: string[]; contacts: Contact[]; directions: string | null }) {
   const { t } = useLang()
   const labels = useLabels()
   const [copied, setCopied] = useState(false)
-  const [near, setNear] = useState<Array<Near & { km: number }>>([])
-  useEffect(() => {
-    let off = false
-    fetch(`/api/vendors?city=${accom.city}`).then(r => (r.ok ? r.json() : [])).then((d: Near[]) => {
-      if (off || !Array.isArray(d)) return
-      setNear(d.filter(v => v.lat != null && v.lng != null && v.name !== accom.name)
-        .map(v => ({ ...v, km: haversineKm({ lat: accom.lat, lng: accom.lng }, { lat: v.lat!, lng: v.lng! }) }))
-        .sort((a, b) => a.km - b.km).slice(0, 3))
-    }).catch(() => {})
-    return () => { off = true }
-  }, [accom.city, accom.lat, accom.lng, accom.name])
-
   const share = async () => { if ((await shareOrCopy({ title: accom.name, url: window.location.href })) === 'copied') { setCopied(true); setTimeout(() => setCopied(false), 2000) } }
   const tiles = photos.slice(1, 3)
   const primary = contacts.find(c => c.primary)
@@ -85,24 +71,7 @@ export default function StayWide({ accom, photos, contacts, directions }: { acco
                 </div>
               </section>
             )}
-            {near.length > 0 && (
-              <section>
-                <h2 className="xe-h2">Around {accom.name}</h2>
-                <div className="xs-grid">
-                  {near.map(v => (
-                    <Link key={v.id} href={`/vendor/${v.id}`} className="wh-place">
-                      <span className="wh-place-img">
-                        {v.images?.[0] && <Img src={v.images[0]} alt="" width={600} height={420} sizes="260px" />}
-                        {v.isPremium && <span className="wh-badge">★ B.O.N</span>}
-                        <span className="mkw-min">{Math.max(1, Math.round(v.km * 12))} min</span>
-                        <SaveHeart kind="vendors" id={v.id} className="save-btn xw-heart" size={16} />
-                      </span>
-                      <span className="wh-place-t"><b>{v.name}</b><small>{[labels.category(v.category), v.neighborhood].filter(Boolean).join(' · ')}</small></span>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            )}
+            <NearbyPlaces city={accom.city} at={{ lat: accom.lat, lng: accom.lng }} exclude={accom.name} title={`Around ${accom.name}`} />
           </div>
 
           <aside className="xe-side">

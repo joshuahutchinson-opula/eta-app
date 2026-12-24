@@ -15,6 +15,11 @@ import { useErrorText, useLang } from '@/lib/i18n-client'
 import ReportButton from '@/components/ReportButton'
 import BackButton from '@/components/BackButton'
 import Img from '@/components/Img'
+import Link from 'next/link'
+import SmartVideo from '@/components/SmartVideo'
+import NearbyPlaces from '@/components/market/NearbyPlaces'
+import { directionsUrl } from '@/lib/calendar'
+import { Card, useWide } from '@/components/ui'
 
 interface PhotoSpot {
   id: string
@@ -44,6 +49,7 @@ export default function PhotoSpotDetailPage() {
   const [caption, setCaption] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [slide, setSlide] = useState(0)
+  const wide = useWide()
 
   useEffect(() => {
     fetchSpot()
@@ -129,6 +135,40 @@ export default function PhotoSpotDetailPage() {
   }
 
   const images = spot.gallery?.length ? spot.gallery : [spot.officialPhoto]
+
+  if (wide) {
+    const dir = directionsUrl({ lat: spot.lat, lng: spot.lng, name: spot.name })
+    const tiles = images.slice(1, 4)
+    return (
+      <main className="xe">
+        <div className="gw-page">
+          <Link href="/photospot" className="xe-back"><Icon name="chevronLeft" size={16} /> Photo spots</Link>
+          <div className="xsp">
+            <div className="xsp-media">
+              {spot.videos[0] ? <SmartVideo src={spot.videos[0]} poster={spot.officialPhoto} alt={spot.name} /> : <Img src={spot.officialPhoto} alt={spot.name} width={900} height={1400} sizes="35vw" priority />}
+            </div>
+            <div className="xe-main">
+              <div>
+                <span className="ui-tag due">Best time · {spot.bestTime}</span>
+                <h1 className="xe-h1" style={{ marginTop: 10 }}>{spot.name}</h1>
+                <p className="xe-line">{spot.description}</p>
+              </div>
+              {tiles.length > 0 && <div className="xs-grid">{tiles.map(src => <span key={src} className="xs-room"><Img src={src} alt="" width={600} height={420} sizes="260px" /></span>)}</div>}
+              <Card pad className="xev-know">
+                <b>Collect it</b>
+                <p className="ui-small">Check in when you’re there, on your phone, for points and a passport stamp.</p>
+                <CheckInButton target={{ kind: 'photospot', id: spot.id, lat: spot.lat, lng: spot.lng }} />
+                <div className="xe-acts">
+                  {dir && <a className="ui-btn outline sm" href={dir} target="_blank" rel="noopener noreferrer"><Icon name="navigate" size={14} /> {t('m.nav.directions')}</a>}
+                </div>
+              </Card>
+              <NearbyPlaces city={(spot as { city?: string }).city ?? 'NEGRIL'} at={{ lat: spot.lat, lng: spot.lng }} title="Nearby" />
+            </div>
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main className="screen-push-in" style={{ minHeight: '100vh', position: 'relative', zIndex: 1, paddingBottom: '80px' }}>

@@ -31,7 +31,7 @@ export function GuestFooter() {
             <Link href="/experiences">Experiences</Link>
             <Link href="/marketplace">Market</Link>
             <Link href="/events">Events</Link>
-            <Link href="/web/photo-spots">Photo spots</Link>
+            <Link href="/photospot">Photo spots</Link>
             <Link href="/web/guides">Guides</Link>
             <Link href="/web/best">Best of {town.name}</Link>
           </nav>

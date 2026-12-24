@@ -21,7 +21,7 @@ interface View {
   crewGoing: { userId: string; name: string }[]
 }
 
-export default function TicketSheet({ eventId, open, onClose, onChanged }: { eventId: string; open: boolean; onClose: () => void; onChanged: () => void }) {
+export default function TicketSheet({ eventId, open, onClose, onChanged, inline = false }: { eventId: string; open: boolean; onClose: () => void; onChanged: () => void; /** Wide screens: the same panel as a card beside the page. */ inline?: boolean }) {
   const errorText = useErrorText()
   const [view, setView] = useState<View | null>(null)
   const [hold, setHold] = useState<{ ticketId: string; until: number; priceCents: number; name: string } | null>(null)
@@ -95,13 +95,9 @@ export default function TicketSheet({ eventId, open, onClose, onChanged }: { eve
   const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
   const offer = view?.waitlist?.status === 'OFFERED' && view.waitlist.offerUntil ? view.waitlist : null
 
-  return (
-    <>
-      <div className={`bottom-sheet-overlay ${open ? 'open' : ''}`} onClick={hold ? undefined : onClose} />
-      <div className={`bottom-sheet ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label="Get tickets">
-        <div className="sheet-grabber" />
+  const body = (
         <div style={{ padding: '8px 16px 24px' }}>
-          <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>Get tickets</h2>
+          <h2 className="xev-tix-h" style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>Get tickets{inline && hold ? <span className="ui-tag due"><Icon name="clock" size={13} /> Held for {mm}</span> : null}</h2>
           {view && <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 12 }}>{view.refundLine}</p>}
           {msg && (
             <p role="alert" className="card" style={{ padding: 12, marginBottom: 12, fontSize: 14 }}>
@@ -165,6 +161,16 @@ export default function TicketSheet({ eventId, open, onClose, onChanged }: { eve
             </div>
           ) : null}
         </div>
+  )
+
+  if (inline) return <div className="ui-card xev-tix" role="region" aria-label="Get tickets">{body}</div>
+
+  return (
+    <>
+      <div className={`bottom-sheet-overlay ${open ? 'open' : ''}`} onClick={hold ? undefined : onClose} />
+      <div className={`bottom-sheet ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label="Get tickets">
+        <div className="sheet-grabber" />
+        {body}
       </div>
     </>
   )
