@@ -6,6 +6,7 @@
 // a written reason (logged with your name); removing a business or a refund
 // over US$500 waits for a second admin. Admin amounts stay in US$: they are
 // the ledger's own figures.
+import { APPROVAL_ORDER, MISSING_TEXT } from '../join-lib'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -38,8 +39,8 @@ interface Ask { action: string; targetId: string; title: string; data?: Record<s
 const usd = (c: number) => `US$${(c / 100).toFixed(2)}`
 const days = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000))
 const town = (c: string) => c.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, x => x.toUpperCase())
-const MISSING: Record<string, string> = { owner_id: 'Owner verifies their ID', bank_details: 'Bank account and TRN', agreement: 'Vendor agreement', licence: 'Licence checked by ETA' }
-const CHECKS = ['owner_id', 'bank_details', 'agreement', 'licence'] as const
+const MISSING: Record<string, string> = Object.fromEntries(Object.entries(MISSING_TEXT).map(([k, v]) => [k, v.admin]))
+const CHECKS = APPROVAL_ORDER
 
 export default function AdminQueue() {
   const router = useRouter()

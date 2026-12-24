@@ -5,6 +5,7 @@
 // opening its editor. Web: the editor cards beside a live guest preview,
 // saved with Save changes. Name and location changes wait for ETA once
 // approved; the checklist shows what's left before going live.
+import { MISSING_TEXT } from '../../join-lib'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { errorText } from '@/lib/errors'
 import Icon from '@/lib/icons'
@@ -16,7 +17,7 @@ import {
   type Deal, type Dish, type Draft, type MenuItem,
 } from '../../listing-lib'
 
-const CHECK_TEXT: Record<string, string> = { photos: 'Add photos', labels: 'Pick your labels', menu_or_prices: 'Add your menu or a price range', hours: 'Set opening hours', owner_id: 'Owner verifies their ID (ETA app → Settings → Privacy)', bank_details: 'Add bank details and TRN', agreement: 'Accept the vendor agreement', licence: 'Upload your licence for ETA to check' }
+const CHECK_TEXT: Record<string, string> = Object.fromEntries(Object.entries(MISSING_TEXT).map(([k, v]) => [k, v.owner]))
 type Part = 'photos' | 'about' | 'labels' | 'hours' | 'menu' | null
 
 export default function ListingScreen({ params }: { params: { id: string } }) {

@@ -136,13 +136,26 @@ async function setState(vendorId: string, state: BusinessState, reason: string |
 // Drivers (TRANSPORT) and tour operators (labelled "tour") need a checked licence.
 const needsLicence = (v: { isTransport: boolean; category: string; labels: string[] }) => v.isTransport || v.category === 'TRANSPORT' || v.labels.includes('tour')
 
-/** What's still missing before ETA can approve (Joining steps 2–4). */
+/** The name a draft application carries until the owner gives the real one. */
+export const DRAFT_NAME_PREFIX = 'New business in '
+export const draftName = (area: string) => `${DRAFT_NAME_PREFIX}${area}`.slice(0, 80)
+
+/**
+ * What's still missing before ETA can approve. A business applies after step 2
+ * (what you do, where you are); its name, a photo, a phone number and opening
+ * hours come before approval, then the owner's ID, bank details, the agreement
+ * and (drivers, tours) a checked licence.
+ */
 export async function approvalMissing(vendorId: string): Promise<string[]> {
   const v = await prisma.vendor.findUniqueOrThrow({
     where: { id: vendorId },
     include: { members: { where: { role: 'OWNER', removedAt: null }, include: { user: { select: { idVerifiedAt: true } } } }, agreementAcceptances: { select: { id: true } } },
   })
   const missing: string[] = []
+  if (v.name.startsWith(DRAFT_NAME_PREFIX)) missing.push('name')
+  if (!v.images.length) missing.push('photos')
+  if (!v.phone) missing.push('phone')
+  if (!v.hours) missing.push('hours')
   if (!v.members.some(m => m.user.idVerifiedAt)) missing.push('owner_id')
   if (!v.bankAccountRef || !v.bankAccountName || !v.trn) missing.push('bank_details')
   if (!v.agreementAcceptances.length) missing.push('agreement')

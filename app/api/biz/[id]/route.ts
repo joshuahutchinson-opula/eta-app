@@ -30,11 +30,13 @@ const schema = z.object({
   hours: z.record(z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']), z.array(z.tuple([hhmm, hhmm])).max(4)),
   priceRange: z.string().max(10),
   phone: z.string().trim().min(7).max(20),
+  category: z.enum(['FOOD', 'DRINKS', 'ACTIVITY', 'TRANSPORT', 'WELLNESS', 'BEACH', 'ACCOMMODATION', 'OTHER']),
   labels: z.array(z.string().trim().min(2).max(30)).max(20),
   bestTimes: z.array(z.enum(['morning', 'afternoon', 'evening', 'late'])).max(4),
   visitMinutes: z.number().int().min(5).max(24 * 60).nullable(),
   adultOnly: z.boolean(),
   acceptsReservations: z.boolean(),
+  broughtBy: z.string().trim().max(60),
 }).partial()
 
 const CHECKED = ['name', 'lat', 'lng', 'neighborhood'] as const
@@ -51,6 +53,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   // Before approval nothing is public yet, so name and location change directly.
   const checked = current.state !== 'APPLIED' && current.state !== 'DECLINED'
   if (checked) for (const k of CHECKED) if (k in d) { pending[k] = d[k]; delete direct[k] }
+  // Who brought them counts only while they're still applying.
+  if (!(current.state === 'APPLIED') && 'broughtBy' in d) delete direct.broughtBy
   if (d.labels) direct.labels = Array.from(new Set(d.labels.map(l => l.toLowerCase())))
   const v = await prisma.vendor.update({
     where: { id: params.id },

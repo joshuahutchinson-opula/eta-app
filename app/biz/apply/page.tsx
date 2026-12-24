@@ -6,6 +6,7 @@
 // web the steps sit on the left and a preview of the guest card on the
 // right. The application itself needs a pin, a phone, hours and one photo
 // (the apply API); the money to-dos can wait until after.
+import { APPROVAL_ORDER, MISSING_TEXT } from '../join-lib'
 import { spotMedia } from '@/lib/spot-media'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -13,7 +14,7 @@ import { useRouter } from 'next/navigation'
 import { uploadPhoto } from '@/lib/api-client'
 import { errorText } from '@/lib/errors'
 import Icon from '@/lib/icons'
-import { Button, Chip, Chips, Field, IconButton, List, ListRow, Segmented, Select, Steps, StatusTag, useMe } from '@/components/ui'
+import { Button, Card, Skeleton, Chip, Chips, Field, IconButton, List, ListRow, Segmented, Select, Steps, StatusTag, useMe } from '@/components/ui'
 import { apiJson } from '../biz-client'
 
 const TOWNS = ['NEGRIL', 'MONTEGO_BAY', 'OCHO_RIOS', 'KINGSTON', 'PORT_ANTONIO', 'TREASURE_BEACH', 'RUNAWAY_BAY', 'FALMOUTH', 'SAVANNA_LA_MAR', 'LUCEA', 'BLACK_RIVER', 'MANDEVILLE', 'ST_ANNS_BAY', 'DISCOVERY_BAY', 'PORT_MARIA', 'ORACABESSA', 'MAY_PEN', 'SPANISH_TOWN', 'PORT_ROYAL', 'MORANT_BAY']
@@ -44,6 +45,8 @@ interface Draft {
   step: number; types: string[]; city: string; neighborhood: string; pin: { lat: number; lng: number } | null
   name: string; fits: string[]; hoursMode: 'every' | 'weekdays' | 'custom'; days: string[]; open: string; close: string; phone: string
   photos: string[]; broughtBy: string
+  /** The application, once sent (after step 2). */
+  id?: string
 }
 const blank: Draft = { step: 0, types: ['VENDOR'], city: 'NEGRIL', neighborhood: '', pin: null, name: '', fits: [], hoursMode: 'every', days: [...DAYS], open: '11:00', close: '23:00', phone: '', photos: [], broughtBy: '' }
 const ampm = (t: string) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}` }
@@ -66,14 +69,17 @@ export default function Join() {
 
   const set = (p: Partial<Draft>) => setD(x => ({ ...x, ...p }))
   const go = (step: number) => { setError(null); set({ step }); window.scrollTo({ top: 0 }) }
+  // Only the first two steps are needed to apply (plan decision 5); the rest
+  // can come before approval, but what's typed must make sense.
+  const phoneOk = !d.phone.trim() || d.phone.replace(/\D/g, '').length >= 7
   const ok = [
     d.types.length > 0,
     !!d.pin && d.neighborhood.trim().length >= 2,
-    d.name.trim().length >= 2 && d.fits.length > 0 && d.phone.replace(/\D/g, '').length >= 7 && d.days.length > 0,
-    d.photos.length > 0,
+    (!d.name.trim() || d.name.trim().length >= 2) && phoneOk && (d.hoursMode !== 'custom' || d.days.length > 0),
+    true,
     true,
   ]
-  const why = ['Pick what you do.', 'Drop the pin at your business and add your area.', 'Add your name, what fits you, your hours and a phone number.', 'Add one photo to apply.', '']
+  const why = ['Pick what you do.', 'Drop the pin at your business and add your area.', 'Check your name and phone number, and pick at least one open day.', '', '']
 
   const locate = () => {
     setLocating(true); setError(null)
@@ -95,28 +101,47 @@ export default function Join() {
   }
   const category = () => (d.types.length === 1 && d.types[0] === 'PARTNER' ? 'ACCOMMODATION' : FITS.find(f => d.fits.includes(f.key))?.category ?? (d.types.includes('PROMOTER') ? 'DRINKS' : 'OTHER'))
 
-  const send = async () => {
-    if (!me) { router.push(`/login?mode=signup&next=${encodeURIComponent('/biz/apply')}`); return }
-    const missing = ok.findIndex(x => !x)
-    if (missing >= 0) { go(missing); setError(why[missing]); return }
+  // Step 2 sends the application (a draft ETA reviews once the rest is in);
+  // each later step saves onto it.
+  const where = () => ({ city: d.city, neighborhood: d.neighborhood.trim(), lat: d.pin!.lat, lng: d.pin!.lng })
+  const apply = async (): Promise<string | null> => {
+    if (!me) { router.push(`/login?mode=signup&next=${encodeURIComponent('/biz/apply')}`); return null }
+    if (d.id) { await apiJson(`/api/biz/${d.id}`, { method: 'PATCH', body: { neighborhood: where().neighborhood, lat: where().lat, lng: where().lng } }); return d.id }
+    const r = await apiJson<{ business: { id: string; name: string } }>('/api/biz/apply', { body: {
+      types: d.types, category: category(), ...where(), ...(d.broughtBy.trim() ? { broughtBy: d.broughtBy.trim() } : {}),
+    } })
+    set({ id: r.business.id })
+    return r.business.id
+  }
+  const save = async (id: string, at: number) => {
+    const labels = Array.from(new Set(FITS.filter(f => d.fits.includes(f.key)).map(f => f.label)))
+    const body: Record<string, unknown> =
+      at === 2 ? { ...(d.name.trim() ? { name: d.name.trim() } : {}), ...(labels.length ? { labels, category: category() } : {}), ...(d.phone.trim() ? { phone: d.phone.trim() } : {}), hours: hours() }
+        : at === 3 ? (d.photos.length ? { images: d.photos.slice(0, 30) } : {})
+          : (d.broughtBy.trim() ? { broughtBy: d.broughtBy.trim() } : {})
+    if (Object.keys(body).length) await apiJson(`/api/biz/${id}`, { method: 'PATCH', body })
+  }
+  const finish = (id: string) => {
+    try { localStorage.removeItem(DRAFT_KEY) } catch { /* none */ }
+    setDone({ id, name: d.name.trim() || 'Your business' })
+  }
+  const advance = async (later = false) => {
+    if (!ok[step]) { setError(why[step]); return }
     setBusy(true); setError(null)
     try {
-      const r = await apiJson<{ business: { id: string; name: string } }>('/api/biz/apply', { body: {
-        name: d.name.trim(), types: d.types, category: category(), city: d.city, neighborhood: d.neighborhood.trim(), lat: d.pin!.lat, lng: d.pin!.lng,
-        phone: d.phone.trim(), hours: hours(), photo: d.photos[0], ...(d.broughtBy.trim() ? { broughtBy: d.broughtBy.trim() } : {}),
-      } })
-      // The rest of what they gave goes on the page straight away.
-      const labels = Array.from(new Set(FITS.filter(f => d.fits.includes(f.key)).map(f => f.label)))
-      await apiJson(`/api/biz/${r.business.id}`, { method: 'PATCH', body: { labels, ...(d.photos.length > 1 ? { images: d.photos.slice(0, 30) } : {}) } }).catch(() => {})
-      try { localStorage.removeItem(DRAFT_KEY) } catch { /* none */ }
-      setDone({ id: r.business.id, name: r.business.name })
+      if (step === 0) { go(1); return }
+      const id = step === 1 ? await apply() : d.id ?? await apply()
+      if (!id) return
+      if (step >= 2) await save(id, step)
+      if (later || step === 4) finish(id)
+      else go(step + 1)
     } catch (e) { setError(errorText(e, 'en')) } finally { setBusy(false) }
   }
 
   if (done) return <InReview id={done.id} name={done.name} />
 
   const step = d.step
-  const next = () => (step === 4 ? void send() : ok[step] ? go(step + 1) : setError(why[step]))
+  const next = () => void advance()
   const body = [
     // 1 · What you do
     <div key="1" className="ui-stack" style={{ gap: 14 }}>
@@ -227,7 +252,7 @@ export default function Join() {
               </li>
             ))}
           </ol>
-          <span className="ui-small">Saved as you go. The money to-dos can wait until after you apply.</span>
+          <span className="ui-small">Saved as you go. Only the first two steps are needed to apply.</span>
         </div>
       </aside>
 
@@ -242,9 +267,10 @@ export default function Join() {
         {error && <p role="alert" className="ui-field-error">{error}</p>}
         <div className="biz-join-actions">
           {step > 0 && <span className="ui-wide-only"><Button variant="quiet" onClick={() => go(step - 1)}>Back</Button></span>}
-          <Button className="ui-grow" size="xl" loading={busy} onClick={next} kbd="↵">{step === 4 ? (me || !ready ? 'Send for review' : 'Sign in to send') : 'Continue'}</Button>
+          <Button className="ui-grow" size="xl" loading={busy} onClick={next} kbd="↵">{step === 1 && !d.id ? (me || !ready ? 'Apply and continue' : 'Sign in to apply') : step === 4 ? 'Done' : 'Continue'}</Button>
         </div>
-        {step === 4 && <p className="ui-small" style={{ textAlign: 'center' }}>You can finish the to-dos while we review.</p>}
+        {step === 1 && <p className="ui-small" style={{ textAlign: 'center' }}>That’s all ETA needs to start your application. Name, photos, phone and hours can follow before we approve you.</p>}
+        {step >= 1 && step < 4 && <Button variant="quiet" onClick={() => void advance(true)} disabled={busy}>{d.id || step === 1 ? 'Apply now, finish later' : 'Finish later'}</Button>}
       </main>
 
       <aside className="biz-join-preview ui-wide-only">
@@ -265,6 +291,10 @@ export default function Join() {
 
 function InReview({ id, name }: { id: string; name: string }) {
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Jamaica' })
+  const [missing, setMissing] = useState<string[] | null>(null)
+  useEffect(() => {
+    apiJson<{ forApproval: string[] }>(`/api/biz/${id}/checklist`).then(r => setMissing(APPROVAL_ORDER.filter(k => r.forApproval.includes(k)))).catch(() => setMissing([]))
+  }, [id])
   return (
     <div className="biz-join-done ui-stack">
       <span className="biz-done-ic biz-pop"><Icon name="check" size={34} /></span>
@@ -274,9 +304,15 @@ function InReview({ id, name }: { id: string; name: string }) {
         <li><b>We call or visit</b><span className="ui-small">Within 7 days. We check the place matches your photos</span></li>
         <li><b>You go live</b><span className="ui-small">Guests can find you, book and pay</span></li>
       </ol>
-      <div className="ui-card pad"><p className="ui-t3" style={{ margin: 0 }}>While you wait</p><p className="ui-sub" style={{ margin: '4px 0 0' }}>Finish your to-dos, add more photos and set your menu. Your page is ready the moment you’re approved.</p></div>
+      {missing === null ? <Skeleton h={120} r={16} /> : missing.length > 0 ? (
+        <Card pad>
+          <p className="ui-t3" style={{ margin: 0 }}>Still to do before we approve you</p>
+          <List line>{missing.map(k => <ListRow key={k} lead={<span className="biz-num" />} title={MISSING_TEXT[k]?.owner ?? k} href={MISSING_TEXT[k]?.fix(id)} chevron />)}</List>
+        </Card>
+      ) : (
+        <div className="ui-card pad"><p className="ui-t3" style={{ margin: 0 }}>While you wait</p><p className="ui-sub" style={{ margin: '4px 0 0' }}>Add more photos and set your menu. Your page is ready the moment you’re approved.</p></div>
+      )}
       <Button size="xl" href={`/biz/${id}/listing`}>Set up my page</Button>
-      <Link className="ui-link" style={{ textAlign: 'center' }} href={`/biz/${id}/settings#bank`}>Add bank details now</Link>
     </div>
   )
 }
