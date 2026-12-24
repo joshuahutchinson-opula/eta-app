@@ -6,7 +6,10 @@
 'use client'
 
 import { Suspense, useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
+import Icon from '@/lib/icons'
+import { Button, Card, Chip, ErrorBox, HandoffCard, Skeleton, useMe, useWide } from '@/components/ui'
 import Price from '@/components/Price'
 import BackButton from '@/components/BackButton'
 import ComingSoon from '@/components/ComingSoon'
@@ -28,6 +31,8 @@ interface WalletView {
   pendingTopUps: Array<{ id: string; amountCents: number; status: string; at: string }>
 }
 
+interface Tx { id: string; amount: number; type: 'PAYMENT' | 'REWARD' | 'TOPUP' | 'TRANSFER' | 'REFUND'; status: string; createdAt: string; vendor?: { name: string } | null; description?: string | null }
+
 const RESULT: Record<string, string> = {
   confirmed: 'Top-up confirmed. It’s in your wallet.',
   declined: 'The card was declined. Nothing was added. Try another card.',
@@ -44,6 +49,21 @@ function WalletScreen() {
   const [custom, setCustom] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const wide = useWide()
+  const router = useRouter()
+  const { me } = useMe()
+  const [pick, setPick] = useState<number | 'other'>(25000)
+  const [txs, setTxs] = useState<Tx[] | null>(null)
+  const [kind, setKind] = useState<'all' | 'pay' | 'top' | 'ref'>('all')
+
+  // On phones the wallet lives on Scan & Pay, as before.
+  useEffect(() => {
+    if (!window.matchMedia('(min-width: 900px)').matches) router.replace(`/pay${window.location.search}`)
+  }, [router])
+  useEffect(() => {
+    if (!wide) return
+    apiJson<Tx[]>('/api/transactions').then(d => setTxs(Array.isArray(d) ? d : [])).catch(() => setTxs([]))
+  }, [wide])
 
   const load = useCallback(async () => {
     setFailed(false)
@@ -90,6 +110,94 @@ function WalletScreen() {
 
   const fee = (cents: number) => view ? Math.round((cents * view.cardProcessing.bps) / 10000) : 0
   const customCents = Math.round((parseFloat(custom) || 0) * 100)
+
+  if (wide) {
+    const pickCents = pick === 'other' ? customCents : pick
+    const paused = Boolean(view?.topUpsPausedUntil && Date.parse(view.topUpsPausedUntil) > Date.now())
+    const credit = (t: Tx['type']) => t === 'REWARD' || t === 'TOPUP' || t === 'REFUND'
+    const shown = (txs ?? []).filter(t => kind === 'all' || (kind === 'pay' && (t.type === 'PAYMENT' || t.type === 'TRANSFER')) || (kind === 'top' && t.type === 'TOPUP') || (kind === 'ref' && t.type === 'REFUND'))
+    const txIcon = (t: Tx) => t.type === 'TOPUP' ? 'wallet' : t.type === 'REWARD' ? 'star' : t.type === 'REFUND' ? 'receipt' : t.type === 'TRANSFER' ? 'user' : 'qr'
+    const first = me?.name?.split(' ')[0]
+    return (
+      <main className="xe">
+        <div className="gw-page">
+          <h1 className="xe-h1">Wallet</h1>
+          {note && <p role="status" className="ui-card tk-msg">{note}</p>}
+          {failed ? <ErrorBox onRetry={load} /> : !view ? <Skeleton h={320} r={24} /> : (
+            <>
+              <div className="wl-top">
+                <section className="wl-bal" aria-label="Balance">
+                  <p className="gd-eyebrow">ETA Wallet{first ? ` · ${first}` : ''}</p>
+                  <Price usd={view.balanceCents / 100} className="wl-big" />
+                  <div className="wl-split">
+                    <span><small>Card money</small><Price usd={view.cardCents / 100} /></span>
+                    <span><small>ETA credit</small><Price usd={view.creditCents / 100} /></span>
+                    {view.heldBackCents > 0 && <span><small>Held back</small><Price usd={view.heldBackCents / 100} /></span>}
+                  </div>
+                  <p className="wl-foot">{view.keepBalance ? 'You’re keeping your balance for next time.' : 'Leftover card money goes back to your card at 11:59 pm on your trip’s last day.'}{view.creditCents > 0 ? ' ETA credit is spent first and isn’t refunded to a card.' : ''}</p>
+                </section>
+                <Card pad className="wl-topup">
+                  <h2 className="xe-h2" style={{ margin: 0 }}>Top up</h2>
+                  {!view.paymentsLive ? <ComingSoon k="m.soon.payments" /> : paused ? (
+                    <p role="alert" className="ui-small" style={{ color: 'var(--bad-ink)' }}>Top-ups are paused for 24 hours after three declined cards.</p>
+                  ) : (
+                    <>
+                      <div className="wl-amts">
+                        {view.cardProcessing.quick.map(q => <button key={q.amountCents} className={`wl-amt${pick === q.amountCents ? ' on' : ''}`} aria-pressed={pick === q.amountCents} onClick={() => setPick(q.amountCents)}><Price usd={q.amountCents / 100} /></button>)}
+                        <button className={`wl-amt${pick === 'other' ? ' on' : ''}`} aria-pressed={pick === 'other'} onClick={() => setPick('other')}>Other</button>
+                      </div>
+                      {pick === 'other' && <input inputMode="decimal" aria-label="Another amount in US dollars" placeholder={`Any amount from $${view.limits.minTopUpCents / 100}`} value={custom} onChange={e => setCustom(e.target.value.replace(/[^0-9.]/g, ''))} className="ui-input" />}
+                      <div className="tk-line"><span>Top up</span><b><Price usd={pickCents / 100} /></b></div>
+                      {view.cardProcessing.bps > 0 && <div className="tk-line wl-dim"><span>{view.cardProcessing.label}</span><b><Price usd={fee(pickCents) / 100} /></b></div>}
+                      <div className="tk-line tk-total"><span>Charged to your card</span><b><Price usd={(pickCents + fee(pickCents)) / 100} /></b></div>
+                      <Button size="lg" disabled={busy || pickCents < view.limits.minTopUpCents} onClick={() => topUp(pickCents)}>Top up <Price usd={pickCents / 100} /></Button>
+                      <p className="ui-small wl-c">Up to <Price usd={view.limits.maxBalanceCents / 100} /> in the wallet and <Price usd={view.limits.maxTopUpsPerDayCents / 100} /> of top-ups a day. Your bank confirms each top-up.</p>
+                      {view.pendingTopUps.length > 0 && <p className="ui-small">Waiting for WiPay: {view.pendingTopUps.map(p => `$${(p.amountCents / 100).toFixed(2)}`).join(', ')}</p>}
+                    </>
+                  )}
+                </Card>
+              </div>
+              <div className="xe-cols">
+                <Card pad className="wl-hist">
+                  <div className="wl-hist-head">
+                    <h2 className="xe-h2" style={{ margin: 0 }}>History</h2>
+                    <div className="ui-hstack">
+                      {([['all', 'All'], ['pay', 'Payments'], ['top', 'Top ups'], ['ref', 'Refunds']] as const).map(([k, l]) => <Chip key={k} on={kind === k} onClick={() => setKind(k)}>{l}</Chip>)}
+                    </div>
+                  </div>
+                  {txs === null ? <Skeleton h={180} /> : shown.length === 0 ? <p className="ui-small">Nothing here yet.</p> : shown.map(t => (
+                    <Link key={t.id} href={`/receipt/${t.id}`} className="wl-tx">
+                      <span className={`wl-tx-i ${credit(t.type) ? 'in' : 'out'}`}><Icon name={txIcon(t)} size={18} /></span>
+                      <span className="tp-t"><b>{t.vendor?.name ?? t.description ?? (t.type === 'TOPUP' ? 'Top up' : t.type === 'REFUND' ? 'Refund' : t.type === 'REWARD' ? 'ETA credit' : 'Payment')}</b><small>{new Date(t.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Jamaica' })}{t.status !== 'COMPLETED' ? ` · ${t.status.toLowerCase()}` : ''}</small></span>
+                      <b className={`wl-amtx${credit(t.type) ? ' in' : ''}`}>{credit(t.type) ? '+' : '−'}<Price usd={Math.abs(t.amount)} /></b>
+                    </Link>
+                  ))}
+                </Card>
+                <aside className="xe-side">
+                  <Card pad className="tk-sec">
+                    <b>When the trip ends</b>
+                    <div role="radiogroup" aria-label="When the trip ends" className="tk-side" style={{ gap: 10 }}>
+                      <button className={`wl-opt${!view.keepBalance ? ' on' : ''}`} role="radio" aria-checked={!view.keepBalance} disabled={busy} onClick={() => view.keepBalance && keep(false)}>
+                        <span className="wl-dot" /><span className="tp-t"><b>Refund my balance</b><small>Back to your card at 11:59 pm on your trip’s last day</small></span>
+                      </button>
+                      <button className={`wl-opt${view.keepBalance ? ' on' : ''}`} role="radio" aria-checked={view.keepBalance} disabled={busy} onClick={() => !view.keepBalance && keep(true)}>
+                        <span className="wl-dot" /><span className="tp-t"><b>Keep my balance</b><small>For my next trip to Jamaica</small></span>
+                      </button>
+                    </div>
+                    {view.paymentsLive
+                      ? <Button variant="outline" disabled={busy || view.cardCents <= 0} onClick={refund}>Refund it now</Button>
+                      : <ComingSoon k="m.soon.payments" />}
+                    {view.lastRefund && <p className="ui-small"><b>{view.lastRefund.status}</b> · <Price usd={view.lastRefund.cents / 100} /> on {new Date(view.lastRefund.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'America/Jamaica' })}. {view.lastRefund.note}</p>}
+                  </Card>
+                  <HandoffCard job="pay" path="/pay" title="Pay a vendor" text="Scan & Pay is on your phone." stacked className="wl-hand" />
+                </aside>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--system-bg)', padding: '16px 16px 96px' }}>

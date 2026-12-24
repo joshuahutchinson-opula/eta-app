@@ -15,11 +15,11 @@ module.exports = {
     deviceSizes: [360, 414, 640, 828, 1080, 1280],
     imageSizes: [48, 64, 96, 128, 256, 384]
   },
-  // Retired screens: the wallet lives on Scan & Pay and My Discoveries in
-  // the Rewards hub. (/explore is Explore mode now.)
+  // Retired screens: My Discoveries lives in the Rewards hub. (/explore is
+  // Explore mode now.) /wallet is the web wallet; on phones the page itself
+  // sends people on to Scan & Pay, where the wallet lives.
   async redirects() {
     return [
-      { source: '/wallet', destination: '/pay', permanent: false },
       { source: '/passport', destination: '/rewards?tab=discoveries', permanent: false }
     ]
   }

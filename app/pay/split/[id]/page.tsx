@@ -12,6 +12,8 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { apiJson } from '@/lib/api-client'
 import { errorText } from '@/lib/errors'
+import { Avatar, Button, Card, Chip, StatusTag, useWide } from '@/components/ui'
+import Icon from '@/lib/icons'
 
 interface Line { index: number; name: string; qty: number; cents: number; pickedBy: string[]; mine: boolean }
 interface View {
@@ -31,6 +33,7 @@ export default function TableSplitPage({ params }: { params: { id: string } }) {
   const [amount, setAmount] = useState('')
   const [tipPct, setTipPct] = useState(0)
   const [copied, setCopied] = useState(false)
+  const wide = useWide()
   const load = useCallback(() => apiJson<View>(`/api/pay/split/${params.id}`).then(setV).catch(e => setError(errorText(e, 'en'))), [params.id])
   useEffect(() => {
     void load()
@@ -61,6 +64,73 @@ export default function TableSplitPage({ params }: { params: { id: string } }) {
   }
   const minutesLeft = Math.max(0, Math.ceil((new Date(v.expiresAt).getTime() - Date.now()) / 60_000))
   const unclaimed = v.lines.some(l => l.pickedBy.length === 0)
+
+  if (wide) {
+    const modeLabel = v.mode === 'ITEMS' ? 'Tap what you had' : v.mode === 'EVEN' ? 'Split evenly' : 'Enter your amount'
+    const paidNames = new Set(v.paid.map(p => p.name))
+    return (
+      <main className="xe">
+        <div className="gw-page">
+          <div className="sp-grid">
+            <Card pad className="sp-main">
+              <p className="wh-eyebrow">Split the bill · {v.vendor}</p>
+              <h1 className="xe-h1" style={{ margin: '4px 0' }}>{modeLabel}</h1>
+              <p className="xe-line">
+                {v.status === 'CLOSED' ? 'Paid in full.' : <>{usd(v.leftCents)} left of {usd(v.totalCents)} · {v.isStarter ? `in ${minutesLeft} min you pay what’s left` : `${v.startedBy} started the split`}{v.mode === 'ITEMS' ? '. Shared items split between everyone who had them.' : ''}</>}
+              </p>
+              {v.status === 'OPEN' && <div><Button size="sm" variant="outline" icon="share" onClick={share}>{copied ? 'Link copied' : 'Share with the table'}</Button></div>}
+              {v.mode === 'ITEMS' && (
+                <div className="sp-lines" aria-label="What I had">
+                  {v.lines.map(l => (
+                    <button key={l.index} className={`sp-line${l.mine ? ' on' : ''}`} aria-pressed={l.mine} disabled={busy || v.paid.length > 0 || v.status !== 'OPEN'} onClick={() => toggle(l.index)}>
+                      <span className="sp-box">{l.mine && <Icon name="check" size={14} />}</span>
+                      <span className="tp-t"><b>{l.name}{l.qty > 1 ? ` ×${l.qty}` : ''}</b><small>{l.pickedBy.length ? `With ${l.pickedBy.join(', ')}` : 'Nobody yet'}</small></span>
+                      <b className="sp-amt">{usd(l.cents)}</b>
+                    </button>
+                  ))}
+                  {(v.taxCents > 0 || v.serviceCents > 0) && <p className="ui-small">Tax {usd(v.taxCents)} and service {usd(v.serviceCents)} are shared in proportion to what each person had.</p>}
+                  {unclaimed && <p className="ui-small">Everything has to be picked by someone before anyone pays.</p>}
+                </div>
+              )}
+              {v.mode === 'AMOUNT' && !v.iPaid && v.status === 'OPEN' && (
+                <label className="sp-amount">My amount (US$)
+                  <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder={(v.leftCents / 100).toFixed(2)} className="ui-input" />
+                </label>
+              )}
+            </Card>
+            <Card pad className="sp-side">
+              <b className="sp-h">Your share</b>
+              <div className="tk-line"><span>{v.mode === 'ITEMS' ? 'Your items' : 'Your part'}</span><b>{part ? usd(part) : '—'}</b></div>
+              {!v.iPaid && v.status === 'OPEN' && (
+                <div className="ui-hstack" role="radiogroup" aria-label="Tip" style={{ flexWrap: 'wrap' }}>
+                  {TIPS.map(p => <Chip key={p} size="sm" on={tipPct === p} onClick={() => setTipPct(p)}>{p ? `${p}%` : 'No tip'}</Chip>)}
+                </div>
+              )}
+              {tipCents > 0 && <div className="tk-line"><span>Tip {tipPct}%</span><b>{usd(tipCents)}</b></div>}
+              <div className="tk-line tk-total"><span>From your wallet</span><b>{usd(part + tipCents)}</b></div>
+              {v.iPaid ? <StatusTag tone="ok" icon="check">You’ve paid</StatusTag> : v.status === 'OPEN' && (
+                <Button size="lg" disabled={busy || part <= 0 || (v.mode === 'ITEMS' && unclaimed)} onClick={pay}>Pay {usd(part + tipCents)}</Button>
+              )}
+              {v.status === 'OPEN' && <p className="ui-small wl-c">{v.isStarter ? `You cover anything unpaid in ${minutesLeft} min` : `${v.startedBy} covers anything unpaid in ${minutesLeft} min`}</p>}
+              {error && <p role="alert" className="ui-small" style={{ color: 'var(--bad-ink)' }}>{error}</p>}
+              {(v.people.length > 0 || v.paid.length > 0) && <div className="sp-people">
+                {v.people.map((p, i) => (
+                  <div key={i} className="sp-person">
+                    <Avatar name={p.name} size={28} />
+                    <span>{p.name}</span>
+                    <StatusTag tone={p.paid || paidNames.has(p.name) ? 'ok' : 'dark'}>{p.paid || paidNames.has(p.name) ? 'Paid' : 'Not yet'}</StatusTag>
+                  </div>
+                ))}
+                {v.paid.filter(p => !v.people.some(x => x.name === p.name)).map((p, i) => (
+                  <div key={`p${i}`} className="sp-person"><Avatar name={p.mine ? 'You' : p.name} size={28} /><span>{p.mine ? 'You' : p.name}</span><StatusTag tone="ok">{usd(p.cents)}{p.cover ? ' · the rest' : ''}</StatusTag></div>
+                ))}
+              </div>}
+            </Card>
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main style={{ padding: 20, maxWidth: 520, margin: '0 auto' }}>
