@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Business app: payment received</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#B82010}a:hover{color:#8B1A0A}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.pop{animation:pop .35s cubic-bezier(.34,1.56,.64,1) both}
+@media (prefers-reduced-motion: reduce){.pop{animation:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; font-family: Inter, Arial, sans-serif; color: #000000; display: flex; flex-direction: column; align-items: center; padding: 20px 24px 30px">
+  <div style="flex: 1"></div>
+  <div class="pop" style="width: 120px; height: 120px; border-radius: 60px; background: #34C759; display: flex; align-items: center; justify-content: center"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+  <p style="margin: 28px 0 6px; font-weight: 700; font-size: 17px; letter-spacing: .1em; text-transform: uppercase; color: #1B6B32">Paid</p>
+  <p style="margin: 0; font-weight: 800; font-size: 68px; line-height: 1; letter-spacing: -0.03em">J$4,500</p>
+  <p style="margin: 14px 0 0; font-size: 20px; font-weight: 700">Jordan H.</p>
+  <p style="margin: 4px 0 0; font-size: 16px; color: #6C6C70">10:42 pm · includes J$500 tip</p>
+  <div style="margin-top: 32px; width: 100%; border-radius: 16px; background: #F2F2F7; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; font-size: 16px"><span style="color: #6C6C70">Taken by</span><span style="font-weight: 600">Andre (staff)</span></div>
+    <div style="display: flex; justify-content: space-between; font-size: 16px"><span style="color: #6C6C70">Comes to you</span><span style="font-weight: 600">Mon 4 Jan</span></div>
+  </div>
+  <div style="flex: 1"></div>
+  <a href="Today.dc.html" style="width: 100%; height: 56px; border-radius: 14px; background: #B82010; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; text-decoration: none">Done</a>
+  <a href="ShowQR.dc.html" style="margin-top: 12px; width: 100%; height: 52px; border-radius: 14px; background: #F2F2F7; box-sizing: border-box; color: #B82010; font-weight: 600; font-size: 17px; display: flex; align-items: center; justify-content: center; text-decoration: none">Next guest</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

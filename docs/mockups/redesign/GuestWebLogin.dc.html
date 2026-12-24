@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guest web: sign in or sign up, from the website</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./eta.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>body{margin:0}a{color:#B82010}</style>
+</helmet>
+<div class="eta" style="min-height:900px;background:#F2F2F7;position:relative"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap"><div style="height:900px;background:#FBF8F4;overflow:hidden"><header style="position:relative;height:76px;background:#FBF8F4;border-bottom:1px solid rgba(20,18,14,.12);display:flex;align-items:center;gap:30px;padding:0 32px"><b style="font-family:Fraunces,Georgia,serif;font-size:30px;color:#14120E">ETA</b><nav style="display:flex;gap:24px"><a style="color:#14120E;text-decoration:none;font-weight:600;font-size:15px">Explore</a><a style="color:#14120E;text-decoration:none;font-weight:600;font-size:15px">Experiences</a><a style="color:#14120E;text-decoration:none;font-weight:600;font-size:15px">Photo spots</a><a style="color:#14120E;text-decoration:none;font-weight:600;font-size:15px">Guides</a><a style="color:#14120E;text-decoration:none;font-weight:600;font-size:15px">For vendors</a></nav>
+<span style="margin-left:auto;display:flex;align-items:center;gap:10px"><span style="color:rgba(20,18,14,.68);font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14120E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>EN</span><a href="GuestWebLogin.dc.html" style="height:40px;padding:0 16px;border-radius:20px;background:#FF4B2B;color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;text-decoration:none">Sign in</a><a href="#" style="height:40px;padding:0 12px;border-radius:10px;background:#14120E;color:#fff;display:inline-flex;align-items:center;gap:10px;text-decoration:none;white-space:nowrap"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="7" y="2.5" width="10" height="19" rx="3"/><path d="M11 18.5h2"/></svg><span style="display:flex;flex-direction:column;line-height:1.05"><span style="font-size:9px;opacity:.85">Download on the</span><b style="font-size:14px">App Store</b></span></a><a href="#" style="height:40px;padding:0 12px;border-radius:10px;background:#14120E;color:#fff;display:inline-flex;align-items:center;gap:10px;text-decoration:none;white-space:nowrap"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="7" y="2.5" width="10" height="19" rx="3"/><path d="M11 18.5h2"/></svg><span style="display:flex;flex-direction:column;line-height:1.05"><span style="font-size:9px;opacity:.85">Get it on</span><b style="font-size:14px">Google Play</b></span></a></span></header><div style="max-width:1280px;margin:0 auto;padding:64px 40px"><h1 style="font-family:Fraunces,Georgia,serif;font-size:64px;color:#14120E;margin:0">Three ways in. One account.</h1></div></div><div style="position:absolute;inset:0;background:rgba(20,18,14,.55);z-index:6"></div><div style="position:absolute;left:50%;top:110px;transform:translateX(-50%);width:460px;background:#fff;border-radius:26px;box-shadow:0 30px 80px rgba(0,0,0,.35);z-index:7;padding:28px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:24px">Sign in or sign up</b><button aria-label="Close" class="icon-btn" style="width:38px;height:38px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div style="background:#FFF1CC;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7A5200" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8L3.5 9.7l5.9-.8z"/></svg><span style="color:#7A5200;font-size:14px;font-weight:600">Save places, book, and earn points everywhere you go.</span></div>
+<button class="btn" style="background:#000;height:52px">Continue with Apple</button><button class="btn2" style="height:52px;background:#fff;color:#000;border:1px solid #D1D1D6">Continue with Google</button>
+<div style="display:flex;align-items:center;gap:10px;color:#8E8E93;font-size:13px"><span style="flex:1;height:1px;background:#E5E5EA"></span>or<span style="flex:1;height:1px;background:#E5E5EA"></span></div>
+<div><span class="label">Email</span><div class="field">jordan@eta.app</div></div><a href="GuestWebOnboard.dc.html" class="btn" style="height:52px">Send me a 6-digit code</a>
+<span class="small" style="text-align:center">No password. A new email goes on to three quick questions.</span></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

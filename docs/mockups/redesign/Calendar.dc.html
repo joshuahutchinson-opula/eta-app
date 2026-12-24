@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Business: Calendar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./eta.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>body{margin:0}a{color:#B82010}</style>
+</helmet>
+<div class="eta phone">
+  <div class="scroll" style="gap: 14px">
+    <div class="top">
+      <h1 class="t1">Calendar</h1>
+      <div style="display: flex; gap: 8px"><button class="icon-btn" aria-label="Block out time"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></button><a href="Availability.dc.html" class="icon-btn" aria-label="Availability settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></a></div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px">
+      <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+        <button onClick="{{d.pick}}" aria-pressed="{{d.on}}" style="{{d.style}}"><span style="font-size: 12px; font-weight: 600; opacity: .8">{{d.dow}}</span><span style="font-size: 18px; font-weight: 800">{{d.n}}</span><span style="width: 6px; height: 6px; border-radius: 3px; background: {{d.dot}}"></span></button>
+      </sc-for>
+    </div>
+
+    <a href="BookingDetail.dc.html" class="card pad" style="display: flex; align-items: center; gap: 12px; text-decoration: none; color: #000; border: 2px solid #FFB800">
+      <span class="st st-req">Request</span>
+      <span class="grow"><span class="t3" style="display: block">Maya R. · table for 4 · 7:30</span><span class="small">Answer within 1 h 42 m</span></span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+
+    <div style="display: flex; align-items: baseline; justify-content: space-between"><h2 class="t2">Thursday 24</h2><span class="small" style="font-weight: 600">14 of 30 seats booked</span></div>
+    <div class="list">
+      <a href="BookingDetail.dc.html" class="row" style="text-decoration: none; color: #000"><span class="num" style="width: 52px; font-size: 16px">1:00</span><span class="grow"><span class="t3" style="display: block">Jordan H.</span><span class="small">2 people · lunch</span></span><span class="st st-ok">Paid</span></a>
+      <a href="BookingDetail.dc.html" class="row" style="text-decoration: none; color: #000"><span class="num" style="width: 52px; font-size: 16px">6:30</span><span class="grow"><span class="t3" style="display: block">Dev &amp; crew</span><span class="small">Table for 6 · birthday</span></span><span class="st st-due">J$2,000 due</span></a>
+      <a href="BookingDetail.dc.html" class="row" style="text-decoration: none; color: #000"><span class="num" style="width: 52px; font-size: 16px">8:00</span><span class="grow"><span class="t3" style="display: block">Tasha M.</span><span class="small">3 people</span></span><span class="st st-here">Pay here</span></a>
+      <a href="EventDetail.dc.html" class="row" style="text-decoration: none; color: #000; background: #FBE9E7"><span class="num" style="width: 52px; font-size: 16px; color: #B82010">9:00</span><span class="grow"><span class="t3" style="display: block">Sunset Sessions</span><span class="small">Event · 212 of 340 tickets</span></span><span class="st st-req">Event</span></a>
+    </div>
+    <p class="small" style="margin: 0; text-align: center">Arrived and no-shows can be marked until midnight.</p>
+  </div>
+  <dc-import name="TabBar" active="calendar" hint-size="390px,80px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { day: 0 }; }
+  renderVals() {
+    const ds = [['Thu', 24, 4], ['Fri', 25, 0], ['Sat', 26, 6], ['Sun', 27, 2], ['Mon', 28, 1], ['Tue', 29, 3], ['Wed', 30, 5]];
+    const days = ds.map(([dow, n, c], i) => {
+      const on = i === this.state.day;
+      return { dow, n, on, pick: () => this.setState({ day: i }), dot: c ? (on ? '#FFB800' : '#B82010') : 'transparent',
+        style: 'height: 72px; border-radius: 14px; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; font-family: Inter, Arial, sans-serif; background: ' + (on ? '#000000' : '#FFFFFF') + '; color: ' + (on ? '#FFFFFF' : '#000000') };
+    });
+    return { days };
+  }
+}
+</script>
+</body>
+</html>

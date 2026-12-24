@@ -59,7 +59,9 @@ export const LIMITS = {
   redeem: { limit: 20, windowMs: 60 * 60000 },
   emailCode: { limit: 10, windowMs: 15 * 60000 },
   phoneCode: { limit: 8, windowMs: 60 * 60000 },
-  dataExport: { limit: 3, windowMs: 24 * 60 * 60000 }
+  dataExport: { limit: 3, windowMs: 24 * 60 * 60000 },
+  // "Send to my phone" from the web (lib/handoff.ts).
+  handoff: { limit: 10, windowMs: 10 * 60000 }
 } as const
 
 export type LimitName = keyof typeof LIMITS

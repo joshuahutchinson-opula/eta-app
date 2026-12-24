@@ -7,6 +7,7 @@ import './rewards.css'
 import './market.css'
 import './moments.css'
 import './motion.css'
+import '@/components/ui/ui.css'
 import LaunchScreen from '@/components/LaunchScreen'
 import SessionGuard from '@/components/SessionGuard'
 import { RegionProvider } from '@/components/RegionProvider'
@@ -17,6 +18,7 @@ import PlanTripSheet from '@/components/PlanTripSheet'
 import TabKeeper from '@/components/TabKeeper'
 import TierUpCelebration from '@/components/rewards/TierUpCelebration'
 import MorphCapture from '@/components/MorphCapture'
+import { GuestChrome } from '@/components/ui/GuestChrome'
 
 import { siteUrl } from '@/lib/site-url'
 
@@ -76,7 +78,7 @@ export default function RootLayout({
         }}>
           <RegionProvider>
             <ThemeAuto />
-            <TabKeeper>{children}</TabKeeper>
+            <GuestChrome><TabKeeper>{children}</TabKeeper></GuestChrome>
             <ReviewPrompt />
             <PlanTripSheet />
             <TierUpCelebration />

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Business tab bar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./eta.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<nav aria-label="Business" class="eta" style="width: 390px; height: 80px; background: #FFFFFF; border-top: 1px solid #E5E5EA; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: 12px">
+  <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+    <a href="{{t.href}}" aria-current="{{t.current}}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: 11px; font-weight: {{t.weight}}; color: {{t.ink}}">
+      <sc-if value="{{t.isToday}}" hint-placeholder-val="{{true}}"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg></sc-if>
+      <sc-if value="{{t.isCal}}" hint-placeholder-val="{{false}}"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></sc-if>
+      <sc-if value="{{t.isList}}" hint-placeholder-val="{{false}}"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M5 12v8h14v-8"/><path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0"/></svg></sc-if>
+      <sc-if value="{{t.isMoney}}" hint-placeholder-val="{{false}}"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v.01M18 15v.01"/></svg></sc-if>
+      <sc-if value="{{t.isMenu}}" hint-placeholder-val="{{false}}"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></sc-if>
+      {{t.label}}
+    </a>
+  </sc-for>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["today","calendar","listing","money","menu"],"default":"today"},"$preview":{"width":390,"height":80}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const a = this.props.active ?? 'today';
+    const defs = [['today', 'Today', 'Today.dc.html'], ['calendar', 'Calendar', 'Calendar.dc.html'], ['listing', 'Listing', 'Listing.dc.html'], ['money', 'Money', 'Money.dc.html'], ['menu', 'Menu', 'Menu.dc.html']];
+    const tabs = defs.map(([k, label, href]) => ({
+      label, href, current: k === a ? 'page' : 'false',
+      ink: k === a ? '#B82010' : '#8E8E93', weight: k === a ? 700 : 600,
+      isToday: k === 'today', isCal: k === 'calendar', isList: k === 'listing', isMoney: k === 'money', isMenu: k === 'menu'
+    }));
+    return { tabs };
+  }
+}
+</script>
+</body>
+</html>

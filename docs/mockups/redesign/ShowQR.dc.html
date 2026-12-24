@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Business app: show QR to get paid</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#FFFFFF}a:hover{color:#FFB800}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.live{animation:pulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.live{animation:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #B82010; font-family: Inter, Arial, sans-serif; color: #FFFFFF; display: flex; flex-direction: column; align-items: center; padding: 20px 24px 30px">
+  <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; height: 44px">
+    <a href="Today.dc.html" aria-label="Close" style="width: 44px; height: 44px; border-radius: 22px; background: #8B1A0A; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    <span style="font-size: 14px; font-weight: 700; color: #FFD1CA">Screen stays on</span>
+  </div>
+
+  <p style="margin: 26px 0 4px; font-size: 15px; font-weight: 700; color: #FFFFFF; letter-spacing: .08em; text-transform: uppercase">Pay</p>
+  <h1 style="margin: 0; font-family: Inter, Arial, sans-serif; font-weight: 700; font-size: 30px; text-align: center">Sunset Jerk Hut</h1>
+  <p style="margin: 8px 0 24px; font-size: 16px; color: #FFE3DE; text-align: center">Open the ETA app and scan</p>
+
+  <a href="Paid.dc.html" aria-label="QR code for Sunset Jerk Hut" style="width: 300px; height: 300px; box-sizing: border-box; border-radius: 28px; background: #FFFFFF; padding: 24px; display: block">
+    <div style="width: 252px; height: 252px; display: grid; grid-template-columns: repeat(21, minmax(0, 1fr)); grid-template-rows: repeat(21, minmax(0, 1fr))">
+      <sc-for list="{{cells}}" as="c" hint-placeholder-count="441">
+        <div style="background: {{c.fill}}; border-radius: {{c.r}}"></div>
+      </sc-for>
+    </div>
+  </a>
+
+  <div style="margin-top: 22px; display: flex; align-items: center; gap: 10px">
+    <div style="width: 34px; height: 34px; border-radius: 17px; background: conic-gradient(#FFB800 0 {{arc}}, #8B1A0A {{arc}} 360deg); display: flex; align-items: center; justify-content: center"><div style="width: 24px; height: 24px; border-radius: 12px; background: #B82010"></div></div>
+    <span style="font-size: 15px; font-weight: 700; color: #FFE3DE">New code in {{secs}} s</span>
+  </div>
+
+  <div style="flex: 1"></div>
+  <div style="width: 100%; border-radius: 18px; background: #8B1A0A; padding: 16px 18px; display: flex; align-items: center; gap: 12px">
+    <span class="live" style="width: 12px; height: 12px; border-radius: 6px; background: #FFB800; flex: none"></span>
+    <span style="flex: 1; display: flex; flex-direction: column"><span style="font-family: Inter, Arial, sans-serif; font-weight: 600; font-size: 17px">Waiting for a payment</span><span style="font-size: 14px; color: #FFD1CA">The guest types the amount and pays</span></span>
+  </div>
+  <a href="Bill.dc.html" style="margin-top: 12px; width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-decoration: none; height: 54px; border-radius: 16px; border: 1.5px solid #E0796D; background: transparent; color: #FFFFFF; font: 600 17px Inter, Arial, sans-serif; cursor: pointer">Make a bill instead</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { secs: 24 }; }
+  componentDidMount() {
+    const mq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (mq && mq.matches) return;
+    this.t = setInterval(() => this.setState({ secs: this.state.secs <= 1 ? 30 : this.state.secs - 1 }), 1000);
+  }
+  componentWillUnmount() { clearInterval(this.t); }
+  renderVals() {
+    const N = 21, ink = '#000000', cells = [];
+    const finder = (x, y) => {
+      for (const [ox, oy] of [[0, 0], [14, 0], [0, 14]]) {
+        const dx = x - ox, dy = y - oy;
+        if (dx >= 0 && dx < 7 && dy >= 0 && dy < 7) {
+          const ring = dx === 0 || dx === 6 || dy === 0 || dy === 6;
+          const core = dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4;
+          return ring || core ? 1 : 0;
+        }
+        if (dx >= -1 && dx <= 7 && dy >= -1 && dy <= 7) return 0;
+      }
+      return -1;
+    };
+    let s = 7;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const f = finder(x, y);
+      s = (s * 1103515245 + 12345) % 2147483648;
+      const on = f === -1 ? (s >> 16) % 100 < 48 : f === 1;
+      cells.push({ fill: on ? ink : 'transparent', r: f === -1 ? '2px' : '0' });
+    }
+    const secs = this.state.secs;
+    return { cells, secs, arc: Math.round((secs / 30) * 360) + 'deg' };
+  }
+}
+</script>
+</body>
+</html>

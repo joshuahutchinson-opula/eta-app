@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Business: booking request</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./eta.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>body{margin:0}a{color:#B82010}</style>
+</helmet>
+<div class="eta phone"><div class="scroll">
+<div class="top"><a href="Calendar.dc.html" class="icon-btn" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a><span class="st st-req">Request · 1 h 42 m left</span><span style="width:44px"></span></div>
+<div style="display:flex;gap:14px;align-items:center"><div data-picture-slot style="width:64px;height:64px;border-radius:32px;background:#E5E5EA;display:flex;align-items:center;justify-content:center;font-size:12px;color:#6C6C70;font-weight:600;flex:none">Photo</div><div><h1 class="t1" style="font-size:26px">Maya R.</h1><p class="sub">Insider · 3rd visit to you</p></div></div>
+<div class="list">
+<div class="row"><span class="small grow">When</span><b>Tonight, 7:30 pm</b></div>
+<div class="row"><span class="small grow">Party</span><b>4 people · table</b></div>
+<div class="row"><span class="small grow">Note</span><b>Birthday, one vegetarian</b></div>
+<div class="row"><span class="small grow">Payment</span><span class="st st-here">Pays at your place</span></div>
+<div class="row"><span class="small grow">If they cancel</span><b>Free until 5:30 pm</b></div>
+</div>
+<div class="card pad" style="display:flex;gap:12px;align-items:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6C6C70" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg><p class="sub" style="font-size:14px">You have 2 tables free at 7:30. Accepting holds one.</p></div>
+<div style="flex:1"></div>
+<button class="btn" style="height:58px">Accept booking</button>
+<div style="display:flex;gap:10px"><button class="btn2" style="flex:1">Suggest a time</button><button class="btn2" style="flex:1;color:#000">Decline</button></div>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

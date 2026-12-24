@@ -84,6 +84,52 @@
   --shadow-sheet: 0 -2px 12px rgba(0, 0, 0, 0.6);
 }
 
+/* ============ REDESIGN TOKENS ============
+   The names the redesign mock-ups use (docs/mockups/redesign/eta.css),
+   defined once here from the tokens above. components/ui/ reads only these,
+   so the business side and the guest web share one look, light and dark. */
+:root {
+  --bg: var(--system-bg);
+  --card: var(--system-bg-elevated);
+  --fill: #E5E5EA;
+  --line: #E5E5EA;
+  --line2: #D1D1D6;
+  --ink: var(--label-primary);
+  --ink2: #6C6C70;
+  --ink3: #8E8E93;
+  --gold-tint: #FFF1CC;
+  --gold-ink: #7A5200;
+  --ok: var(--success);
+  --ok-tint: #E3F6E8;
+  --ok-ink: #1B6B32;
+  --bad: var(--error);
+  --bad-tint: #FFE5E3;
+  --bad-ink: #A3150B;
+  --rum-soft: #FBE9E7;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  --radius-card: 16px;
+  --shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(17, 17, 26, 0.08);
+  --shadow-pop: 0 24px 60px rgba(0, 0, 0, 0.22);
+  --wide: 900px;
+}
+
+[data-theme="dark"] {
+  --fill: #2C2C2E;
+  --line: #2C2C2E;
+  --line2: #3A3A3C;
+  --ink2: #AEAEB2;
+  --ink3: #8E8E93;
+  --gold-tint: #3A2E00;
+  --gold-ink: #FFD60A;
+  --ok-tint: #0F2E18;
+  --ok-ink: #5BE07F;
+  --bad-tint: #3A1210;
+  --bad-ink: #FF8A80;
+  --rum-soft: #3A1612;
+  --shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+
 * {
   margin: 0;
   padding: 0;

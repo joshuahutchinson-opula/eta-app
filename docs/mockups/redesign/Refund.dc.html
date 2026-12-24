@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Business: refund a payment</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./eta.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>body{margin:0}a{color:#B82010}</style>
+</helmet>
+<div class="eta phone" style="position:relative"><div class="scroll">
+<div class="top"><a href="Money.dc.html" class="icon-btn" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a><h1 class="t2">Payment</h1><span style="width:44px"></span></div>
+<div style="text-align:center;padding:12px 0"><div class="num" style="font-size:44px">J$2,800</div><div class="sub">Kerry-Ann B. · 9:58 pm</div></div>
+</div>
+<div class="sheet-dim"></div>
+<div class="sheet"><div class="grab"></div>
+<h2 class="t2">Refund Kerry-Ann</h2>
+<div class="seg"><button>Full J$2,800</button><button class="on">Part</button></div>
+<div><p class="label">Amount</p><div class="field num" style="font-size:22px">J$1,200</div></div>
+<div><p class="label">Reason (Kerry-Ann sees this)</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button class="chip on">Item not available</button><button class="chip">Order wrong</button><button class="chip">Charged twice</button><button class="chip">Other</button></div></div>
+<p class="small" style="margin:0">It goes back to her ETA Wallet now, and comes out of money still waiting to reach you.</p>
+<button class="btn" style="height:56px">Refund J$1,200</button>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

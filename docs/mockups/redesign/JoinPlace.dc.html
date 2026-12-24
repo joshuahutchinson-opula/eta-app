@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Join ETA: where you are</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#B82010}a:hover{color:#8B1A0A}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F2F2F7; font-family: Inter, Arial, sans-serif; color: #000000; display: flex; flex-direction: column; padding: 20px 20px 28px">
+  <div style="display: flex; align-items: center; gap: 12px; height: 44px">
+    <a href="Main.dc.html" aria-label="Back" style="width: 44px; height: 44px; border-radius: 22px; background: #E5E5EA; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <div style="flex: 1; display: flex; gap: 6px">
+      <div style="flex: 1; height: 6px; border-radius: 3px; background: #FFB800"></div>
+      <div style="flex: 1; height: 6px; border-radius: 3px; background: #FFB800"></div>
+      <div style="flex: 1; height: 6px; border-radius: 3px; background: #D1D1D6"></div>
+      <div style="flex: 1; height: 6px; border-radius: 3px; background: #D1D1D6"></div>
+      <div style="flex: 1; height: 6px; border-radius: 3px; background: #D1D1D6"></div>
+    </div>
+    <span style="font-size: 14px; font-weight: 700; color: #6C6C70; width: 44px; text-align: right">2 of 5</span>
+  </div>
+
+  <h1 style="margin: 32px 0 0; font-family: Inter, Arial, sans-serif; font-weight: 700; font-size: 32px; line-height: 1.1">Where can guests find you?</h1>
+  <p style="margin: 12px 0 22px; font-size: 17px; line-height: 1.45; color: #6C6C70">Stand at your business and tap the button. We’ll drop the pin for you.</p>
+
+  <div style="position: relative; height: 250px; border-radius: 20px; overflow: hidden; background: #E6ECEE; border: 2px solid #E5E5EA">
+    <div style="position: absolute; left: -40px; top: 150px; width: 480px; height: 120px; background: #BFD9E6; transform: rotate(-8deg)"></div>
+    <div style="position: absolute; left: 0; top: 96px; width: 390px; height: 14px; background: #F2F2F7; transform: rotate(-8deg)"></div>
+    <div style="position: absolute; left: 210px; top: 0; width: 12px; height: 140px; background: #F2F2F7; transform: rotate(12deg)"></div>
+    <div style="position: absolute; left: 40px; top: 30px; width: 70px; height: 44px; border-radius: 8px; background: #D6E2D4"></div>
+    <div style="position: absolute; left: 252px; top: 36px; width: 84px; height: 40px; border-radius: 8px; background: #D6E2D4"></div>
+    <div style="position: absolute; left: 155px; top: 58px; display: flex; flex-direction: column; align-items: center">
+      <div style="width: 44px; height: 44px; border-radius: 22px 22px 22px 4px; transform: rotate(-45deg); background: #B82010; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(15,42,36,.3)"><div style="width: 14px; height: 14px; border-radius: 7px; background: #FFB800"></div></div>
+      <div style="width: 18px; height: 6px; border-radius: 9px; background: rgba(15,42,36,.25); margin-top: 8px"></div>
+    </div>
+    <div style="position: absolute; left: 12px; bottom: 12px; padding: 8px 12px; border-radius: 12px; background: #FFFFFF; font-size: 14px; font-weight: 700">Pinned · Norman Manley Blvd</div>
+  </div>
+
+  <button style="margin-top: 14px; height: 54px; border-radius: 16px; border: 2px solid #B82010; background: #FFFFFF; color: #B82010; font: 600 17px Inter, Arial, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B82010" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>I’m at my business now</button>
+
+  <label for="town" style="margin: 22px 0 8px; font-size: 15px; font-weight: 700">Town</label>
+  <div id="town" style="display: flex; gap: 8px; flex-wrap: wrap">
+    <span style="padding: 10px 16px; border-radius: 22px; background: #B82010; color: #F2F2F7; font-weight: 700; font-size: 15px">Negril</span>
+    <span style="padding: 10px 16px; border-radius: 22px; background: #FFFFFF; border: 1.5px solid #E5E5EA; font-weight: 600; font-size: 15px">Montego Bay</span>
+    <span style="padding: 10px 16px; border-radius: 22px; background: #FFFFFF; border: 1.5px solid #E5E5EA; font-weight: 600; font-size: 15px">Ocho Rios</span>
+    <span style="padding: 10px 16px; border-radius: 22px; background: #FFFFFF; border: 1.5px solid #E5E5EA; font-weight: 600; font-size: 15px">More…</span>
+  </div>
+
+  <div style="flex: 1"></div>
+  <a href="JoinDetails.dc.html" style="height: 58px; border-radius: 16px; background: #B82010; color: #F2F2F7; font-family: Inter, Arial, sans-serif; font-weight: 600; font-size: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none">Continue<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFB800" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

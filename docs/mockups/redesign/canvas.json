@@ -1,0 +1,883 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-24T04:45:00Z"
+ },
+ "title": "ETA: Business and Web Redesign",
+ "launch": {
+  "view": "canvas",
+  "page": "phone"
+ },
+ "pages": [
+  {
+   "id": "phone",
+   "name": "Business \u00b7 phone"
+  },
+  {
+   "id": "web",
+   "name": "Business \u00b7 web"
+  },
+  {
+   "id": "guest-start",
+   "name": "Guest web \u00b7 1 \u00b7 Arriving"
+  },
+  {
+   "id": "guest-browse",
+   "name": "Guest web \u00b7 2 \u00b7 Finding things"
+  },
+  {
+   "id": "guest-trip",
+   "name": "Guest web \u00b7 3 \u00b7 Trip and money"
+  },
+  {
+   "id": "guest-me",
+   "name": "Guest web \u00b7 4 \u00b7 Me, and the rest"
+  },
+  {
+   "id": "parts",
+   "name": "Shared parts"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Join 1 \u00b7 What you do",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "JoinPlace.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Join 2 \u00b7 Where you are",
+   "page": "phone"
+  },
+  "JoinDetails.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Join 3 \u00b7 About you",
+   "page": "phone"
+  },
+  "JoinPhotos.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Join 4 \u00b7 Photos",
+   "page": "phone"
+  },
+  "JoinPay.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Join 5 \u00b7 Get ready to be paid",
+   "page": "phone"
+  },
+  "JoinDone.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Join \u00b7 In review",
+   "page": "phone"
+  },
+  "Today.dc.html": {
+   "x": 0,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Today",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "ShowQR.dc.html": {
+   "x": 470,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Get paid \u00b7 QR",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "Bill.dc.html": {
+   "x": 940,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Make a bill",
+   "page": "phone"
+  },
+  "Paid.dc.html": {
+   "x": 1410,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Get paid \u00b7 Paid",
+   "page": "phone"
+  },
+  "Calendar.dc.html": {
+   "x": 1880,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Calendar",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "BookingDetail.dc.html": {
+   "x": 2350,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Booking request",
+   "page": "phone"
+  },
+  "Availability.dc.html": {
+   "x": 2820,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Bookings settings",
+   "page": "phone"
+  },
+  "Listing.dc.html": {
+   "x": 0,
+   "y": 2448,
+   "w": 390,
+   "h": 844,
+   "title": "Listing",
+   "page": "phone"
+  },
+  "Deals.dc.html": {
+   "x": 470,
+   "y": 2448,
+   "w": 390,
+   "h": 844,
+   "title": "Deals and rewards",
+   "page": "phone"
+  },
+  "Money.dc.html": {
+   "x": 940,
+   "y": 2448,
+   "w": 390,
+   "h": 844,
+   "title": "Money",
+   "page": "phone"
+  },
+  "Refund.dc.html": {
+   "x": 1410,
+   "y": 2448,
+   "w": 390,
+   "h": 844,
+   "title": "Refund",
+   "page": "phone"
+  },
+  "Menu.dc.html": {
+   "x": 1880,
+   "y": 2448,
+   "w": 390,
+   "h": 844,
+   "title": "Menu",
+   "page": "phone"
+  },
+  "Events.dc.html": {
+   "x": 2350,
+   "y": 2448,
+   "w": 390,
+   "h": 844,
+   "title": "Events",
+   "page": "phone"
+  },
+  "EventDetail.dc.html": {
+   "x": 2820,
+   "y": 2448,
+   "w": 390,
+   "h": 844,
+   "title": "Event",
+   "page": "phone"
+  },
+  "Door.dc.html": {
+   "x": 3290,
+   "y": 2448,
+   "w": 390,
+   "h": 844,
+   "title": "Door \u00b7 Let in",
+   "page": "phone"
+  },
+  "DoorBad.dc.html": {
+   "x": 3760,
+   "y": 2448,
+   "w": 390,
+   "h": 844,
+   "title": "Door \u00b7 Don\u2019t let in",
+   "page": "phone"
+  },
+  "WebJoin.dc.html": {
+   "x": 1400,
+   "y": 3420,
+   "w": 1280,
+   "h": 900,
+   "title": "Web \u00b7 Join",
+   "page": "web",
+   "expand": "fill"
+  },
+  "WebToday.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 1160,
+   "title": "Web \u00b7 Today",
+   "page": "web",
+   "expand": "fill"
+  },
+  "WebCalendar.dc.html": {
+   "x": 1400,
+   "y": 0,
+   "w": 1280,
+   "h": 1060,
+   "title": "Web \u00b7 Calendar",
+   "page": "web",
+   "expand": "fill"
+  },
+  "WebListing.dc.html": {
+   "x": 2800,
+   "y": 0,
+   "w": 1280,
+   "h": 1520,
+   "title": "Web \u00b7 Listing editor",
+   "page": "web",
+   "expand": "fill"
+  },
+  "WebMoney.dc.html": {
+   "x": 0,
+   "y": 1860,
+   "w": 1280,
+   "h": 1180,
+   "title": "Web \u00b7 Money",
+   "page": "web",
+   "expand": "fill"
+  },
+  "WebEvent.dc.html": {
+   "x": 1400,
+   "y": 1860,
+   "w": 1280,
+   "h": 1220,
+   "title": "Web \u00b7 Event",
+   "page": "web",
+   "expand": "fill"
+  },
+  "WebTeam.dc.html": {
+   "x": 2800,
+   "y": 1860,
+   "w": 1280,
+   "h": 1080,
+   "title": "Web \u00b7 Team",
+   "page": "web",
+   "expand": "fill"
+  },
+  "WebAdmin.dc.html": {
+   "x": 0,
+   "y": 3420,
+   "w": 1280,
+   "h": 1060,
+   "title": "Web \u00b7 ETA admin queue",
+   "page": "web",
+   "expand": "fill"
+  },
+  "TabBar.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 80,
+   "title": "Phone tab bar",
+   "page": "parts"
+  },
+  "Sidebar.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 260,
+   "h": 820,
+   "title": "Web sidebar",
+   "page": "parts"
+  },
+  "GuestWebShell.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 3760,
+   "title": "Guest web \u00b7 the top bar",
+   "page": "guest-start",
+   "expand": "fill"
+  },
+  "GuestWebHome.dc.html": {
+   "x": 1400,
+   "y": 0,
+   "w": 1280,
+   "h": 2780,
+   "title": "Guest web \u00b7 Home",
+   "page": "guest-start",
+   "expand": "fill"
+  },
+  "GuestWebStages.dc.html": {
+   "x": 2800,
+   "y": 0,
+   "w": 1280,
+   "h": 2200,
+   "title": "Guest web \u00b7 Home states",
+   "page": "guest-start",
+   "expand": "fill"
+  },
+  "SiteGetApp.dc.html": {
+   "x": 0,
+   "y": 4100,
+   "w": 1280,
+   "h": 1760,
+   "title": "Website: Get ETA (three options)",
+   "page": "guest-start",
+   "expand": "fill"
+  },
+  "GuestWebLogin.dc.html": {
+   "x": 1400,
+   "y": 4100,
+   "w": 1280,
+   "h": 900,
+   "title": "Guest web \u00b7 sign in or sign up, from the website",
+   "page": "guest-start",
+   "expand": "fill"
+  },
+  "GuestWebOnboard.dc.html": {
+   "x": 2800,
+   "y": 4100,
+   "w": 1280,
+   "h": 820,
+   "title": "Guest web \u00b7 first questions \u00b7 1",
+   "page": "guest-start",
+   "expand": "fill"
+  },
+  "GuestWebOnboardDates.dc.html": {
+   "x": 4200,
+   "y": 4100,
+   "w": 1280,
+   "h": 820,
+   "title": "Guest web \u00b7 first questions \u00b7 2",
+   "page": "guest-start",
+   "expand": "fill"
+  },
+  "GuestWebOnboardVibe.dc.html": {
+   "x": 5600,
+   "y": 4100,
+   "w": 1280,
+   "h": 880,
+   "title": "Guest web \u00b7 first questions \u00b7 3",
+   "page": "guest-start",
+   "expand": "fill"
+  },
+  "GuestWebLanding.dc.html": {
+   "x": 7000,
+   "y": 4100,
+   "w": 1280,
+   "h": 1060,
+   "title": "Guest web \u00b7 invite, trip and hotel links",
+   "page": "guest-start",
+   "expand": "fill"
+  },
+  "GuestWebExperiences.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 2900,
+   "title": "Guest web \u00b7 Experiences",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebExpPlan.dc.html": {
+   "x": 1400,
+   "y": 0,
+   "w": 1280,
+   "h": 1300,
+   "title": "Guest web \u00b7 Plan my day",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebExperience.dc.html": {
+   "x": 2800,
+   "y": 0,
+   "w": 1280,
+   "h": 2260,
+   "title": "Guest web \u00b7 one experience",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebDiscover.dc.html": {
+   "x": 4200,
+   "y": 0,
+   "w": 1280,
+   "h": 976,
+   "title": "Guest web \u00b7 Discover map",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebMarket.dc.html": {
+   "x": 0,
+   "y": 3240,
+   "w": 1280,
+   "h": 5000,
+   "title": "Guest web \u00b7 Market",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebPlace.dc.html": {
+   "x": 1400,
+   "y": 3240,
+   "w": 1280,
+   "h": 3020,
+   "title": "Guest web \u00b7 a vendor (Border Jerk)",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebStay.dc.html": {
+   "x": 2800,
+   "y": 3240,
+   "w": 1280,
+   "h": 2080,
+   "title": "Guest web \u00b7 a stay (Xtabi)",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebEvents.dc.html": {
+   "x": 0,
+   "y": 8580,
+   "w": 1280,
+   "h": 1460,
+   "title": "Guest web \u00b7 Events",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebEvent.dc.html": {
+   "x": 1400,
+   "y": 8580,
+   "w": 1280,
+   "h": 1640,
+   "title": "Guest web \u00b7 one event and tickets",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebSpots.dc.html": {
+   "x": 2800,
+   "y": 8580,
+   "w": 1280,
+   "h": 2160,
+   "title": "Guest web \u00b7 Photo spots",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebSpot.dc.html": {
+   "x": 4200,
+   "y": 8580,
+   "w": 1280,
+   "h": 1480,
+   "title": "Guest web \u00b7 one photo spot",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebGuide.dc.html": {
+   "x": 0,
+   "y": 11080,
+   "w": 1280,
+   "h": 2000,
+   "title": "Guest web \u00b7 a guide or best of",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebSearch.dc.html": {
+   "x": 1400,
+   "y": 11080,
+   "w": 1280,
+   "h": 1000,
+   "title": "Guest web \u00b7 search",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebStories.dc.html": {
+   "x": 2800,
+   "y": 11080,
+   "w": 1280,
+   "h": 900,
+   "title": "Guest web \u00b7 stories",
+   "page": "guest-browse",
+   "expand": "fill"
+  },
+  "GuestWebTrip.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 1820,
+   "title": "Guest web \u00b7 a trip",
+   "page": "guest-trip",
+   "expand": "fill"
+  },
+  "GuestWebTrips.dc.html": {
+   "x": 1400,
+   "y": 0,
+   "w": 1280,
+   "h": 1360,
+   "title": "Guest web \u00b7 trips",
+   "page": "guest-trip",
+   "expand": "fill"
+  },
+  "GuestWebBookings.dc.html": {
+   "x": 2800,
+   "y": 0,
+   "w": 1280,
+   "h": 1300,
+   "title": "Guest web \u00b7 bookings",
+   "page": "guest-trip",
+   "expand": "fill"
+  },
+  "GuestWebTicket.dc.html": {
+   "x": 4200,
+   "y": 0,
+   "w": 1280,
+   "h": 1240,
+   "title": "Guest web \u00b7 ticket and receipt",
+   "page": "guest-trip",
+   "expand": "fill"
+  },
+  "GuestWebWallet.dc.html": {
+   "x": 0,
+   "y": 2160,
+   "w": 1280,
+   "h": 1500,
+   "title": "Guest web \u00b7 wallet",
+   "page": "guest-trip",
+   "expand": "fill"
+  },
+  "GuestWebSplit.dc.html": {
+   "x": 1400,
+   "y": 2160,
+   "w": 1280,
+   "h": 900,
+   "title": "Guest web \u00b7 split at the table",
+   "page": "guest-trip",
+   "expand": "fill"
+  },
+  "GuestWebPay.dc.html": {
+   "x": 2800,
+   "y": 2160,
+   "w": 1280,
+   "h": 900,
+   "title": "Guest web \u00b7 Scan and Pay hand-off",
+   "page": "guest-trip",
+   "expand": "fill"
+  },
+  "GuestWebRewards.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 2280,
+   "title": "Guest web \u00b7 rewards",
+   "page": "guest-me",
+   "expand": "fill"
+  },
+  "GuestWebTiers.dc.html": {
+   "x": 1400,
+   "y": 0,
+   "w": 1280,
+   "h": 1260,
+   "title": "Guest web \u00b7 tiers and my rewards",
+   "page": "guest-me",
+   "expand": "fill"
+  },
+  "GuestWebPassport.dc.html": {
+   "x": 2800,
+   "y": 0,
+   "w": 1280,
+   "h": 1360,
+   "title": "Guest web \u00b7 passport",
+   "page": "guest-me",
+   "expand": "fill"
+  },
+  "GuestWebSaved.dc.html": {
+   "x": 4200,
+   "y": 0,
+   "w": 1280,
+   "h": 1180,
+   "title": "Guest web \u00b7 saved",
+   "page": "guest-me",
+   "expand": "fill"
+  },
+  "GuestWebAccount.dc.html": {
+   "x": 0,
+   "y": 2620,
+   "w": 1280,
+   "h": 2020,
+   "title": "Guest web \u00b7 account and settings",
+   "page": "guest-me",
+   "expand": "fill"
+  },
+  "GuestWebSafety.dc.html": {
+   "x": 1400,
+   "y": 2620,
+   "w": 1280,
+   "h": 1260,
+   "title": "Guest web \u00b7 safety",
+   "page": "guest-me",
+   "expand": "fill"
+  },
+  "GuestWebRecap.dc.html": {
+   "x": 2800,
+   "y": 2620,
+   "w": 1280,
+   "h": 1560,
+   "title": "Guest web \u00b7 shared trip recap",
+   "page": "guest-me",
+   "expand": "fill"
+  },
+  "GuestWebLegal.dc.html": {
+   "x": 0,
+   "y": 4980,
+   "w": 1280,
+   "h": 1000,
+   "title": "Guest web \u00b7 legal pages",
+   "page": "guest-me",
+   "expand": "fill"
+  },
+  "GuestWebSystem.dc.html": {
+   "x": 1400,
+   "y": 4980,
+   "w": 1280,
+   "h": 1480,
+   "title": "Guest web \u00b7 system pages and states",
+   "page": "guest-me",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "JoinPlace.dc.html",
+  "JoinDetails.dc.html",
+  "JoinPhotos.dc.html",
+  "JoinPay.dc.html",
+  "JoinDone.dc.html",
+  "Today.dc.html",
+  "ShowQR.dc.html",
+  "Bill.dc.html",
+  "Paid.dc.html",
+  "Calendar.dc.html",
+  "BookingDetail.dc.html",
+  "Availability.dc.html",
+  "Listing.dc.html",
+  "Deals.dc.html",
+  "Money.dc.html",
+  "Refund.dc.html",
+  "Menu.dc.html",
+  "Events.dc.html",
+  "EventDetail.dc.html",
+  "Door.dc.html",
+  "DoorBad.dc.html",
+  "WebJoin.dc.html",
+  "WebToday.dc.html",
+  "WebCalendar.dc.html",
+  "WebListing.dc.html",
+  "WebMoney.dc.html",
+  "WebEvent.dc.html",
+  "WebTeam.dc.html",
+  "WebAdmin.dc.html",
+  "GuestWebShell.dc.html",
+  "GuestWebHome.dc.html",
+  "GuestWebStages.dc.html",
+  "SiteGetApp.dc.html",
+  "GuestWebLogin.dc.html",
+  "GuestWebOnboard.dc.html",
+  "GuestWebOnboardDates.dc.html",
+  "GuestWebOnboardVibe.dc.html",
+  "GuestWebLanding.dc.html",
+  "GuestWebExperiences.dc.html",
+  "GuestWebExpPlan.dc.html",
+  "GuestWebExperience.dc.html",
+  "GuestWebDiscover.dc.html",
+  "GuestWebMarket.dc.html",
+  "GuestWebPlace.dc.html",
+  "GuestWebStay.dc.html",
+  "GuestWebEvents.dc.html",
+  "GuestWebEvent.dc.html",
+  "GuestWebSpots.dc.html",
+  "GuestWebSpot.dc.html",
+  "GuestWebGuide.dc.html",
+  "GuestWebSearch.dc.html",
+  "GuestWebStories.dc.html",
+  "GuestWebTrip.dc.html",
+  "GuestWebTrips.dc.html",
+  "GuestWebBookings.dc.html",
+  "GuestWebTicket.dc.html",
+  "GuestWebWallet.dc.html",
+  "GuestWebSplit.dc.html",
+  "GuestWebPay.dc.html",
+  "GuestWebRewards.dc.html",
+  "GuestWebTiers.dc.html",
+  "GuestWebPassport.dc.html",
+  "GuestWebSaved.dc.html",
+  "GuestWebAccount.dc.html",
+  "GuestWebSafety.dc.html",
+  "GuestWebRecap.dc.html",
+  "GuestWebLegal.dc.html",
+  "GuestWebSystem.dc.html",
+  "TabBar.dc.html",
+  "Sidebar.dc.html"
+ ],
+ "notes": {
+  "n1": {
+   "x": 0,
+   "y": -260,
+   "text": "1 \u00b7 Joining ETA",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "phone"
+  },
+  "n2": {
+   "x": 0,
+   "y": 964,
+   "text": "2 \u00b7 Every day: get paid, bookings",
+   "kind": "title1",
+   "maxW": 3210,
+   "page": "phone"
+  },
+  "n3": {
+   "x": 0,
+   "y": 2188,
+   "text": "3 \u00b7 Running the business",
+   "kind": "title1",
+   "maxW": 4150,
+   "page": "phone"
+  },
+  "w1": {
+   "x": 0,
+   "y": -260,
+   "text": "Business on the web",
+   "kind": "title1",
+   "maxW": 4080,
+   "page": "web"
+  },
+  "w2": {
+   "x": 0,
+   "y": 1660,
+   "text": "Managing on the web",
+   "kind": "title1",
+   "maxW": 4080,
+   "page": "web"
+  },
+  "w3": {
+   "x": 0,
+   "y": 3220,
+   "text": "ETA admin and joining",
+   "kind": "title1",
+   "maxW": 2680,
+   "page": "web"
+  },
+  "p1": {
+   "x": 0,
+   "y": -260,
+   "text": "Shared parts (used by every screen)",
+   "kind": "title1",
+   "maxW": 1200,
+   "page": "parts"
+  },
+  "guest-start-0": {
+   "x": 0,
+   "y": -260,
+   "text": "The top bar and Home",
+   "kind": "title1",
+   "maxW": 4080,
+   "page": "guest-start"
+  },
+  "guest-start-1": {
+   "x": 0,
+   "y": 3900,
+   "text": "From the website: sign in, three questions, and links people open",
+   "kind": "title1",
+   "maxW": 8280,
+   "page": "guest-start"
+  },
+  "guest-browse-0": {
+   "x": 0,
+   "y": -260,
+   "text": "Experiences",
+   "kind": "title1",
+   "maxW": 5480,
+   "page": "guest-browse"
+  },
+  "guest-browse-1": {
+   "x": 0,
+   "y": 3040,
+   "text": "Market, places and stays",
+   "kind": "title1",
+   "maxW": 4080,
+   "page": "guest-browse"
+  },
+  "guest-browse-2": {
+   "x": 0,
+   "y": 8380,
+   "text": "Events and photo spots",
+   "kind": "title1",
+   "maxW": 5480,
+   "page": "guest-browse"
+  },
+  "guest-browse-3": {
+   "x": 0,
+   "y": 10880,
+   "text": "Guides, search and stories",
+   "kind": "title1",
+   "maxW": 4080,
+   "page": "guest-browse"
+  },
+  "guest-trip-0": {
+   "x": 0,
+   "y": -260,
+   "text": "The trip",
+   "kind": "title1",
+   "maxW": 5480,
+   "page": "guest-trip"
+  },
+  "guest-trip-1": {
+   "x": 0,
+   "y": 1960,
+   "text": "Money",
+   "kind": "title1",
+   "maxW": 4080,
+   "page": "guest-trip"
+  },
+  "guest-me-0": {
+   "x": 0,
+   "y": -260,
+   "text": "Rewards and saved",
+   "kind": "title1",
+   "maxW": 5480,
+   "page": "guest-me"
+  },
+  "guest-me-1": {
+   "x": 0,
+   "y": 2420,
+   "text": "Account, safety, recap",
+   "kind": "title1",
+   "maxW": 4080,
+   "page": "guest-me"
+  },
+  "guest-me-2": {
+   "x": 0,
+   "y": 4780,
+   "text": "Public pages and states",
+   "kind": "title1",
+   "maxW": 2680,
+   "page": "guest-me"
+  }
+ },
+ "designSystems": []
+}
