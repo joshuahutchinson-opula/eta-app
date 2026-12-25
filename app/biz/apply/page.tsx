@@ -16,6 +16,7 @@ import { errorText } from '@/lib/errors'
 import Icon from '@/lib/icons'
 import { Button, Card, Skeleton, Chip, Chips, Field, IconButton, List, ListRow, Segmented, Select, Steps, StatusTag, useMe } from '@/components/ui'
 import { apiJson } from '../biz-client'
+import SafeImg from '@/components/SafeImg'
 
 const TOWNS = ['NEGRIL', 'MONTEGO_BAY', 'OCHO_RIOS', 'KINGSTON', 'PORT_ANTONIO', 'TREASURE_BEACH', 'RUNAWAY_BAY', 'FALMOUTH', 'SAVANNA_LA_MAR', 'LUCEA', 'BLACK_RIVER', 'MANDEVILLE', 'ST_ANNS_BAY', 'DISCOVERY_BAY', 'PORT_MARIA', 'ORACABESSA', 'MAY_PEN', 'SPANISH_TOWN', 'PORT_ROYAL', 'MORANT_BAY']
 const townText = (t: string) => t.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace('St Anns', 'St Ann’s')
@@ -203,7 +204,7 @@ export default function Join() {
       <div className="biz-join-photos">
         {d.photos.map((src, i) => (
           <div key={src} className="biz-photo">
-            <img src={src} alt={i === 0 ? 'Cover photo' : `Photo ${i + 1}`} />
+            <SafeImg src={src} alt={i === 0 ? 'Cover photo' : `Photo ${i + 1}`} />
             {i === 0 && <span className="ui-tag dark biz-photo-tag">Cover</span>}
             <div className="biz-photo-tools"><IconButton size="sm" icon="trash" label="Remove photo" onClick={() => set({ photos: d.photos.filter(x => x !== src) })} /></div>
           </div>

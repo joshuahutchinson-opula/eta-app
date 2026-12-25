@@ -15,6 +15,7 @@ import { GUIDES } from '@/lib/editorial'
 import { areaLabel } from '@/lib/areas'
 import { getServerLang } from '@/lib/i18n-server'
 import { t } from '@/lib/i18n'
+import SafeImg from '@/components/SafeImg'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,7 +59,7 @@ export default async function WebHome() {
           {side.map(v => (
             <Link key={v.id} href={`/web/vendor/${v.id}`} className="w-hero-tile">
               <div className="w-parallax-img" data-parallax="0.1" data-parallax-max="24">
-                <img src={v.image!} alt={v.name} />
+                <SafeImg src={v.image!} alt={v.name} loading="eager" />
               </div>
               <div className="w-hero-tile-body">
                 <h3 className="w-hero-tile-title">{v.name}</h3>

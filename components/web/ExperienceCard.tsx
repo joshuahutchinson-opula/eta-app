@@ -1,7 +1,7 @@
 // components/web/ExperienceCard.tsx
 import { webPrice } from '@/lib/format'
 import Link from 'next/link'
-import WebImg from './WebImg'
+import SafeImg from '@/components/SafeImg'
 import { t, type Lang } from '@/lib/i18n'
 import { formatCity } from '@/lib/format'
 import type { ExperienceCardData } from '@/lib/web-data'
@@ -10,7 +10,7 @@ export default function ExperienceCard({ experience: e, lang = 'en' }: { experie
   return (
     <Link href={`/web/experiences/${e.id}`} className="w-card">
       <div className="w-card-media">
-        <WebImg src={e.imageUrl} alt={e.name} />
+        <SafeImg src={e.imageUrl} alt={e.name} />
         <span className="w-badge w-badge-right">{webPrice(e.price, t(lang, 'm.web.free'))}</span>
       </div>
       <div className="w-card-body">

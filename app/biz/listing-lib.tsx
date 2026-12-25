@@ -12,6 +12,7 @@ import { DIETARY_TAGS } from '@/lib/dietary'
 import { Button, Chip, Chips, EmptyState, Field, IconButton, List, ListRow, Segmented, Sheet, StatusTag, TextArea, Toggle, type Tone } from '@/components/ui'
 import { apiJson, useMoney, MoneyField } from './biz-ui'
 import type { Business } from './biz-client'
+import SafeImg from '@/components/SafeImg'
 
 export const LABELS: Record<string, string> = {
   street_food: 'Street food', sit_down: 'Sit-down', activity: 'Activity', nightlife: 'Nightlife', craft: 'Craft', beach_bar: 'Beach bar', rum_bar: 'Rum bar',
@@ -70,7 +71,7 @@ export function PhotosEditor({ images, onChange }: { images: string[]; onChange:
       <div className="biz-photos">
         {images.map((src, i) => (
           <div key={src} className="biz-photo">
-            <img src={src} alt={i === 0 ? 'Cover photo' : `Photo ${i + 1}`} />
+            <SafeImg src={src} alt={i === 0 ? 'Cover photo' : `Photo ${i + 1}`} loading="eager" />
             {i === 0 && <span className="ui-tag dark biz-photo-tag">Cover</span>}
             <div className="biz-photo-tools">
               {i > 0 && <IconButton size="sm" icon="chevronLeft" label={i === 1 ? 'Make this the cover' : 'Move earlier'} onClick={() => move(i, -1)} />}
@@ -274,7 +275,7 @@ export function GuestPreview({ b, d, deal, items }: { b: Business; d: Draft; dea
       <div className={`biz-preview ${as}`} aria-label="Preview of your page">
         <div className="biz-preview-bar"><i /><i /><i /><span className="ui-small ui-trunc">eta.app/{b.city.toLowerCase().replace(/_/g, '-')}/{slug}</span></div>
         <div className="biz-preview-photos">
-          {(d.images.length ? d.images.slice(0, as === 'web' ? 3 : 1) : [null]).map((src, i) => src ? <img key={src} src={src} alt="" /> : <span key={i} className="biz-preview-ph">Add photos</span>)}
+          {(d.images.length ? d.images.slice(0, as === 'web' ? 3 : 1) : [null]).map((src, i) => src ? <SafeImg key={src} src={src} alt="" /> : <span key={i} className="biz-preview-ph">Add photos</span>)}
         </div>
         <div className="ui-stack" style={{ gap: 8, padding: 16 }}>
           <b style={{ fontSize: 22, letterSpacing: '-.02em' }}>{d.name || 'Your name'}</b>

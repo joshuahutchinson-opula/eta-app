@@ -3,7 +3,7 @@
 // guides, best-of pages and "You might also like" all render this.
 
 import Link from 'next/link'
-import WebImg from './WebImg'
+import SafeImg from '@/components/SafeImg'
 import { t, type Lang } from '@/lib/i18n'
 import { CATEGORY_LABELS, type VendorCardData } from '@/lib/vendor-types'
 import { areaLabel } from '@/lib/areas'
@@ -21,7 +21,7 @@ export default function VendorCard({ vendor, lang = 'en' }: { vendor: VendorCard
     <Link href={`/web/vendor/${vendor.id}`} className="w-card" style={{ ['--cat' as string]: cat.color, ['--cat-text' as string]: cat.inkDark }}>
       <div className="w-card-media w-card-media-cat">
         {vendor.image ? (
-          <WebImg src={vendor.image} alt={vendor.name} />
+          <SafeImg src={vendor.image} alt={vendor.name} />
         ) : null}
         {vendor.whoThere > 0 ? (
           <span className="w-badge w-badge-left">
