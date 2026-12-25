@@ -1,0 +1,17 @@
+.pol { max-width: 1600px; margin: 0 auto; padding: 32px 24px 72px; font-family: var(--font-ui, system-ui); color: #111; background: #fff; }
+.pol-head h1 { font-size: 30px; line-height: 36px; margin: 0 0 8px; }
+.pol-head p { margin: 0 0 16px; color: #444; }
+.pol-head p a { margin-left: 8px; color: #555; }
+.pol-head p a.on { font-weight: 700; color: #111; }
+.pol-totals { border-collapse: collapse; margin-bottom: 40px; font-variant-numeric: tabular-nums; }
+.pol-totals th, .pol-totals td { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid #eee; }
+.pol-sum td { font-weight: 700; }
+.pol-route { margin-bottom: 56px; }
+.pol-route h2 { font-size: 20px; line-height: 26px; margin: 0 0 12px; }
+.pol-route h2 span { font-size: 13px; color: #777; font-weight: 400; margin-left: 8px; }
+.pol-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.pol-pair.w390 { grid-template-columns: repeat(2, minmax(0, 300px)); }
+.pol-pair figure { margin: 0; min-width: 0; }
+.pol-pair figcaption { font-size: 13px; line-height: 18px; color: #555; margin-bottom: 4px; }
+.pol-pair img { display: block; width: 100%; height: auto; max-height: 900px; object-fit: cover; object-position: top; border: 1px solid #ddd; border-radius: 8px; }
+.pol-none { height: 120px; display: grid; place-items: center; border: 1px dashed #ccc; border-radius: 8px; color: #888; font-size: 13px; }
